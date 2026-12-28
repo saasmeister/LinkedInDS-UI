@@ -96,7 +96,7 @@ export class Traffic {
   }
   /** past de strook niet bij de afslag? dan maar een andere weg */
   _anders(v) { const G = this.G, a = v.path[0], n = G.node(a.e, a.d > 0 ? 1 : 0); for (const q of G.at(n)) { const f = q >> 1, g = q & 1; if (f === a.e || g && G.ow[f] || this.dead[2 * f + (g ? 0 : 1)]) continue; const d = g ? -1 : 1, t = turnAngle(G, a.e, a.d, f, d); if (abs(t) > 2.4) continue; if (pairs(G, a.e, a.d, f, d).some(p => p[0] === v.lane && p[2] < 2.1)) { v.path.length = 1; v.path.push({ e: f, d, t }); this._plan(v); return true; } } return false; }
-  _to(v, lane) { const G = this.G; v.dl += G.laneLat(v.e, v.lane, v.s, v.d) - G.laneLat(v.e, lane, v.s, v.d); v.lane = lane; }
+  _to(v, lane) { const G = this.G; v.wis = this.t; v.dl += G.laneLat(v.e, v.lane, v.s, v.d) - G.laneLat(v.e, lane, v.s, v.d); v.lane = lane; }
   /** strook kiezen: moeten, inhalen of weer naar rechts */
   _lanes(v, dt, ld) {
     const G = this.G; if (v.fi) { const o = this._rand(v.e, v.d); v.off += (o - v.off) * min(1, dt); return; }

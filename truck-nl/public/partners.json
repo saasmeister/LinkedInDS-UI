@@ -1,0 +1,69 @@
+{
+  "_uitleg": [
+    "Alle partners van het spel staan in dit ene bestand. Aanpassen kan zonder te programmeren.",
+    "status: 'demo' laat overal het label uit 'label_demo' zien. Zet hem op 'actief' zodra er een overeenkomst is.",
+    "aan: false haalt een partner uit het spel. Het spel valt dan terug op een neutrale aanbieder.",
+    "premie is per week, prijs is eenmalig. Alle bedragen en eigenschappen zijn spelwaarden.",
+    "werking vertelt het spel wat een product doet: wa, beperkt, casco, rechtsbijstand, inzittenden, sos, ondernemer, lading, rechtsbijstand_bedrijf, band, was, onderhoud."
+  ],
+  "label_demo": "Conceptvoorbeeld",
+  "tekst_demo": "Dit laat zien hoe een partner er in het spel uit kan zien. Er is nog geen overeenkomst. Namen van producten zijn ter illustratie, prijzen en voorwaarden zijn verzonnen voor het spel.",
+  "partners": [
+    {
+      "id": "tvm", "naam": "TVM Verzekeringen", "kort": "TVM", "soort": "verzekeraar", "status": "demo", "aan": true,
+      "kleur": ["#0b2f6b", "#ffffff"], "site": "https://www.tvm.nl", "plaats": "Hoogeveen",
+      "kop": "Verzeker je truck en je bedrijf",
+      "intro": "Kies per truck een dekking en vul die aan met pakketten voor je hele bedrijf. Bij schade zie je meteen wat je polis voor je doet.",
+      "producten": [
+        { "id": "tvm-wa", "voor": "truck", "werking": "wa", "naam": "Vrachtwagenverzekering: WA", "premie": 108, "eigenrisico": 0, "dekt": ["Schade aan anderen"], "uitleg": "De verplichte basis. Je eigen truck is niet verzekerd." },
+        { "id": "tvm-beperkt", "voor": "truck", "werking": "beperkt", "naam": "Vrachtwagenverzekering: WA + beperkt casco", "premie": 156, "eigenrisico": 500, "dekt": ["Schade aan anderen", "Aanrijding met dieren", "Ruit- en stormschade"], "uitleg": "Handig voor een oudere truck: de grote pech die je niet zelf veroorzaakt is gedekt." },
+        { "id": "tvm-casco", "voor": "truck", "werking": "casco", "naam": "Vrachtwagenverzekering: WA + volledig casco", "premie": 268, "eigenrisico": 1000, "dekt": ["Schade aan anderen", "Alle schade aan je eigen truck", "Aanrijding met dieren", "Ruit- en stormschade"], "uitleg": "Ook schade door je eigen fout is gedekt. Je betaalt alleen het eigen risico." },
+        { "id": "tvm-rechtsbijstand", "voor": "truck", "werking": "rechtsbijstand", "naam": "Rechtsbijstand", "premie": 18, "dekt": ["Gratis bezwaar maken tegen boetes", "Meer kans dat het lukt"], "uitleg": "Juristen helpen je bij boetes en ruzie over schade." },
+        { "id": "tvm-inzittenden", "voor": "truck", "werking": "inzittenden", "naam": "Schadeverzekering inzittenden", "premie": 12, "dekt": ["Medische kosten na een ongeval"], "uitleg": "Vangt de kosten op als de chauffeur zelf gewond raakt." },
+        { "id": "tvm-sos", "voor": "truck", "werking": "sos", "naam": "SOS Hulpverlening", "premie": 22, "dekt": ["Pechhulp en berging", "Sneller weer onderweg"], "uitleg": "Pech of schade onderweg? Eén knop en er komt hulp, zonder rekening." },
+        { "id": "tvm-top", "voor": "bedrijf", "werking": "ondernemer", "naam": "Transportondernemerspakket", "premie": 145, "dekt": ["Bij WA- en cascoschade tegelijk maar één keer eigen risico", "Schade aan opleggers van klanten", "Truck terugbrengen na een ongeval"], "uitleg": "Eén pakket voor alle trucks van je bedrijf, bovenop de verzekering per truck." },
+        { "id": "tvm-goederen", "voor": "bedrijf", "werking": "lading", "naam": "Goederentransportverzekering", "premie": 98, "eigenrisico": 350, "dekt": ["Schade aan de lading van je klant"], "uitleg": "Onmisbaar bij dure lading zoals elektronica of een hightech-machine." },
+        { "id": "tvm-rb-bedrijf", "voor": "bedrijf", "werking": "rechtsbijstand_bedrijf", "naam": "Rechtsbijstand voor je bedrijf", "premie": 34, "dekt": ["Bezwaar tegen boetes van al je chauffeurs", "Hulp bij facturen die niet betaald worden"], "uitleg": "Juridische hulp voor je hele bedrijf." }
+      ]
+    },
+    {
+      "id": "heuver", "naam": "Heuver Tyres", "kort": "Heuver", "soort": "banden", "status": "demo", "aan": true,
+      "kleur": ["#101418", "#ffd200"], "site": "https://www.heuver.com", "plaats": "Hardenberg",
+      "kop": "De juiste band onder je truck",
+      "intro": "Een andere band rijdt echt anders: meer grip in de regen, minder verbruik of een langer leven. Bestel hier en laat ze monteren op je vestiging, of rijd langs in Hardenberg.",
+      "producten": [
+        { "id": "heuver-budget", "werking": "band", "naam": "Barkley, voordelige set", "prijs": 1690, "grip": 0.97, "nat": 0.92, "rol": 1.04, "km": 2600, "uitleg": "Laagste prijs om te starten. Slijt sneller en is in de regen minder sterk." },
+        { "id": "heuver-regio", "werking": "band", "naam": "Aeolus, regionaal", "prijs": 2390, "grip": 1.02, "nat": 1.06, "rol": 1.0, "km": 3600, "uitleg": "Voor veel bochten, rotondes en laadkuilen. Goede grip, ook op nat wegdek." },
+        { "id": "heuver-lang", "werking": "band", "naam": "Aeolus, lange afstand", "prijs": 2890, "grip": 1.0, "nat": 1.0, "rol": 0.86, "km": 5200, "uitleg": "Rolt licht en gaat lang mee. Scheelt diesel op de snelweg." },
+        { "id": "heuver-premium", "werking": "band", "naam": "Premium A-merk naar keuze", "prijs": 4250, "grip": 1.06, "nat": 1.12, "rol": 0.88, "km": 5800, "uitleg": "Topset met de beste mix van grip, verbruik en levensduur." },
+        { "id": "heuver-winter", "werking": "band", "naam": "Winterset", "prijs": 3350, "grip": 1.03, "nat": 1.2, "rol": 1.05, "km": 3400, "uitleg": "Zachter rubber en diep profiel. De beste keuze bij slecht weer." }
+      ]
+    },
+    {
+      "id": "truckwas", "naam": "Truckwash-partners", "kort": "Truckwash", "soort": "wasstraat", "status": "demo", "aan": true,
+      "kleur": ["#0074c8", "#ffffff"], "plaats": "34 plekken op de kaart",
+      "kop": "Schoon voor de klant",
+      "intro": "Je truck wordt onderweg echt vies, zeker in de regen. Klanten zien liever een schone truck en betalen daar iets meer voor. Rijd een wasstraat in en kies een programma.",
+      "producten": [
+        { "id": "was-snel", "werking": "was", "naam": "Snel schoon", "prijs": 52, "vuil": 0.85, "laag": 0, "min": 15, "uitleg": "Borstels en naspoelen, binnen een kwartier weer weg." },
+        { "id": "was-compleet", "werking": "was", "naam": "Compleet", "prijs": 88, "vuil": 1, "laag": 250, "min": 25, "uitleg": "Truck, oplegger, velgen en ramen. Vuil hecht daarna minder snel." },
+        { "id": "was-premium", "werking": "was", "naam": "Premium met waslaag", "prijs": 145, "vuil": 1, "laag": 700, "min": 45, "uitleg": "Met de hand voorgewassen en een waslaag die dagen meegaat." }
+      ]
+    },
+    { "id": "daf", "naam": "DAF Trucks", "kort": "DAF", "merk": "DAF", "soort": "dealer", "status": "demo", "aan": true, "kleur": ["#f3f5f6", "#00458c"], "site": "https://www.daf.nl", "kop": "Dealer en werkplaats", "intro": "Trucks, onderhoud en schadeherstel bij de DAF-dealers op de kaart.", "producten": [ { "id": "daf-onderhoud", "voor": "truck", "werking": "onderhoud", "naam": "Onderhoudscontract", "premie": 74, "uitleg": "Beurten, remmen en slijtage zitten in één vast bedrag per week." } ] },
+    { "id": "scania", "naam": "Scania", "kort": "Scania", "merk": "Scania", "soort": "dealer", "status": "demo", "aan": true, "kleur": ["#0a2144", "#ffffff"], "site": "https://www.scania.com/nl", "kop": "Dealer en werkplaats", "intro": "Trucks, onderhoud en schadeherstel bij de Scania-dealers op de kaart.", "producten": [ { "id": "scania-onderhoud", "voor": "truck", "werking": "onderhoud", "naam": "Onderhoudscontract", "premie": 78, "uitleg": "Beurten, remmen en slijtage zitten in één vast bedrag per week." } ] },
+    { "id": "man", "naam": "MAN Truck & Bus", "kort": "MAN", "merk": "MAN", "soort": "dealer", "status": "demo", "aan": true, "kleur": ["#2b2f33", "#ffffff"], "site": "https://www.man.eu/nl", "kop": "Dealer en werkplaats", "intro": "Trucks, onderhoud en schadeherstel bij de MAN-dealers op de kaart.", "producten": [ { "id": "man-onderhoud", "voor": "truck", "werking": "onderhoud", "naam": "Onderhoudscontract", "premie": 76, "uitleg": "Beurten, remmen en slijtage zitten in één vast bedrag per week." } ] },
+    { "id": "volvo", "naam": "Volvo Trucks", "kort": "Volvo", "merk": "Volvo", "soort": "dealer", "status": "demo", "aan": true, "kleur": ["#14286b", "#ffffff"], "site": "https://www.volvotrucks.nl", "kop": "Dealer en werkplaats", "intro": "Trucks, onderhoud en schadeherstel bij de Volvo-dealers op de kaart.", "producten": [ { "id": "volvo-onderhoud", "voor": "truck", "werking": "onderhoud", "naam": "Onderhoudscontract", "premie": 79, "uitleg": "Beurten, remmen en slijtage zitten in één vast bedrag per week." } ] },
+    { "id": "mercedes", "naam": "Mercedes-Benz Trucks", "kort": "Mercedes-Benz", "merk": "Mercedes-Benz", "soort": "dealer", "status": "demo", "aan": true, "kleur": ["#14161a", "#ffffff"], "site": "https://www.mercedes-benz-trucks.com/nl", "kop": "Dealer en werkplaats", "intro": "Trucks, onderhoud en schadeherstel bij de Mercedes-Benz-dealers op de kaart.", "producten": [ { "id": "mercedes-onderhoud", "voor": "truck", "werking": "onderhoud", "naam": "Onderhoudscontract", "premie": 81, "uitleg": "Beurten, remmen en slijtage zitten in één vast bedrag per week." } ] }
+  ],
+  "vrij": [
+    { "plek": "Tankpas", "wat": "Korting en eigen stations op de kaart. De speler ziet het merk bij elke tankbeurt." },
+    { "plek": "Truckparking", "wat": "Beveiligde plek om te slapen en verplicht te pauzeren." },
+    { "plek": "Planning en software", "wat": "Het scherm waarmee de speler ritten en chauffeurs plant." },
+    { "plek": "Opleiding", "wat": "ADR-certificaat, nascholing en rijtraining die nieuwe lading vrijspelen." },
+    { "plek": "Financiering en lease", "wat": "De bank of leasemaatschappij waar de speler een truck financiert." },
+    { "plek": "Opleggers", "wat": "Eigen opleggers kopen of huren, in de kleuren van het merk." },
+    { "plek": "Uitzendbureau", "wat": "Het aanbod aan chauffeurs die de speler kan aannemen." },
+    { "plek": "Vakblad of radio", "wat": "Nieuws en verkeersinformatie in de cabine." }
+  ]
+}

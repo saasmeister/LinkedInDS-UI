@@ -202,14 +202,45 @@ def rigid():
     ob = tractor('daf_cf'); keep = [ob[0]] + ob[3:]; [bpy.data.objects.remove(o) for o in ob[1:3]]; b = M('box'); y1, y0 = 2.86, -3.7; zc = 2.42; b.box((2.55, y1 - y0, 2.55), (0, (y1 + y0) / 2, zc), WHITE, bevel=.025)
     for sg in (1, -1): b.poly([(sg * 1.279, (y1 - .15) if sg < 0 else (y0 + .15), 1.3), (sg * 1.279, (y0 + .15) if sg < 0 else (y1 - .15), 1.3), (sg * 1.279, (y0 + .15) if sg < 0 else (y1 - .15), 3.55), (sg * 1.279, (y1 - .15) if sg < 0 else (y0 + .15), 3.55)], TARP, None, [(0, 0), (1, 0), (1, 1), (0, 1)]); b.box((.07, 2.8, .25), (sg * .40, -2.2, 1.0), CHASSIS); b.box((.03, 1.9, .35), (sg * 1.2, -2.2, .75), ALU)
     b.box((2.4, .05, 2.3), (0, y0 - .02, 2.45), ALU); b.box((2.4, .12, .14), (0, y0 + .05, .62), CHASSIS); lamp_rear(b, y0 - .02, 1.0); b.quad((0, y0 - .06, 1.0), .52, .11, PLATE); return keep + [b.object()]
+def ball(m, r, loc, mat, col=None, rot=0., seg=(16, 11)):
+    t = bmesh.new(); bmesh.ops.create_uvsphere(t, u_segments=seg[0], v_segments=seg[1], radius=1.); m._add(t, mat, Matrix.Translation(loc) @ Matrix.Rotation(rot, 4, 'X') @ Matrix.Diagonal((*r, 1)), col)
+def fiets():
+    """stadsfiets met berijder"""
+    m = M('body'); r = .345; f, b = .56, -.52; C = PAINT; hx = .27
+    for y in (f, b):
+        m.wheel = (1, y, r); m.lathe([(r - .035, -.016), (r, -.012), (r, .012), (r - .035, .016)], (0, y, r), RUBBER, 28, 'X', cap=False); m.lathe([(r - .035, -.014), (r - .055, -.010), (r - .055, .010), (r - .035, .014)], (0, y, r), ALU, 28, 'X', cap=False)
+        for k in range(9): a = math.pi * k / 9; m.box((.006, .006, 2 * (r - .045)), (0, y, r), ALU, rot=(-a, 0, 0))
+        m.cyl(.03, .09, (0, y, r), METAL, 'X', 10); m.wheel = (0, 0, 0)
+    bb = (0, -.06, .30); st = (0, -.23, .86); hd = (0, .40, .92)
+    m.tube([(0, f, r), (0, .47, .62), hd], .016, C, 8); m.tube([hd, (0, .37, 1.02)], .014, CHROME, 8); m.tube([bb, st], .017, C, 8); m.tube([bb, (0, .20, .42), (0, .425, .84)], .02, C, 8); m.tube([(0, -.17, .64), (0, .42, .80)], .017, C, 8); m.tube([(.05, b, r), bb], .011, C, 6); m.tube([(-.05, b, r), bb], .011, C, 6); m.tube([(.05, b, r), (0, -.20, .76)], .010, C, 6); m.tube([(-.05, b, r), (0, -.20, .76)], .010, C, 6)
+    m.tube([(0, .37, 1.02), (0, .33, 1.06), (hx * .7, .27, 1.06), (hx, .12, 1.03)], .012, CHROME, 7); m.tube([(0, .33, 1.06), (-hx * .7, .27, 1.06), (-hx, .12, 1.03)], .012, CHROME, 7); m.box((.17, .25, .06), (0, -.27, .91), BLACK, bevel=.025, top=(.8, .9)); m.box((.13, .38, .02), (0, -.52, .74), BLACK, bevel=.006); m.box((.05, .46, .10), (.07, -.28, .33), BLACK, bevel=.02)
+    for y in (f, b): m.tube([(0, y + math.sin(a) * (r + .03), r + math.cos(a) * (r + .03)) for a in np.linspace(-1.5 if y < 0 else -1.2, .5 if y < 0 else .35, 8)], .018, C, 5)
+    m.box((.06, .05, .06), (0, .47, .83), HEAD, bevel=.015); m.box((.07, .03, .05), (0, -.73, .70), TAIL, bevel=.01)
+    J = (.05, .09, .17); br = (.03, .035, .05); huid = (.52, .30, .20)
+    m.tube([(0, -.27, .98), (0, -.20, 1.22), (0, -.10, 1.44)], .15, VCOL, 12, col=J, r_end=.155); ball(m, (.20, .12, .10), (0, -.10, 1.42), VCOL, J); ball(m, (.17, .15, .12), (0, -.27, .97), VCOL, br)
+    for s in (1, -1):
+        m.tube([(s * .19, -.10, 1.43), (s * .27, .0, 1.20), (s * hx, .12, 1.06)], .052, VCOL, 8, col=J, r_end=.036); ball(m, (.035, .05, .035), (s * hx, .13, 1.05), VCOL, huid)
+        k = (s * .11, .17 if s > 0 else .10, .78 if s > 0 else .62); v = (s * .10, .06 if s > 0 else -.12, .40 if s > 0 else .17); m.tube([(s * .09, -.24, .95), k], .078, VCOL, 8, col=br, r_end=.06); m.tube([k, v], .058, VCOL, 8, col=br, r_end=.038); m.box((.08, .24, .07), (v[0], v[1] + .06, v[2] - .03), BLACK, bevel=.025); m.box((.10, .08, .02), (s * .12, v[1] + .07, v[2] - .08), METAL)
+    m.tube([(0, -.09, 1.50), (0, -.06, 1.58)], .05, VCOL, 8, col=huid); ball(m, (.082, .10, .115), (0, -.035, 1.665), VCOL, huid); ball(m, (.092, .108, .10), (0, -.055, 1.70), VCOL, (.10, .06, .03)); m.box((.26, .14, .34), (0, -.30, 1.28), VCOL, rot=(-.25, 0, 0), bevel=.05, col=(.18, .03, .03))
+    return [m.object(45)]
+def ree():
+    """ree: staat klaar om over te steken"""
+    m = M('body'); H = (.23, .105, .045); D = (.10, .05, .028); L = (.42, .30, .20)
+    ball(m, (.150, .46, .185), (0, -.02, .74), VCOL, H); ball(m, (.140, .22, .20), (0, .27, .75), VCOL, H); ball(m, (.150, .24, .205), (0, -.29, .76), VCOL, H); ball(m, (.10, .34, .07), (0, .0, .595), VCOL, L); ball(m, (.095, .05, .10), (0, -.51, .80), VCOL, (.80, .74, .64))
+    m.tube([(0, .36, .80), (0, .50, .98), (0, .585, 1.12)], .098, VCOL, 12, col=H, r_end=.058); ball(m, (.062, .115, .072), (0, .64, 1.165), VCOL, H, -.25); ball(m, (.040, .085, .042), (0, .735, 1.125), VCOL, H, -.30); ball(m, (.024, .022, .020), (0, .812, 1.108), BLACK)
+    for s in (1, -1):
+        ball(m, (.012, .014, .014), (s * .055, .675, 1.185), BLACK, None, 0, (8, 6)); ball(m, (.030, .018, .080), (s * .078, .565, 1.265), VCOL, D, .25); m.tube([(s * .030, .60, 1.22), (s * .050, .585, 1.34), (s * .062, .60, 1.42)], .010, VCOL, 6, col=(.12, .08, .05), r_end=.004); m.tube([(s * .048, .587, 1.33), (s * .055, .64, 1.38)], .007, VCOL, 5, col=(.12, .08, .05), r_end=.003)
+        dy = .10 * s; m.tube([(s * .085, .30, .66), (s * .088, .32 + dy * .5, .42), (s * .085, .30 + dy, .22), (s * .085, .31 + dy * 1.2, .05)], .050, VCOL, 8, col=H, r_end=.017); m.box((.045, .07, .06), (s * .085, .325 + dy * 1.2, .03), BLACK, bevel=.012)
+        m.tube([(s * .085, -.32, .72), (s * .095, -.27 - dy * .5, .50), (s * .090, -.40 - dy, .32), (s * .088, -.37 - dy * 1.2, .05)], .075, VCOL, 8, col=H, r_end=.017); m.box((.045, .07, .06), (s * .088, -.355 - dy * 1.2, .03), BLACK, bevel=.012)
+    return [m.object(60)]
 def pol(m, p): beacon_bar(m, -.35, p['H'] - .01); m.box((.5, .03, .03), (0, -1.9, p['H'] - .05), BLUE, bevel=.008)
 def rws(m, p):
     beacon_bar(m, .3, p['H'] - .01, 1.2, ORANGE); m.box((1.3, .06, .9), (0, -1.6, p['H'] + .50), BLACK, bevel=.01)
     for k in range(5): t = k / 4; m.box((.09, .02, .09), (-.5 + t * .5, -1.64, p['H'] + .5 + .0), ORANGE); m.box((.09, .02, .09), (.0 + t * .0 + .12 * k, -1.64, p['H'] + .5 + .16 * (2 - abs(k - 2)) * (1 if k % 2 else -1) * .8), ORANGE)
 def amb(m, p): beacon_bar(m, .75, p['H'] - .02, 1.5); beacon_bar(m, -2.7, p['H'] - .02, 1.5)
-ALL = {k: (lambda k=k: mk(k)) for k in CARS}; ALL.update(politie=lambda: mk('estate', True, pol), rws=lambda: mk('van', True, rws), ambulance=lambda: mk('bigvan', True, amb), bus=bus, moto=moto, agri=agri, caravan=caravan, rigid=rigid)
+ALL = {k: (lambda k=k: mk(k)) for k in CARS}; ALL.update(politie=lambda: mk('estate', True, pol), rws=lambda: mk('van', True, rws), ambulance=lambda: mk('bigvan', True, amb), bus=bus, moto=moto, agri=agri, caravan=caravan, rigid=rigid, fiets=fiets, ree=ree)
 if __name__ == '__main__':
     S = sys.argv[1]
     for n in sys.argv[2:]:
-        n, v = (n.split(':') + ['0'])[:2]; reset(); ob = ALL[n](); d = {'bus': 2.3, 'rigid': 1.9, 'agri': 1.35, 'caravan': 1.35, 'moto': .62, 'bigvan': 1.35, 'ambulance': 1.35, 'van': 1.2}.get(n, 1.)
+        n, v = (n.split(':') + ['0'])[:2]; reset(); ob = ALL[n](); d = {'bus': 2.3, 'rigid': 1.9, 'agri': 1.35, 'caravan': 1.35, 'moto': .62, 'fiets': .55, 'ree': .45, 'bigvan': 1.35, 'ambulance': 1.35, 'van': 1.2}.get(n, 1.)
         print(n, sum(len(p.vertices) - 2 for o in ob for p in o.data.polygons)); render(f'{S}/c_{n}_{v}.png', ((4.0 * d, 5.8 * d, 1.75 * d ** .6) if v == '0' else (-4.2 * d, -5.6 * d, 2.1 * d ** .6)), (0, 0 if n != 'rigid' else 1, .62 * d ** .7), 46, (600, 400), 12)
