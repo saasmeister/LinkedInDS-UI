@@ -67,7 +67,7 @@ export const KWAL = {
   ultra: { naam: 'Ultra', schaal: 1, msaa: 4, ssr: 1, vol: 24, ao: 1, sh: 3072, shD: 420, lod0: 2100, lod1: 6200, boom: 230, gras: 95, lucht: [4096, 1024, 44], spiegel: 1, bloom: 7 },
 };
 // kleurcorrectie: tint, kracht (gamma), verzadiging, optilling in schaduwen
-const LOOK = { dag: { sl: [1.03, 1.0, .965], pw: [1.16, 1.15, 1.13], sat: 1.22, li: [0, 0, .006] }, goud: { sl: [1.08, .995, .90], pw: [1.18, 1.17, 1.12], sat: 1.28, li: [.004, 0, .012] }, grijs: { sl: [.985, 1.0, 1.02], pw: [1.18, 1.17, 1.14], sat: 1.02, li: [0, .002, .010] }, storm: { sl: [.95, 1.0, 1.045], pw: [1.27, 1.24, 1.18], sat: .92, li: [0, .004, .014] }, nacht: { sl: [.96, .985, 1.07], pw: [1.18, 1.16, 1.08], sat: 1.08, li: [0, .002, .012] } };
+const LOOK = { dag: { sl: [1.0, 1.0, 1.0], pw: [1.20, 1.19, 1.17], sat: 1.18, li: [0, 0, .006] }, goud: { sl: [1.08, .995, .90], pw: [1.18, 1.17, 1.12], sat: 1.28, li: [.004, 0, .012] }, grijs: { sl: [.985, 1.0, 1.02], pw: [1.18, 1.17, 1.14], sat: 1.02, li: [0, .002, .010] }, storm: { sl: [.95, 1.0, 1.045], pw: [1.27, 1.24, 1.18], sat: .92, li: [0, .004, .014] }, nacht: { sl: [.96, .985, 1.07], pw: [1.18, 1.16, 1.08], sat: 1.08, li: [0, .002, .012] } };
 
 export class Post {
   constructor(renderer, sky, q) {

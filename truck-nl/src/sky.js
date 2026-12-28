@@ -16,7 +16,7 @@ export const WEER = {
   motregen: { naam: 'Motregen', cov: .92, dens: .024, base: 600, dik: 1300, cir: 0, vis: 5200, regen: .28, nat: .75, wind: 6, mist: .10, storm: 0 },
   regen: { naam: 'Regen', cov: .90, dens: .030, base: 750, dik: 2200, cir: 0, vis: 4200, regen: .65, nat: 1, wind: 10, mist: .08, storm: .25 },
   onweer: { naam: 'Onweer', cov: .74, dens: .050, base: 800, dik: 4200, cir: 0, vis: 5200, regen: 1, nat: 1, wind: 14, mist: .06, storm: 1 },
-  mist: { naam: 'Mist', cov: .60, dens: .016, base: 700, dik: 600, cir: 0, vis: 650, regen: 0, nat: .35, wind: 1, mist: 1, storm: 0 },
+  mist: { naam: 'Mist', cov: .97, dens: .020, base: 500, dik: 700, cir: 0, vis: 380, regen: 0, nat: .35, wind: 1, mist: 1, storm: 0 },
 };
 
 /** zonnestand; dag = dag van het jaar, uur = lokale zomertijd. Assen: x oost, y omhoog, z zuid */
@@ -56,8 +56,10 @@ varying vec2 vUv; uniform sampler2D uLut, uNoise; uniform sampler3D uVol; unifor
 #define STEPS_ __STEPS__
 ${COVER}
 float dens(vec3 p, float h, float fine) { // uC: bedekking, dichtheid, basis, dikte
-  float c = cloudC(p.xz + uOff + h * vec2(260., 90.), uC.x); if (c <= .002) return 0.; float top = mix(.30, 1., c), pr = smoothstep(0., .10, h) * (1. - smoothstep(top * .55, top, h)); float b = c * pr; if (b <= .0) return 0.;
-  vec3 q = vec3(p.x + uOff.x, p.y, p.z + uOff.y); vec4 v = texture(uVol, q / 3400.); float d = b * 1.12 - (1. - v.r) * .62; if (d <= 0.) return 0.; if (fine > .5) { vec4 w = texture(uVol, q / 760. + .3), e = texture(uVol, q / 210. + .7); d -= (w.g * .20 + e.g * .10) * (1. - .55 * b) ; } return clamp(d * 2.2, 0., 1.);
+  vec2 m = p.xz + uOff + h * vec2(260., 90.); float th = mix(.92, .10, uC.x), x = (cloudN(m) - th + .03) / .20; if (x <= -.25) return 0.;
+  float st = smoothstep(.70, .95, uC.x), dome = mix(1.25, .30, st) * pow(h, mix(1.15, 2.5, st)); vec3 q = vec3(p.x + uOff.x, p.y, p.z + uOff.y); vec4 v = texture(uVol, q / 3100.); float d = min(x, 1.25) - dome + (v.r - .52) * mix(1.15, .75, st) - .10; if (d <= -.12) return 0.;
+  if (fine > .5) { vec4 w = texture(uVol, q / 820. + .3), e = texture(uVol, q / 235. + .7); d -= ((w.g - .30) * .42 + (e.g - .35) * .20) * mix(1., .55, h); }
+  return smoothstep(0., .30, d) * smoothstep(0., .05, h) * (1. - smoothstep(.9, 1., h));
 }
 float hg(float m, float g) { return (1. - g * g) / (4. * PI * pow(1. + g * g - 2. * g * m, 1.5)); }
 void main() {
@@ -70,7 +72,7 @@ void main() {
   if (t0 < 90000.) { float ds = L / float(STEPS_), j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))) + uJit); float t = t0 + ds * j;
     for (int i = 0; i < STEPS_; i++) { vec3 p = o + d * t; float h = (length(p) - R0) / uC.w; vec3 q = vec3(p.x, p.y - RE, p.z); float de = t < t0 + 30000. ? dens(q, h, 1.) : 0.;
       if (de > .004) { float sg = de * uC.y; float od_ = 0., st = uC.w * .055, a = 0.; for (int k = 0; k < 5; k++) { a += st; vec3 r = q + uSun * a; float hh = h + uSun.y * a / uC.w; if (hh > 1.) break; od_ += dens(r, max(hh, 0.), k < 2 ? 1. : 0.) * st * uC.y * (k > 2 ? 1.4 : 1.); st *= 1.75; }
-        float Tsun = exp(-od_) + .32 * exp(-od_ * .24) + .10 * exp(-od_ * .06); float cv = cloudC(q.xz + uOff, uC.x), ta = cv * (1. - h) * uC.w * uC.y * .42, Tms = 1. / (1. + .13 * ta); vec3 amb = top / PI * mix(.50, .85, h) * Tms + hor * .16 * (1. - h) + uCity * 1.6 * (1. - h) + mAmb * hg(dot(d, uMoon), .5); vec3 S = uCloudSun * Tsun * ph * (1. - .45 * exp(-de * 8.)) + amb; float e = exp(-sg * ds); col += Tr * (1. - e) * S; tA += t * Tr * (1. - e); wA += Tr * (1. - e); Tr *= e; if (Tr < .012) { Tr = 0.; break; } }
+        float Tsun = exp(-od_) + .20 * exp(-od_ * .24); float cv = cloudC(q.xz + uOff, uC.x), ta = cv * (1. - h) * uC.w * uC.y * .42, Tms = 1. / (1. + .13 * ta); vec3 amb = top / PI * mix(.50, .85, h) * Tms + hor * .16 * (1. - h) + uCity * 1.6 * (1. - h) + mAmb * hg(dot(d, uMoon), .5); vec3 S = uCloudSun * (Tsun * ph * (1. - .35 * exp(-de * 8.)) + .150 * exp(-od_ * .32) + .045 * exp(-od_ * .09)) + amb; float e = exp(-sg * ds); col += Tr * (1. - e) * S; tA += t * Tr * (1. - e); wA += Tr * (1. - e); Tr *= e; if (Tr < .012) { Tr = 0.; break; } }
       t += ds; } }
   if (wA > 0.) { float far = exp(-tA / wA / uHaze); col = mix(hor * wA, col, far); }
   gl_FragColor = vec4(min(col + bg * Tr, vec3(400.)), Tr * Tc);
