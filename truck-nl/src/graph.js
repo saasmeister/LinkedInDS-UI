@@ -162,16 +162,16 @@ const cm = chain(M, fwd, 620), ck = chain(K, fwd, 620), h = this.half(M), w = th
   }
   /** dwarsdoorsnede: l/r = kantstrepen, aL/aR = breedte extra strook, lo/hi = rand van het asfalt */
   section(e, s, o = {}) {
-    const h = this.halfAt(e, s), w = this.laneW(e), a = this.auxAt(e, s, -1), b = this.auxAt(e, s, 1), sr = this.shoulder(e), sl = this.ow[e] ? this.link[e] ? .9 : this.cls[e] === 0 ? 1.25 : this.cls[e] === 1 ? .8 : .5 : sr;
+    const h = this.halfAt(e, s), w = this.laneW(e), a = this.auxAt(e, s, -1), b = this.auxAt(e, s, 1), sr = this.shoulder(e), sl = this.ow[e] ? this.link[e] ? .9 : this.cls[e] === 0 ? 1.25 : this.cls[e] === 1 ? .8 : this.lanes[e] === 1 ? .9 : .5 : sr;
     o.l = -h; o.r = h; o.aL = a * w; o.aR = b * w; o.lo = -h - o.aL - (a ? Math.min(sl, 1) : sl) - .3; o.hi = h + o.aR + sr + (Math.min(sr, 1.1) - sr) * b + .3;
-    if (this.ow[e]) { const m = this.mixAt(e, s); if (m) { o.l += m; o.r += m; o.lo += m; o.hi += m; } }
+    if (this.ow[e]) { const m = this.mixAt(e, s); if (m) { o.l += m; o.r += m; o.lo += m; o.hi += m; } const t = this.duw(e); if (t && t.m) o.lo = Math.max(o.lo, Math.min(o.l - .02, -this._lees(t, t.m, s))); }
     if (this.shift.has(e)) { const c = this.clipAt(e, s); o.lo = Math.max(o.lo, c[0]); o.hi = Math.min(o.hi, c[1]); o.cl = c[0] > -90 ? 1 : 0; o.cr = c[1] < 90 ? 1 : 0; } else o.cl = o.cr = 0;
     return o;
   }
   joined(e, s, side) { const a = this.join.get(e); if (a) for (const q of a) if (q[2] === side && s >= q[0] && s <= q[1]) return true; return false; }
   /** wat er langs de rand staat: 0 niets, 1 vangrail, 2 muur of brugleuning (a, b: doorsneden als die al bekend zijn) */
   barrier(e, s, side, a, b) {
-    if (this.joined(e, s, side)) return 0; if (this.cls[e] > 1 && this.len[e] < 80 && this.degree(this.node(e, 0)) > 2 && this.degree(this.node(e, 1)) > 2) return 0; if (this.cls[e] > 0 || this.link[e]) for (let end = 0; end < 2; end++) { const d = end ? this.len[e] - s : s; if (d < 52 && this.degree(this.node(e, end)) > 2 && d < this.trimC(e, end) + 19) return 0; } let h, f;   // bij kruispunten is de berm open
+    if (this.joined(e, s, side)) return 0; if (side < 0 && this.ow[e]) { const t = this.duw(e); if (t && t.m && this._lees(t, t.m, s) - this.halfAt(e, s) + this._lees(t, t.p, s) < .4) return 0; } if (this.cls[e] > 1 && this.len[e] < 80 && this.degree(this.node(e, 0)) > 2 && this.degree(this.node(e, 1)) > 2) return 0; if (this.cls[e] > 0 || this.link[e]) for (let end = 0; end < 2; end++) { const d = end ? this.len[e] - s : s; if (d < 52 && this.degree(this.node(e, end)) > 2 && d < this.trimC(e, end) + 19) return 0; } let h, f;   // bij kruispunten is de berm open
     if (a) { if (a.h < .06 || b.h < .06) return 2; h = (a.h + b.h) / 2; f = a.f === b.f ? a.f : 0; } else { const p = this.pos(e, s, 0, this._q ||= {}); h = p.z - this.ground(p.x, p.y); f = p.f; if (h < .06) return 2; }
     if (f) return 2; if (h > 2.2) return 1; return side < 0 && this.ow[e] && !this.link[e] && this.cls[e] <= 1 && this.len[e] > 40 ? 1 : 0;
   }
@@ -187,7 +187,31 @@ const cm = chain(M, fwd, 620), ck = chain(K, fwd, 620), h = this.half(M), w = th
   /** eenrichtingsweg die overgaat in een tweerichtingsweg: de strook schuift naar de rechterweghelft */
   mixAt(e, s) {
     let m = (this._m ||= new Map()).get(e); if (m === undefined) { m = null; for (let end = 0; end < 2; end++) { const q = this.contC(e, end); if (q < 0) continue; const f = q >> 1; if (this.ow[f]) continue; const v = this.half(f) - this.laneW(f) / 2 - (this.half(e) - this.laneW(e) / 2); if (v > .2) (m ||= [0, 0])[end] = v; } this._m.set(e, m); }
-    if (!m) return 0; const L = this.len[e], T = Math.min(60, L * .6); let r = 0; for (let end = 0; end < 2; end++) { if (!m[end]) continue; const u = clamp((end ? L - s : s) / T, 0, 1); r += m[end] * (1 - u * u * (3 - 2 * u)); } return r;
+    let r = 0; if (m) { const L = this.len[e], T = Math.min(60, L * .6); for (let end = 0; end < 2; end++) { if (!m[end]) continue; const u = clamp((end ? L - s : s) / T, 0, 1); r += m[end] * (1 - u * u * (3 - 2 * u)); } }
+    const t = this.duw(e); if (t) r = Math.max(r, this._lees(t, t.p, s)); return r;
+  }
+  // --- rijbanen van twee richtingen die op de kaart te dicht op elkaar liggen ---
+  _lees(t, a, s) { const q = clamp(s / t.st, 0, t.n - 1), i = Math.min(t.n - 2, Math.floor(q)), f = q - i; return a[i] * (1 - f) + a[i + 1] * f; }
+  /** per 10 m: ruw tekort (p) en de grens halverwege beide rijbanen (m), of null als er geen tegenrichting vlakbij ligt */
+  _naast(e) {
+    let t = (this._nb ||= new Map()).get(e); if (t !== undefined) return t; t = null; const L = this.line(e), len = L.s[L.n - 1]; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let i = 0; i < L.n; i++) { x0 = Math.min(x0, L.x[i]); x1 = Math.max(x1, L.x[i]); y0 = Math.min(y0, L.y[i]); y1 = Math.max(y1, L.y[i]); }
+    const K = []; for (const f of this.edgesIn(x0 - 22, y0 - 22, x1 + 22, y1 + 22)) if (f !== e && this.ow[f] && this.link[f] === this.link[e]) K.push([f, this.line(f), -1]); if (!K.length || len < 1) { this._nb.set(e, null); return null; }
+    const n = Math.max(2, Math.ceil(len / 10) + 1), st = len / (n - 1), p = new Float32Array(n), m = new Float32Array(n).fill(30), o = {}; let iets = false;
+    for (let i = 0; i < n; i++) {
+      const s = i * st; this.pos(e, s, 0, o); let b = 22, bf = -1, bs = 0; for (const q of K) { const [f, F, w] = q, j0 = w < 0 ? 0 : Math.max(0, w - 14), j1 = w < 0 ? F.n - 1 : Math.min(F.n - 1, w + 14); q[2] = -1; for (let j = j0; j < j1; j++) {
+        const ax = F.x[j], ay = F.y[j], dx = F.x[j + 1] - ax, dy = F.y[j + 1] - ay; if (Math.abs(ax - o.x) > 90 || Math.abs(ay - o.y) > 90) continue; const l = Math.hypot(dx, dy) || 1; if ((dx * o.tx + dy * o.ty) / l > -.9) continue; const u = clamp(((o.x - ax) * dx + (o.y - ay) * dy) / (l * l), 0, 1), ex = ax + dx * u - o.x, ey = ay + dy * u - o.y, lang = Math.abs(ex * o.tx + ey * o.ty); if (lang > 3) continue; const links = ey * o.tx - ex * o.ty; if (links < -3 || links > b || Math.abs(F.z[j] + (F.z[j + 1] - F.z[j]) * u - o.z) > 1.8) continue; q[2] = j; b = links; bf = f; bs = F.s[j] + (F.s[j + 1] - F.s[j]) * u;
+      } }
+      if (bf < 0) continue; const he = this.halfAt(e, s) + this.auxAt(e, s, -1) * this.laneW(e), hf = this.halfAt(bf, bs) + this.auxAt(bf, bs, -1) * this.laneW(bf), d = b + Math.max(0, this.shiftAt(e, s)) + Math.max(0, this.shiftAt(bf, bs)); m[i] = (d + he - hf) / 2; p[i] = clamp((he + hf + Math.min(.4, Math.min(s, len - s) * .01) - d) / 2, 0, 5); iets = true;
+    }
+    if (iets) t = { n, st, p, m }; this._nb.set(e, t); return t;
+  }
+  /** zijwaartse duw naar rechts, vloeiend en doorlopend over de weg ervoor en erna: {n, st, p, m} of null */
+  duw(e) {
+    let t = (this._dw ||= new Map()).get(e); if (t !== undefined) return t; const q = this._naast(e), len = this.len[e], n = q ? q.n : Math.max(2, Math.ceil(len / 10) + 1), st = q ? q.st : len / (n - 1), p = new Float32Array(n), H = .045; if (q) p.set(q.p);
+    // wat er vlak voor en na deze weg nodig is telt mee, zodat er op de knoop geen sprong zit
+    for (let end = 0; end < 2; end++) { let c = this.contC(e, end), D = 0; for (let k = 0; k < 6 && c >= 0 && D < 90; k++) { const f = c >> 1, g = c & 1; if (!this.ow[f] || g === end) break; const F = this._naast(f); if (F) for (let i = 0; i < F.n; i++) { const a = g ? this.len[f] - i * F.st : i * F.st, v = F.p[i] - (D + a) * H, j = end ? n - 1 : 0; if (v > p[j]) p[j] = v; } D += this.len[f]; c = this.contC(f, 1 - g); } }
+    for (let i = 1; i < n; i++) p[i] = Math.max(p[i], p[i - 1] - st * H); for (let i = n - 2; i >= 0; i--) p[i] = Math.max(p[i], p[i + 1] - st * H);
+    let iets = false; for (let i = 0; i < n; i++) if (p[i] > .01 || q && q.m[i] < 12) iets = true; t = iets ? { n, st, p, m: q ? q.m : null } : null; this._dw.set(e, t); return t;
   }
   /** afstand vanaf de knoop waar het kruisingsvlak ophoudt */
   trim(e, end) {

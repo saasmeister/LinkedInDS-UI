@@ -15,7 +15,7 @@ const KIJK = [0, 6, 12, 19, 27, 36, 47, 60, 76, 95, 118, 145];
 export class Pilot {
   constructor(G, T) { this.wk = 0; this.wt = 0; this.G = G; this.T = T; this.F = new Follower(G); this.lane = 0; this.p = {}; this.lc = 0; this.ind = 0; this.wait = 0; this.sf = 0; }
   /** langzame bijsturing als de truck naast het midden van de strook blijft hangen */
-  _bij(dt, me, lane, v, wil) { const los = me.lane !== lane || v < 5 || abs(me.dl) > 1.6 || this.lt > 0 || this.wt > 0; this.ii = los ? (this.ii || 0) * (1 - min(1, dt)) : clamp((this.ii || 0) - (me.dl - wil) * dt * .4, -.8, .8); }
+  _bij(dt, me, lane, v, wil) { const los = me.lane !== lane || v < 5 || abs(me.dl) > 1.6 || this.lt > 0 || this.wt > 0; const f = me.dl - wil, q = this.ii || 0; this.ii = los ? q * (1 - min(1, dt)) : clamp(q - clamp(f, -.35, .35) * dt * (f * q > 0 ? 1.2 : abs(f) > .5 ? .1 : .4), -.7, .7); }
   /** correctie op de stuurhoek om het doelpunt te volgen */
   steer(t, me, route, lane, extra = 0) { const v = max(2, abs(t.v)), look = clamp(4.5 + v * .85, 6.5, 26), back = 0; const p = this.F.target(me.e, me.s, me.d, look + 1.8 - back, lane, route, this.p); let x = p.x, y = p.y; const r = extra + this.wk + this.sf + (this.ii || 0); x += p.ty * r; y -= p.tx * r; const dx = x - t.x, dy = y - t.y, L = hypot(dx, dy), al = wrap(atan2(dy, dx) - t.a); return clamp(Math.atan(2 * LB * 1.12 * sin(al) / max(L, 3)), -.62, .62); }
   /** niet verder insturen als de oplegger al scherp achter de truck staat */

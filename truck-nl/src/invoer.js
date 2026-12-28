@@ -2,7 +2,7 @@
 const { abs, min, max, sign, pow } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 /** [actie, toetsen, uitleg] */
 export const TOETSEN = [
-  ['gas', ['KeyW', 'ArrowUp'], 'Gas geven'], ['rem', ['KeyS', 'ArrowDown'], 'Remmen, stilstaand achteruit'], ['links', ['KeyA', 'ArrowLeft'], 'Naar links sturen'], ['rechts', ['KeyD', 'ArrowRight'], 'Naar rechts sturen'], ['handrem', ['Space'], 'Handrem'],
+  ['gas', ['KeyW', 'ArrowUp'], 'Gas geven'], ['rem', ['KeyS', 'ArrowDown'], 'Remmen. Sta je stil: opnieuw indrukken is achteruit'], ['links', ['KeyA', 'ArrowLeft'], 'Naar links sturen'], ['rechts', ['KeyD', 'ArrowRight'], 'Naar rechts sturen'], ['handrem', ['Space'], 'Handrem'],
   ['actie', ['KeyE', 'Enter'], 'Laden, lossen, tanken en meer'], ['kantoor', ['Tab'], 'Kantoor'], ['kaart', ['KeyM'], 'Kaart'], ['camera', ['KeyC'], 'Volgende camera'], ['kijkl', ['KeyQ'], 'Naar links kijken'], ['kijkr', ['KeyF'], 'Naar rechts kijken'],
   ['ril', ['Comma'], 'Richting links'], ['rir', ['Period'], 'Richting rechts'], ['alarm', ['KeyX'], 'Alarmlichten'], ['lampen', ['KeyL'], 'Lampen'], ['toeter', ['KeyH'], 'Toeter'], ['cruise', ['KeyB'], 'Cruisecontrol'], ['plus', ['Equal', 'NumpadAdd'], 'Cruise sneller'], ['min', ['Minus', 'NumpadSubtract'], 'Cruise langzamer'],
   ['retm', ['KeyJ'], 'Retarder minder'], ['retp', ['KeyK'], 'Retarder meer'], ['motor', ['KeyN'], 'Motor aan of uit'], ['achteruit', ['KeyR'], 'Vooruit of achteruit'], ['spring', ['KeyT'], 'Lang stuk overslaan'], ['hulp', ['KeyU'], 'Rijhulp wisselen'], ['pauze', ['Escape', 'KeyP'], 'Pauze'],

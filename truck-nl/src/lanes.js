@@ -31,6 +31,10 @@ export class Route {
   }
   /** voortgang bijwerken; geeft false als je van de route bent */
   track(e, s, d) { for (let k = max(0, this.i - 1); k < min(this.r.length, this.i + 7); k++) { const q = this.r[k]; if (q.e !== e) continue; if (d && q.d !== d) continue; const u = q.d > 0 ? s - q.s0 : q.s0 - s; if (u < -25 || u > q.L + 25) continue; this.i = k; this.u = clamp(u, 0, q.L); return true; } return false; }
+  /** meteen naar een plek op de route, bv. na het overslaan van een stuk */
+  zet(at) { let k = 0; while (k < this.r.length - 1 && this.r[k + 1].at <= at) k++; this.i = k; this.u = clamp(at - this.r[k].at, 0, this.r[k].L); }
+  /** de wegen die je de komende D meter volgt, na de weg waar je nu op zit */
+  vooruit(D) { const L = []; let q = this.r[this.i].L - (this.u || 0); for (let k = this.i + 1; k < this.r.length && q < D; k++) { L.push(this.r[k]); q += this.r[k].L; } return L; }
   get done() { return this.r[this.i].at + (this.u || 0); }
   get left() { return this.len - this.done; }
   get eta() { const q = this.r[this.i]; return this.time - this.t0[this.i] - this.T[this.i] * (q.L ? (this.u || 0) / q.L : 0); }
