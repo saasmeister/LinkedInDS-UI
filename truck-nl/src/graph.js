@@ -170,12 +170,14 @@ const cm = chain(M, fwd, 620), ck = chain(K, fwd, 620), h = this.half(M), w = th
   joined(e, s, side) { const a = this.join.get(e); if (a) for (const q of a) if (q[2] === side && s >= q[0] && s <= q[1]) return true; return false; }
   /** wat er langs de rand staat: 0 niets, 1 vangrail, 2 muur of brugleuning (a, b: doorsneden als die al bekend zijn) */
   barrier(e, s, side, a, b) {
-    if (this.joined(e, s, side)) return 0; if (this.cls[e] > 1 && this.len[e] < 80 && this.degree(this.node(e, 0)) > 2 && this.degree(this.node(e, 1)) > 2) return 0; if (this.cls[e] > 0 || this.link[e]) for (let end = 0; end < 2; end++) { const d = end ? this.len[e] - s : s; if (d < 40 && this.degree(this.node(e, end)) > 2 && d < this.trimC(e, end) + 11) return 0; } let h, f;   // bij kruispunten is de berm open
+    if (this.joined(e, s, side)) return 0; if (this.cls[e] > 1 && this.len[e] < 80 && this.degree(this.node(e, 0)) > 2 && this.degree(this.node(e, 1)) > 2) return 0; if (this.cls[e] > 0 || this.link[e]) for (let end = 0; end < 2; end++) { const d = end ? this.len[e] - s : s; if (d < 52 && this.degree(this.node(e, end)) > 2 && d < this.trimC(e, end) + 19) return 0; } let h, f;   // bij kruispunten is de berm open
     if (a) { if (a.h < .06 || b.h < .06) return 2; h = (a.h + b.h) / 2; f = a.f === b.f ? a.f : 0; } else { const p = this.pos(e, s, 0, this._q ||= {}); h = p.z - this.ground(p.x, p.y); f = p.f; if (h < .06) return 2; }
     if (f) return 2; if (h > 2.2) return 1; return side < 0 && this.ow[e] && !this.link[e] && this.cls[e] <= 1 && this.len[e] > 40 ? 1 : 0;
   }
   /** plek van de stopstreep voor verkeer in richting d dat het einde van de weg nadert */
   stopS(e, d) { const t = Math.max(3, this.trimC(e, d > 0 ? 1 : 0) + 1.2); return d > 0 ? Math.max(0, this.len[e] - t) : Math.min(this.len[e], t); }
+  /** plek van een licht of bord: dicht bij het kruispunt altijd op de stopstreep */
+  featS(e, f) { const st = this.stopS(e, f.dir), nr = f.dir > 0 ? f.s > this.len[e] - 28 : f.s < 28; return nr ? st : clamp(f.s, 2, this.len[e] - 2); }
   trimC(e, end) { this._t ||= new Float32Array(2 * this.E).fill(-1); const k = 2 * e + end; return this._t[k] < 0 ? this._t[k] = this.trim(e, end) : this._t[k]; }
   /** aantal rijstroken in rijrichting d (1 = a->b) */
   nl(e, d = 1) { return this.ow[e] ? this.lanes[e] : Math.max(1, this.lanes[e] >> 1); }
@@ -194,23 +196,23 @@ const cm = chain(M, fwd, 620), ck = chain(K, fwd, 620), h = this.half(M), w = th
   }
   // --- routeplanning (A*, op reistijd voor een vrachtwagen) ---
   speed(e) { const v = this.lim[e]; return (this.cls[e] === 0 && !this.link[e] ? Math.min(v, 84) : this.link[e] ? Math.min(v, 62) : Math.min(v * .86, 78)) / 3.6; }
-  /** van {e,s,d} naar {e,s,d}: lijst {e,d,s0,s1} of null. d = 0: beide richtingen toegestaan */
+  /** van {e,s,d} naar {e,s,d}: lijst {e,d,s0,s1} of null. d = 0: beide richtingen toegestaan.
+      Zoekt over weg plus rijrichting, zodat een combinatie liever even omrijdt dan op een smalle weg te keren. */
   route(A, B) {
-    const N = this.N, INF = 1e12, G = this._g ||= new Float64Array(N), prev = this._p ||= new Int32Array(N), seen = this._s ||= new Uint32Array(N); const run = this._run = (this._run || 0) + 1;
-    const gx = this.pos(B.e, B.s).x, gy = this.pos(B.e, B.s).y; const hN = new Array(), push = (f, n) => { let i = hN.length; hN.push([f, n]); while (i) { const p = i - 1 >> 1; if (hN[p][0] <= hN[i][0]) break; [hN[p], hN[i]] = [hN[i], hN[p]]; i = p; } }, pop = () => { const t = hN[0], l = hN.pop(); if (hN.length) { hN[0] = l; let i = 0; for (;;) { let c = 2 * i + 1; if (c >= hN.length) break; if (c + 1 < hN.length && hN[c + 1][0] < hN[c][0]) c++; if (hN[i][0] <= hN[c][0]) break; [hN[c], hN[i]] = [hN[i], hN[c]]; i = c; } } return t; };
-    const nx = n => { const q = this.adj[this.adj0[n]], e = q >> 1, i = q & 1 ? this.first[e + 1] - 1 : this.first[e]; return [this.X[i], this.Y[i]]; }, H = n => { const [x, y] = nx(n); return Math.hypot(x - gx, y - gy) / 24.5; };
-    const cost = e => this.len[e] / this.speed(e) + (this.cls[e] > 1 ? 1.5 : .3); const add = (n, g, q) => { if (seen[n] !== run) { seen[n] = run; G[n] = INF; } if (g < G[n]) { G[n] = g; prev[n] = q; push(g + H(n), n); } };
-    if (A.e === B.e && (A.d >= 0 && B.s > A.s + 5 && B.d >= 0 || A.d <= 0 && !this.ow[A.e] && B.s < A.s - 5 && B.d <= 0)) { const d = B.s > A.s ? 1 : -1; return [{ e: A.e, d, s0: A.s, s1: B.s }]; }
-    if (A.d >= 0) add(this.node(A.e, 1), (this.len[A.e] - A.s) / this.speed(A.e), -1); if (A.d <= 0 && !this.ow[A.e]) add(this.node(A.e, 0), A.s / this.speed(A.e), -2);
-    let bestT = INF, bestEnd = null; const ends = []; if (B.d >= 0) ends.push([this.node(B.e, 0), B.s, 1]); if (B.d <= 0 && !this.ow[B.e]) ends.push([this.node(B.e, 1), this.len[B.e] - B.s, -1]);
-    while (hN.length) {
-      const [f, n] = pop(); if (f >= bestT) break; const g = G[n]; if (f > g + H(n) + 1e-6) continue;
-      for (const [m, r, d] of ends) if (m === n && g + r / this.speed(B.e) < bestT) { if (prev[n] < 0 && A.e === B.e) continue; bestT = g + r / this.speed(B.e); bestEnd = [n, d]; }
-      const pq = prev[n]; for (const q of this.at(n)) { const e = q >> 1, end = q & 1; if (end && this.ow[e]) continue; if (pq >= 0 && pq >> 1 === e) continue; if (pq < 0 && e === A.e) continue; let c = cost(e); if (pq >= 0) { const [ax, ay] = this.outDir(pq >> 1, pq & 1), [bx, by] = this.outDir(e, end), t = ax * bx + ay * by; if (t > .5) c += t > .85 ? 400 : 60; else if (t > -.5) c += 6; } add(this.node(e, end ? 0 : 1), g + c, e * 2 + (end ? 0 : 1)); }
+    const N = 2 * this.E, INF = 1e12, G = this._g ||= new Float64Array(N), prev = this._p ||= new Int32Array(N), seen = this._s ||= new Uint32Array(N), run = this._run = (this._run || 0) + 1, b = this.pos(B.e, B.s, 0, {}), gx = b.x, gy = b.y, hq = [];
+    const push = (f, n) => { let i = hq.length; hq.push([f, n]); while (i) { const p = i - 1 >> 1; if (hq[p][0] <= hq[i][0]) break; [hq[p], hq[i]] = [hq[i], hq[p]]; i = p; } }, pop = () => { const t = hq[0], l = hq.pop(); if (hq.length) { hq[0] = l; let i = 0; for (;;) { let c = 2 * i + 1; if (c >= hq.length) break; if (c + 1 < hq.length && hq[c + 1][0] < hq[c][0]) c++; if (hq[i][0] <= hq[c][0]) break; [hq[c], hq[i]] = [hq[i], hq[c]]; i = c; } } return t; };
+    if (A.e === B.e && (A.d >= 0 && B.s > A.s + 5 && B.d >= 0 || A.d <= 0 && !this.ow[A.e] && B.s < A.s - 5 && B.d <= 0)) { const d = B.s > A.s ? 1 : -1, r = [{ e: A.e, d, s0: A.s, s1: B.s }]; r.time = Math.abs(B.s - A.s) / this.speed(A.e); return r; }
+    // toestand k = 2 * weg + 1 als je van a naar b rijdt; G[k] = tijd tot het einde van die weg
+    const H = k => { const e = k >> 1, i = k & 1 ? this.first[e + 1] - 1 : this.first[e]; return Math.hypot(this.X[i] - gx, this.Y[i] - gy) / 24.5; }, add = (k, g, p) => { if (seen[k] !== run) { seen[k] = run; G[k] = INF; } if (g < G[k]) { G[k] = g; prev[k] = p; push(g + H(k), k); } };
+    const bocht = (e0, i0, e1, i1) => { const [ax, ay] = this.outDir(e0, i0), [bx, by] = this.outDir(e1, i1), t = ax * bx + ay * by; return t > .5 ? t > .85 ? 420 : 60 : t > -.5 ? 6 : 0; };
+    if (A.d >= 0) add(A.e * 2 + 1, (this.len[A.e] - A.s) / this.speed(A.e), -1); if (A.d <= 0 && !this.ow[A.e]) add(A.e * 2, A.s / this.speed(A.e), -1);
+    const ends = []; if (B.d >= 0) ends.push([this.node(B.e, 0), B.s, 1, 0]); if (B.d <= 0 && !this.ow[B.e]) ends.push([this.node(B.e, 1), this.len[B.e] - B.s, -1, 1]); let T = INF, last = -1, dE = 1;
+    while (hq.length) {
+      const [f, k] = pop(); if (f >= T) break; const g = G[k]; if (f > g + H(k) + 1e-6) continue; const e = k >> 1, i = k & 1, n = this.node(e, i), dood = this.degree(n) === 1;
+      for (const [m, r, d, j] of ends) { if (m !== n || e === B.e && j === i && !dood) continue; const t = g + r / this.speed(B.e) + bocht(e, i, B.e, j); if (t < T) { T = t; last = k; dE = d; } }
+      for (const q of this.at(n)) { const w = q >> 1, j = q & 1; if (j && this.ow[w] || w === e && j === i && !dood) continue; add(w * 2 + (j ? 0 : 1), g + this.len[w] / this.speed(w) + (this.cls[w] > 1 ? 1.5 : .3) + bocht(e, i, w, j), k); }
     }
-    if (!bestEnd) return null; const r = [{ e: B.e, d: bestEnd[1], s0: bestEnd[1] > 0 ? 0 : this.len[B.e], s1: B.s }]; let n = bestEnd[0];
-    while (prev[n] >= 0) { const q = prev[n], e = q >> 1, d = q & 1 ? 1 : -1; r.push({ e, d, s0: d > 0 ? 0 : this.len[e], s1: d > 0 ? this.len[e] : 0 }); n = this.node(e, d > 0 ? 0 : 1); }
-    const d = prev[n] === -1 ? 1 : -1; r.push({ e: A.e, d, s0: A.s, s1: d > 0 ? this.len[A.e] : 0 }); r.reverse(); r.time = bestT; return r;
+    if (last < 0) return null; const r = [{ e: B.e, d: dE, s0: dE > 0 ? 0 : this.len[B.e], s1: B.s }]; for (let k = last; k >= 0; k = prev[k]) { const e = k >> 1, d = k & 1 ? 1 : -1, eerst = prev[k] < 0; r.push({ e, d, s0: eerst ? A.s : d > 0 ? 0 : this.len[e], s1: d > 0 ? this.len[e] : 0 }); } r.reverse(); r.time = T; return r;
   }
 }
 export const routeLen = r => r ? r.reduce((a, q) => a + Math.abs(q.s1 - q.s0), 0) : 0;

@@ -195,7 +195,7 @@ export class Builder {
     }
   }
   /** werkelijke plek van een stopstreep */
-  feat(e, f) { const G = this.g, st = G.stopS(e, f.dir), nr = f.dir > 0 ? f.s > G.len[e] - 28 : f.s < 28; return nr ? st : clamp(f.s, 2, G.len[e] - 2); }
+  feat(e, f) { return this.g.featS(e, f); }
   kerbs(c, E) { // trottoir en rood fietspad in de bebouwde kom
     const G = this.g, { e, A, seg, t0, t1, len } = E, S = c.S, RED = [150, 62, 50], TIL = [150, 148, 144], KRB = [186, 184, 178]; const both = !G.ow[e];
     for (const side of [1, -1]) { if (side < 0 && !both && G.lanes[e] > 1) continue; for (const i of seg) { const a = A[i], b = A[i + 1]; if (a.s < t0 - .2 || b.s > len - t1 + .2 || a.f || b.f || a.h < .1 || a.h > 1.2 || b.h > 1.2) continue; const V = (p, o, y) => { const l = side > 0 ? p.hi + o : p.lo - o, [x, z] = this.L(c, p.x + p.ty * l, p.y - p.tx * l); return [x, p.z + y, z]; };
