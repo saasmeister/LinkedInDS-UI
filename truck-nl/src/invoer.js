@@ -20,7 +20,9 @@ export class Invoer {
     cv.addEventListener('pointerdown', e => { if (e.button > 1) return; this.sleep = e.pointerId; try { cv.setPointerCapture(e.pointerId); } catch { /* geen echte muis */ } cv.focus({ preventScroll: true }); }); cv.addEventListener('pointermove', e => { if (this.sleep !== e.pointerId) return; this.dx += e.movementX; this.dy += e.movementY; this.kijkT = 0; }); const los = e => { if (this.sleep === e.pointerId) this.sleep = null; }; cv.addEventListener('pointerup', los); cv.addEventListener('pointercancel', los); cv.addEventListener('wheel', e => { this.wiel += sign(e.deltaY); e.preventDefault(); }, { passive: false }); cv.addEventListener('contextmenu', e => e.preventDefault());
   }
   _neer(e) {
-    if (e.ctrlKey || e.metaKey || e.altKey) return; const a = this.map.get(e.code), t = e.target, veld = t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)); if (veld && a !== 'pauze') return; if (!this.vrij()) { if (!e.repeat && (a === 'pauze' || a === 'kantoor' || a === 'kaart') && this.doe(a, true)) e.preventDefault(); return; }
+    if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return; const a = this.map.get(e.code), esc = e.code === 'Escape', t = e.target, veld = t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+    if (veld && !esc) return; // wie typt, geeft geen opdrachten: de P is ook pauze
+    if (!this.vrij()) { if (!e.repeat && (esc || a === 'kantoor' || a === 'kaart') && this.doe(a, true)) e.preventDefault(); return; } // buiten het rijden gaat alleen Escape terug
     if (/^Digit[1-5]$/.test(e.code)) { this.doe('camera' + e.code[5]); return; } if (!a) return; e.preventDefault(); if (RIJ.has(a)) { if (a === 'toeter' && !e.repeat) this.doe(a); this.in.add(a); return; } if (!e.repeat || a === 'plus' || a === 'min') this.doe(a);
   }
   leeg() { this.in.clear(); this.gas = this.rem = this.st = 0; }
