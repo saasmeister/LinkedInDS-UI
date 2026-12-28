@@ -4,7 +4,7 @@ import numpy as np, numba as nb, shapely, bron
 from bron import K
 KM = 100000                                                    # 1 km in cm
 LAGEN = ['wegdeel', 'ondersteunendwegdeel', 'begroeidterreindeel', 'onbegroeidterreindeel', 'waterdeel', 'ondersteunendwaterdeel', 'pand', 'overigbouwwerk']
-STRAAL = {0: 95., 1: 85., 2: 70., 3: 65.}                       # m: hoe ver naast de weg de echte vlakken komen
+STRAAL = {0: 90., 1: 78., 2: 64., 3: 58.}                       # m: hoe ver naast de weg de echte vlakken komen
 L = {}
 def laden(lagen=LAGEN):
     for l in lagen: L[l] = bron.Laag(l).raster()
@@ -36,7 +36,7 @@ def _seg(lines):
 def _sl(s):
     a = (s[:, 0] << 32) + s[:, 1]; b = (s[:, 2] << 32) + s[:, 3]; return a, b
 
-def bogen(U, vak):
+def bogen(U, vak, buiten=False):
     """U = {soort: samengevoegd vlak}, vak = gebied. Geeft lijnstukken (n,4) in cm en soort links/rechts."""
     ks = [k for k in U if not shapely.is_empty(U[k])]; rand = shapely.boundary(vak)
     net = shapely.unary_union([shapely.boundary(U[k]) for k in ks] + [rand], grid_size=1.)
@@ -44,7 +44,7 @@ def bogen(U, vak):
     if not len(F): return np.zeros((0, 4), 'i8'), np.zeros((0, 2), 'u1')
     cl = np.zeros(len(F), 'u1'); pt = shapely.point_on_surface(F); parts = [shapely.get_parts(U[k]) for k in ks]; pk = np.repeat(np.array(ks, 'u1'), [len(p) for p in parts]); T = shapely.STRtree(np.concatenate(parts)) if parts else None
     if T is not None: i, j = T.query(pt, predicate='intersects'); cl[i] = pk[j]
-    inn = shapely.contains_properly(vak, pt) if False else shapely.intersects(vak, pt); ar = shapely.area(F)
+    inn = shapely.intersects(vak, pt); ar = shapely.area(F)
     # gerichte lijnstukken: het vlak ligt links
     r = shapely.get_rings(F, return_index=True); c, ri = shapely.get_coordinates(r[0], return_index=True); c = np.rint(c).astype('i8'); m = ri[1:] == ri[:-1]; S = np.hstack([c[:-1][m], c[1:][m]]); fi = r[1][ri[:-1][m]]; ok = (S[:, 0] != S[:, 2]) | (S[:, 1] != S[:, 3]); S = S[ok]; fi = fi[ok]
     a, b = _sl(S); lo, hi = np.minimum(a, b), np.maximum(a, b); o = np.lexsort((hi, lo)); lo, hi, S, fi, fwd = lo[o], hi[o], S[o], fi[o], (a < b)[o]
@@ -55,7 +55,7 @@ def bogen(U, vak):
         ln = np.hypot(seg[:, 0] - seg[:, 2], seg[:, 1] - seg[:, 3]); X = np.concatenate([LR, LR[:, ::-1]]); w = np.concatenate([ln, ln]); q = (X[:, 0] >= 0) & (X[:, 1] >= 0); X = X[q]; w = w[q]; q = klein[X[:, 0]] & ~klein[X[:, 1]] & (cl[X[:, 1]] > 0); X = X[q]; w = w[q]
         if len(X):
             o = np.lexsort((w, X[:, 0])); X = X[o]; last = np.r_[X[1:, 0] != X[:-1, 0], True]; cl[X[last, 0]] = cl[X[last, 1]]
-    kl = np.where(LR >= 0, np.append(cl, 0)[LR], 255).astype('u1'); keep = (kl[:, 0] != kl[:, 1]) & ~((kl == 255).any(1)); return seg[keep], kl[keep]
+    cl[~inn] = 255; kl = np.where(LR >= 0, np.append(cl, 255)[LR], 255).astype('u1'); opr = ((seg % KM == 0)[:, [0, 1]] & (seg[:, :2] == seg[:, 2:])).any(1); keep = (kl[:, 0] != kl[:, 1]) & (~opr if buiten else ~((kl == 255).any(1))); return seg[keep], kl[keep]   # opr: op de rand van het kilometervak
 
 @nb.njit(cache=True)
 def _dp(P, a, b, tol, keep):
@@ -104,7 +104,8 @@ def rijg(seg, kl, x0, y0, tol=3.5):
     if not len(seg): return np.zeros((0, 2), 'i4'), np.zeros(1, 'i8'), np.zeros(0, 'u1'), np.zeros(0, 'u1')
     a, b = _sl(seg); u, inv = np.unique(np.concatenate([a, b]), return_inverse=True); n = len(seg); P = np.column_stack([u >> 32, u & 0xffffffff]) - (x0, y0); vast = (P == 0).any(1) | (P == KM).any(1)
     i, a0, l, r = _keten(inv[:n], inv[n:], kl.astype('i8'), len(u), vast); Q = P[i].astype('f8'); keep = np.zeros(len(i), bool); keep[a0[:-1]] = True; keep[a0[1:] - 1] = True
-    for s, e in zip(a0[:-1], a0[1:]):
+    TL = tol(l, r) if callable(tol) else np.full(len(l), float(tol))
+    for s, e, tol in zip(a0[:-1], a0[1:], TL):
         if i[s] == i[e - 1] and e - s > 3: m = s + int(np.argmax(((Q[s:e] - Q[s]) ** 2).sum(1))); keep[m] = True; _dp(Q, s, m, tol, keep); _dp(Q, m, e - 1, tol, keep)   # gesloten boog
         else: _dp(Q, s, e - 1, tol, keep)
     c = np.r_[0, np.cumsum(keep)]; return P[i][keep].astype('i4'), c[a0], l.astype('u1'), r.astype('u1')

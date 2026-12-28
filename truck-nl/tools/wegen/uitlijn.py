@@ -138,7 +138,7 @@ def kenmerken(D, ch, rg, LE, n):
         e, a, b = r[0], r[1], r[2]; i0, i1, om = rg[e]; d = D['vs'][p0[e] + a], D['vs'][p0[e] + b]; L = LE[e]; m = i1 - i0; u, v = (L - d[1], L - d[0]) if om else d
         ja = i0 + int(np.ceil(u / L * m - 1e-6)); jb = min(i1, i0 + int(np.floor(v / L * m + 1e-6))); q = slice(ja, jb + 1); nf, nb_, tf, tb, pl = r[5:10]; c, zk = plaats(pl, nf + nb_)
         if om: nf, nb_ = (nb_, nf) if not ed[e, 4] else (nf, nb_)
-        K['nf'][q] = nf; K['nb'][q] = nb_; K['c0'][q] = c; K['kom'][q] = r[12]; K['sec'][q] = k; bt, lay = r[16], r[17]; K['vl'][q] = 0 if not bt else np.clip(lay if lay else (1 if bt == 1 else -1), -1, 2)
+        K['nf'][q] = nf; K['nb'][q] = nb_; K['c0'][q] = c; K['kom'][q] = r[12]; K['sec'][q] = k; bt, lay = r[16], r[17]; K['vl'][q] = 0 if not bt else np.clip(lay if lay else (1 if bt == 1 else -1), -2, 2)
     for e in range(len(ed)):
         i0, i1, om = rg[e]; q = slice(i0, i1 + 1); K['cls'][q] = ed[e, 2]; K['link'][q] = ed[e, 3]; K['tw'][q] = 1 - ed[e, 4]; K['ro'][q] = ed[e, 12] & 1; K['e'][q] = e; s = np.linspace(0, LE[e], i1 - i0 + 1); K['s'][q] = LE[e] - s if om else s
     return K
@@ -346,6 +346,50 @@ def los(X, Y, TX, TY, c0, Yt, Wt, lam, RD, RX, RY, rondes=6):
         q = w / (1 + (r / .3) ** 2) if i else w; glad(c0, q + wb, lam, np.where(ok, px * q / (q + wb), 0.), np.where(ok, py * q / (q + wb), 0.), ux, uy, RD); r = np.where(ok, np.hypot(ux - px, uy - py), 0.)
     return ux + RX, uy + RY, r
 
+def buren(OX, OY, TX, TY, c0, vl, ver=9., k=12):
+    """punten van twee verschillende wegen die op de kaart naast elkaar lopen (1,5 tot 9 m): (i, j, afstand dwars van j gezien vanuit i)"""
+    from scipy.spatial import cKDTree
+    kc = np.repeat(np.arange(len(c0) - 1), np.diff(c0)).astype('i4'); Q = np.column_stack([OX, OY]); T = cKDTree(Q); uit = []
+    for a in range(0, len(OX), 300000):
+        i = np.arange(a, min(a + 300000, len(OX))); _, j = T.query(Q[i], k=k, distance_upper_bound=ver + .3, workers=4); i = np.repeat(i, k); j = j.ravel(); m = j < len(OX); i, j = i[m], j[m]; m = (kc[i] != kc[j]) & (vl[i] == vl[j]); i, j = i[m], j[m]
+        dx, dy = OX[j] - OX[i], OY[j] - OY[i]; d = dx * TY[i] - dy * TX[i]; m = (np.abs(d) > 1.5) & (np.abs(d) < ver) & (np.abs(dx * TX[i] + dy * TY[i]) < DS * .55) & (np.abs(TX[i] * TX[j] + TY[i] * TY[j]) > .92); uit.append((i[m].astype('i4'), j[m].astype('i4'), d[m].astype('f4')))
+    return tuple(np.concatenate(q) for q in zip(*uit))
+def orde(B, X, Y, TX, TY, OX, OY, Yt, Wt, c0, k=8):
+    """wegen die op de kaart naast elkaar liggen, moeten in dezelfde volgorde blijven. Wie van plaats gewisseld is, volgde de strepen of het asfalt van de buurman: terug naar de kaartlijn"""
+    I, J, D0 = B; s = np.where(Wt > 0, Yt, 0) / 100; PX, PY = X + TY * s, Y - TX * s; af = np.hypot(PX - OX, PY - OY); d1 = (PX[J] - PX[I]) * TY[I] - (PY[J] - PY[I]) * TX[I]
+    m = (np.sign(D0) * d1 < np.minimum(.4 * np.abs(D0), 4.5)) & (np.abs(D0) > 3.) & ((af[I] > af[J]) | (af[I] == af[J]) & (I > J)) & (af[I] > 1.5); u = np.zeros(len(X), bool); u[I[m]] = True; return _rond(u, c0, k)
+def uiteen(B, X, Y, TX, TY, OX, OY, K, WL, Yt, Wt):
+    """wegen die naast elkaar horen, mogen niet op dezelfde strook terechtkomen: wie het verst van zijn kaartlijn is, schuift op (turborotondes, tolpleinen)"""
+    I, J, D0 = B; W = np.where(WL > 0, WL, 325.) / 100; tw = K['tw'] == 1; nf, nb_ = K['nf'].astype('f8'), K['nb'].astype('f8'); re = np.where(tw, nf, (nf + nb_) / 2) * W; li = np.where(tw, nb_, (nf + nb_) / 2) * W; n = 0
+    for _ in range(3):
+        s = np.where(Wt > 0, Yt, 0) / 100; PX, PY = X + TY * s, Y - TX * s; af = np.hypot(PX - OX, PY - OY); z = np.sign(D0); mee = TX[I] * TX[J] + TY[I] * TY[J] > 0
+        eigen = np.where(z > 0, re[I], li[I]); ander = np.where((z > 0) == mee, li[J], re[J]); req = np.minimum(np.maximum(eigen + ander, 2.6) * .98, np.abs(D0) * 1.15); req = np.where(mee | tw[I] | tw[J], req, np.maximum(req, 3.5)); d1 = (PX[J] - PX[I]) * TY[I] - (PY[J] - PY[I]) * TX[I]
+        m = (z * d1 < req - .35) & ((af[I] > af[J]) | (af[I] == af[J]) & (I > J)); i = I[m]; v = (d1 - z * req)[m]; o = np.argsort(np.abs(v)); q = np.zeros(len(X)); q[i[o]] = v[o]; u = q != 0; Yt[u] = (s[u] + q[u]) * 100; Wt[u] = np.maximum(Wt[u], 3.); n = max(n, int(u.sum()))
+        if not u.any(): break
+    return n
+@nb.njit(cache=True)
+def _rond(m, c0, k):
+    """waar, ook voor de punten vlak ernaast binnen dezelfde keten"""
+    o = m.copy()
+    for c in range(len(c0) - 1):
+        for i in range(c0[c], c0[c + 1]):
+            if m[i]: o[max(c0[c], i - k):min(c0[c + 1], i + k + 1)] = True
+    return o
+@nb.njit(cache=True)
+def _uitbreiden(m, c0, k):
+    """laagste waarde in de buurt (k punten), binnen dezelfde keten"""
+    o = m.copy()
+    for c in range(len(c0) - 1):
+        for i in range(c0[c], c0[c + 1]):
+            if m[i] < 99:
+                for j in range(max(c0[c], i - k), min(c0[c + 1], i + k + 1)):
+                    if m[i] < o[j]: o[j] = m[i]
+    return o
+def tegen(B, X, Y, TX, TY, K, WL, Yt, Wt, c0):
+    """twee richtingen op te weinig asfalt (wegwerkzaamheden): minder stroken, zodat tegenliggers elkaar nooit raken"""
+    I, J, _ = B; m = (TX[I] * TX[J] + TY[I] * TY[J] < 0) & (K['tw'][I] == 0) & (K['tw'][J] == 0); I, J = I[m], J[m]; s = np.where(Wt > 0, Yt, 0) / 100; PX, PY = X + TY * s, Y - TX * s; W = np.where(WL > 0, WL, 325.) / 100; N = (K['nf'] + K['nb']).astype('f8')
+    d = np.abs((PX[J] - PX[I]) * TY[I] - (PY[J] - PY[I]) * TX[I]); m = d < (N[I] * W[I] + N[J] * W[J]) / 2 - .4; q = np.full(len(X), 99, 'i4'); np.minimum.at(q, I[m], np.maximum(1, np.floor(d[m] / 2.95)).astype('i4')); q = _uitbreiden(q, c0, 24); q[q >= N] = 99; return q
+
 if __name__ == '__main__':
     D = pickle.load(open(TMP + 'basis.pkl', 'rb')); ed = D['ed']; xy = D['xy']; p0 = D['p0']; d = np.hypot(*np.diff(xy, axis=0).T); d[p0[1:-1] - 1] = 0; cs = np.r_[0, np.cumsum(d)]; D['vs'] = cs - np.repeat(cs[p0[:-1]], np.diff(p0)); log('basis', len(ed))
     ch, inc, A = ketens(D); RD = np.array([q[1] for q in ch]); X, Y, c0, rg, LE = bemonster(D, ch); n = len(X); K = kenmerken(D, ch, rg, LE, n); TAK = takken(D, ch, rg, A, inc, X, Y, c0); log('ketens', len(ch), 'punten', n, 'takken', np.bincount((TAK + 1).ravel()))
@@ -353,7 +397,16 @@ if __name__ == '__main__':
     TX = np.zeros(n); TY = np.zeros(n); half = np.where(K['ro'] == 1, 5., np.minimum(12., np.maximum(5., R * .35))); m_ = [K[k].astype('i8') for k in ('nf', 'nb')]
     for ronde in range(3):
         raak(X, Y, c0, half, TX, TY, RD); M = meet(X, Y, TX, TY, K, C0, RB, SR, c0)
+        if ronde: M['NN'][SM < 99] = 0
         Yt = np.zeros(n); Wt = np.zeros(n); WL = np.zeros(n); doel(c0, m_[0], m_[1], K['tw'] == 1, K['cls'], K['link'], K['ro'], M['AB'], M['G'], M['WT'], M['NN'], M['x0'], M['x1'], M['md'], TAK, Yt, Wt, WL); ok = Wt > .9
+        if ronde == 0: NB_ = buren(OX, OY, TX, TY, c0, K['vl']); NV = buren(OX, OY, TX, TY, c0, K['vl'], 24., 40); log('naast elkaar op de kaart', len(NB_[0]), 'ruim', len(NV[0])); UO = np.zeros(n, bool)
+        for _ in range(3):
+            u = orde(NV, X, Y, TX, TY, OX, OY, Yt, Wt, c0); UO |= u; log('van volgorde gewisseld: km', u.sum() * DS / 1000)
+            if not u.any(): break
+            Yt[u] = ((OX[u] - X[u]) * TY[u] - (OY[u] - Y[u]) * TX[u]) * 100; Wt[u] = 1.5; M['NN'][u] = 0; M['AB'][u] = np.nan; M['G'][u] = np.nan
+        log('uit elkaar gehouden', uiteen(NB_, X, Y, TX, TY, OX, OY, K, WL, Yt, Wt))
+        if ronde == 0: SM = np.full(n, 99, 'i4')
+        q = tegen(NB_, X, Y, TX, TY, K, WL, Yt, Wt, c0); u = q < 99; K['nf'][u] = q[u]; SM = np.minimum(SM, q); m_ = [K[k].astype('i8') for k in ('nf', 'nb')]; log('tegenliggers op te weinig asfalt: km', u.sum() * DS / 1000)
         log('ronde', ronde, 'strepen', (M['NN'] > 0).mean().round(3), 'zeker', ok.mean().round(3), 'afstand tot doel (cm) p50/90/99', np.percentile(np.abs(Yt[ok]), [50, 90, 99]).round(1))
         if ronde == 0:                                                 # kaart noemt meer stroken dan er asfalt is (en er zijn geen strepen gemeten): minder stroken
             N = K['nf'].astype(int) + K['nb']; tw = K['tw'] == 1; past = np.where(tw, 2, np.maximum(1, ((np.nan_to_num(M['WT'], nan=9e3) - 50) // 290).astype(int))); te = np.isfinite(M['WT']) & (M['NN'] == 0) & np.where(tw, (N > 2) & (M['WT'] < N * 245), M['WT'] < N * 275 - 30) & (K['ro'] == 0); te1 = te & ~tw & (past < N); te2 = te & tw

@@ -179,6 +179,23 @@ for i, t, M in O['R']:
     elif t['type'] == 'enforcement': ctrl.append((t.get('enforcement', ''), t.get('maxspeed', ''), [(r_, x, (P.get(x) if tp == 'n' else None)) for tp, x, r_ in M]))
 pt = Transformer.from_crs(4326, 28992, always_xy=True).transform; ctrl = [(k, v, [(r_, x, pt(*p) if p else None, [q for q in wie.get(x, [])] if not p else [(e, j) for e, j in ndv.get(x, [])]) for r_, x, p in M]) for k, v, M in ctrl]
 paal = [(pt(x, y), t.get('maxspeed', ''), t.get('direction', ''), ndv.get(i, [])) for i, (x, y, t) in NT.items() if t.get('highway') == 'speed_camera']
+# --- wegwerkzaamheden: de kaart toont de tijdelijke omleiding over een rijbaan; hier de gewone rijbanen (midden van het officiele asfalt, y bij x) ---
+WERK = [({94903: 1, 94904: 0, 94906: 0}, (99600, 471380), [98870, 98990, 99110, 99170, 99230, 99290, 99350, 99410, 99590, 99650, 99710, 99770, 99830, 99890, 99950, 100010, 100070, 100130, 100190, 100250, 100310, 100370],
+         [471338.4, 471345.0, 471351.7, 471354.6, 471361.2, 471365.2, 471369.4, 471373.5, 471384.1, 471387.3, 471390.7, 471394.1, 471397.3, 471399.0, 471403.0, 471406.7, 471410.4, 471414.1, 471417.8, 471421.7, 471425.3, 471429.0],
+         [471353.4, 471360.6, 471367.8, 471371.0, 471373.0, 471376.1, 471379.1, 471382.1, 471392.8, 471396.9, 471401.0, 471405.2, 471409.3, 471414.6, 471417.8, 471421.5, 471425.2, 471428.8, 471432.5, 471436.1, 471439.7, 471443.4], (98900, 100320)),
+        ({67243: 0, 94167: 1}, (145900, 429995), [145540, 145600, 145660, 145720, 145780, 145840, 145900, 145960, 146020, 146080, 146140, 146200, 146260, 146320, 146380],
+         [429978.4, 429979.6, 429980.9, 429982.3, 429983.9, 429986.1, 429988.4, 429989.9, 429991.4, 429992.9, 429994.2, 429995.4, 429996.8, 429997.7, 429999.0],
+         [429996.6, 429997.7, 429998.7, 429999.6, 430000.6, 430001.8, 430003.0, 430004.5, 430005.8, 430007.2, 430009.4, 430010.9, 430012.3, 430013.7, 430014.4], (145560, 146380))]
+vx = np.array(vx, 'f8'); nieuw = {}
+for wie_, (mx, my), qx, y0_, y1_, (xa, xb) in WERK:
+    for e, k in wie_.items():
+        s = slice(p0[e], p0[e + 1]); q = vx[s]; assert np.hypot(q[:, 0] - mx, q[:, 1] - my).min() < 900, 'wegnummer verschoven: WERK nakijken'
+        m = (q[:, 0] > xa) & (q[:, 0] < xb); y_ = np.interp(q[:, 0], qx, y1_ if k else y0_)
+        for i in np.nonzero(m)[0]: nieuw[tuple(q[i])] = (q[i, 0], y_[i])
+for i in np.nonzero((vx[:, 0] > 98000) & (vx[:, 0] < 147000) & (vx[:, 1] > 429000) & (vx[:, 1] < 472000))[0]:
+    v = nieuw.get(tuple(vx[i]))
+    if v: vx[i] = v
+log('omleidingen bij werk rechtgezet', len(nieuw))
 pickle.dump(dict(ed=np.array([tuple(int(v) for v in x) for x in ed], 'i4'), p0=p0, xy=np.array(vx), f=np.array(vf, 'u1'), ra=ra, strs=list(strs), feats=feats, junc=junc, verb=verb, ctrl=ctrl, paal=paal, nkn=len(kn)), open(TMP + 'basis.pkl', 'wb'), 4)
 ln = np.hypot(*np.diff(np.array(vx), axis=0).T); ln[p0[1:-1] - 1] = 0; el = np.add.reduceat(np.r_[ln, 0], p0[:-1]); A = np.array([x[2] for x in ed]); K = np.array([x[3] for x in ed])
 log('klaar', len(ed), 'wegen', len(vx), 'punten', len(kn), 'knopen', {(['A', 'autoweg', 'N1', 'N2'][c], bool(k)): round(el[(A == c) & (K == k)].sum() / 1000) for c in range(4) for k in (0, 1)}, 'verboden', len(verb), 'controles', collections.Counter(c[0] for c in ctrl), 'palen', len(paal))

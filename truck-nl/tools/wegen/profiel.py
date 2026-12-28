@@ -82,7 +82,7 @@ if __name__ == '__main__':
                     a = 0.
                     for t in range(i, j + 1): u = min(a, L - a); diep[t] = min(55., 6. + .042 * u) if L > 3500. else min(9.5, 6. + .05 * u); a += ds[t]
                 i = j + 1
-    diep = np.full(n, NAN); tunnels(c0, LV, g, np.hypot(np.diff(X, append=X[-1]), np.diff(Y, append=Y[-1])), diep); G = grofkaart(D); q = np.isfinite(diep); y = np.where(q, np.clip(G[np.clip(((HK.Y1 - Y) / 100).astype(int), 0, G.shape[0] - 1), np.clip((X / 100).astype(int), 0, G.shape[1] - 1)], 0, 400) - diep, y); w = np.where(q, .05, w); log('tunnels zonder metingen', q.sum() * 5, 'm')
+    diep = np.full(n, NAN); tunnels(c0, LV, g, np.hypot(np.diff(X, append=X[-1]), np.diff(Y, append=Y[-1])), diep); diep = np.where(vl < -1, diep + 6.2, diep);   # twee buizen boven elkaar G = grofkaart(D); q = np.isfinite(diep); y = np.where(q, np.clip(G[np.clip(((HK.Y1 - Y) / 100).astype(int), 0, G.shape[0] - 1), np.clip((X / 100).astype(int), 0, G.shape[1] - 1)], 0, 400) - diep, y); w = np.where(q, .05, w); log('tunnels zonder metingen', q.sum() * 5, 'm')
     lz = np.where(cl == 0, 45., np.where(cl == 1, 20., np.where(cl == 2, 7., 5.))); lz = np.where(li == 1, 12., lz); lz = np.where(kom == 1, 2.2, lz); lz = np.where(ro == 1, 1.2, lz)
     i = np.nonzero(np.isfinite(y))[0]; G = grofkaart(D); basis = G[np.clip(((HK.Y1 - Y) / 100).astype(int), 0, G.shape[0] - 1), np.clip((X / 100).astype(int), 0, G.shape[1] - 1)]; log('grove kaart', G.min(), G.max())
     leeg = np.where(np.isfinite(y), 0, 1); k = np.cumsum(1 - leeg); lo = np.maximum.accumulate(np.where(leeg == 0, np.arange(n), -10 ** 9)); hi = np.minimum.accumulate(np.where(leeg == 0, np.arange(n), 10 ** 9)[::-1])[::-1]; zelf = np.repeat(np.arange(len(c0) - 1), np.diff(c0)); ver = np.minimum(np.where((lo >= c0[zelf]), np.arange(n) - lo, 10 ** 6), np.where(hi < c0[zelf + 1], hi - np.arange(n), 10 ** 6))
@@ -108,6 +108,27 @@ if __name__ == '__main__':
         h_ = np.nonzero(LV[idx] > l)[0]; o_ = np.nonzero(LV[idx] == l)[0]; T_ = shapely.STRtree(sg[o_]); a, b_ = T_.query(sg[h_], predicate='crosses'); par.append((idx[h_[a]], idx[o_[b_]]))
     ka, kb = (np.concatenate(q) for q in zip(*par)); gelijk = (np.abs(np.where(np.isfinite(dek[ka]), dek[ka], d[ka]) - d[kb]) < .6) & (cl[ka] > 0) & (cl[kb] > 0) & (LV[kb] >= 0); w_ = w.copy(); y_ = y.copy(); lq = lz.copy()
     ka0, kb0 = ka, kb
+    @nb.njit(cache=False)
+    def langs(ka, kb, c0, zelf, X, Y, B, g, A2, B2, W2):
+        """wegen die elkaar onder een kleine hoek kruisen: over de hele lengte waar ze boven elkaar liggen moet er ruimte zijn"""
+        k = 0
+        for q in range(len(ka)):
+            a0, a1, b0, b1 = c0[zelf[ka[q]]], c0[zelf[ka[q]] + 1], c0[zelf[kb[q]]], c0[zelf[kb[q]] + 1]
+            for z in (-1, 1):
+                b = kb[q]
+                for u in range(1, 60):
+                    a = ka[q] + z * u
+                    if a < a0 or a >= a1: break
+                    best = 1e18; j = b
+                    for v in range(max(b0, b - 4), min(b1, b + 5)):
+                        d = (X[v] - X[a]) ** 2 + (Y[v] - Y[a]) ** 2
+                        if d < best: best = d; j = v
+                    b = j
+                    if best ** .5 > B[a] + B[b]: break
+                    if g[a] and g[b]: continue
+                    if k < len(A2): A2[k] = a; B2[k] = b; W2[k] = q; k += 1
+        return k
+    A2, B2, W2 = (np.zeros(400000, 'i8') for _ in range(3)); k_ = langs(ka, kb, c0, zelf, X, Y, (z['k_nf'] + z['k_nb']) * 1.75 + .3, g, A2, B2, W2); log('schuine kruisingen: extra punten', k_); ka = np.r_[ka, A2[:k_]]; kb = np.r_[kb, B2[:k_]]; gelijk = np.r_[gelijk, gelijk[W2[:k_]]]
     @nb.njit(cache=False)
     def bult(P, H, c0, zelf, uit):
         """gladde heuvel of kuil van hoogte H rond punt P, lang genoeg voor 4,5% helling; overlappende heuvels: de hoogste telt"""

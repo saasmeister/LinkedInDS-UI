@@ -96,13 +96,29 @@ def trims(adj0, adj, R, X, Y, TX, TY, U, ro, rs, TR, KR):
                 best = max(best, laatst + .5)
             TR[2 * e + g] = best
 
+def vlaggen(X, Y, Z, TX, TY, c0, B0, lv):
+    """per stukje weg: 0 op de grond, 1 brug, 2 tunnel. De officiele kaart beslist, behalve waar een andere weg er duidelijk onderdoor gaat of de weg hoog boven de grond ligt"""
+    import hoogte
+    from scipy.spatial import cKDTree
+    v = B0.copy(); v[(B0 == 0) & (lv >= 1)] = 1; v[(B0 == 0) & (lv < 0)] = 2; k = np.nonzero((B0 == 1) & (lv <= 0))[0]
+    d, q = cKDTree(np.column_stack([X, Y])).query(np.column_stack([X[k], Y[k]]), k=40, distance_upper_bound=16., workers=-1); Zq = np.r_[Z, 1e9][np.minimum(q, len(Z))]; onder = (Zq < Z[k][:, None] - 2.5).any(1)
+    g = hoogte.open_('dtm')[np.clip(((hoogte.Y1 - Y[k]) / 5).astype(int), 0, hoogte.H - 1), np.clip((X[k] / 5).astype(int), 0, hoogte.W - 1)] / 100.; hoog = (g != 0) & (Z[k] - g > 2.5); weg = ~(onder | hoog); v[k[weg]] = 0; log('geen brug maar gewoon op de grond, km', round(weg.sum() * 5 / 1000, 1), 'toch brug', round((~weg).sum() * 5 / 1000, 1))
+    k = np.nonzero(v == 0)[0]; k = k[::1]; B = cKDTree(np.column_stack([X, Y])); d, q = B.query(np.column_stack([X[k], Y[k]]), k=14, distance_upper_bound=9., workers=-1); o = np.minimum(q, len(Z) - 1); kr = (np.isfinite(d) & (Z[o] < Z[k][:, None] - 3.2) & (np.abs(TX[o] * TX[k][:, None] + TY[o] * TY[k][:, None]) < .93)).any(1); v[k[kr]] = 1; log('kruising zonder brug op beide kaarten: toch brug, km', round(kr.sum() * 5 / 1000, 1))
+    for c in range(len(c0) - 1):                                  # snippers van een paar meter horen bij hun buren
+        a, b = c0[c], c0[c + 1]; w = v[a:b]
+        if not w.any(): continue
+        g_ = np.r_[0, np.nonzero(np.diff(w.astype('i2')))[0] + 1, b - a]
+        for i in range(1, len(g_) - 2):
+            if g_[i + 1] - g_[i] < 2 or w[g_[i]] == 0 and g_[i + 1] - g_[i] < 4 and w[g_[i] - 1] == w[g_[i + 1]]: w[g_[i]:g_[i + 1]] = w[g_[i] - 1]
+    return v
 if __name__ == '__main__':
     S = {k: v for k, v in np.load(TMP + 'stroken.npz').items()}; L = pickle.load(open(TMP + 'ketens2.pkl', 'rb')); D = pickle.load(open(TMP + 'basis.pkl', 'rb')); ed = D['ed']; c0, rs, re, rc, ro, U = (S[k] for k in ('c0', 'rs', 're', 'rc', 'ro', 'U')); X, Y, Z, BK = S['X'], S['Y'], S['z'], S['bank']; n = len(X); log('geladen')
     R, nn = stukken(S, L, ed, D['nkn']); E = len(R); log('wegen', E, 'knopen', nn, 'kortste stuk (punten)', np.bincount(np.minimum(R[:, 5] - R[:, 4], 9)).tolist())
     rk = np.zeros(n, 'i8')
     for q in R: rk[q[4]:q[5]] = q[6]
-    keep = np.zeros(n, 'u1'); keep[R[:, 4]] = 1; keep[R[:, 5]] = 1; rond = np.array([q for _, q in L]); kies(c0, rond, X, Y, Z, BK, U.astype('f8'), ro, rs, rk, keep); log('punten', int(keep.sum()), 'van', n)
+    lv = np.clip(S['LV'].astype('i2'), -1, 2); VL = vlaggen(X, Y, Z, S['TX'], S['TY'], c0, np.array([r_[16] for r_ in D['ra']], 'u1')[S['sec']], lv); NV = np.where(VL == 1, np.maximum(1, lv), np.where(VL == 2, -1, 0)).astype('i1'); km = lambda q: round(q.sum() * 5 / 1000, 1); log('km brug', km(VL == 1), 'tunnel', km(VL == 2))
+    keep = np.zeros(n, 'u1'); keep[R[:, 4]] = 1; keep[R[:, 5]] = 1; keep[np.nonzero(np.diff(VL.astype('i2')) | np.diff(NV.astype('i2')))[0] + 1] = 1; rond = np.array([q for _, q in L]); kies(c0, rond, X, Y, Z, BK, U.astype('f8'), ro, rs, rk, keep); log('punten', int(keep.sum()), 'van', n)
     # --- knopen en kruisingen ---
     kn = R[:, :2].ravel(); adj = np.argsort(kn, kind='stable'); adj0 = np.r_[0, np.cumsum(np.bincount(kn, minlength=nn))]; deg = np.diff(adj0); TR = np.zeros(2 * E); KR = np.zeros(2 * E, 'u1'); trims(adj0, adj, R, X, Y, S['TX'], S['TY'], U.astype('f8'), ro, rs, TR, KR)
     len_ = np.zeros(E); ds = np.r_[np.hypot(np.diff(X), np.diff(Y)), 0]; cs = np.r_[0, np.cumsum(ds)]; len_ = cs[R[:, 5]] - cs[R[:, 4]]; vrij_ = np.where(KR.reshape(-1, 2).min(1) == 1, .45, .8) * len_; TR = np.minimum(TR, np.repeat(vrij_, 2)); q = KR == 1; log('kruispuntarmen', int(q.sum()), 'kruisingsvlak m p10/50/90/99', np.percentile(TR[q], [10, 50, 90, 99]).round(1))
-    np.savez(TMP + 'keuze.npz', R=R, nn=nn, keep=keep, TR=TR, KR=KR, adj0=adj0, adj=adj, len_=len_, cs=cs)
+    np.savez(TMP + 'keuze.npz', VL=VL, NV=NV, R=R, nn=nn, keep=keep, TR=TR, KR=KR, adj0=adj0, adj=adj, len_=len_, cs=cs)

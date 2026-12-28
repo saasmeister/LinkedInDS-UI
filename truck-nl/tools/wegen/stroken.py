@@ -165,6 +165,29 @@ def randen(rs, re, rc, ro, c0, rond, U, k=6):
             for j in range(6 if rc[i, 0] == rc[k0, 0] and rc[i, 1] == rc[k0, 1] else 0):
                 v = (U[a, j] + U[b, j]) / 2; m = ro[i + 1] - ro[i]; q = min(4, m // 3); d0, d1 = v - U[a, j], v - U[b, j]
                 for h in range(q): f = 1. - h / float(q); U[a - h, j] += d0 * f; U[b + h, j] += d1 * f
+@nb.njit(cache=True)
+def _uitsmeren(v, a0, k):
+    """grootste waarde binnen k punten, daarna glad; per keten"""
+    u = v.copy()
+    for c in range(len(a0) - 1):
+        a, b = a0[c], a0[c + 1]
+        if b - a < 2 or v[a:b].max() <= 0: continue
+        w = np.empty(b - a)
+        for i in range(a, b): w[i - a] = v[max(a, i - k):min(b, i + k + 1)].max()
+        for i in range(a, b): u[i] = max(v[i], w[max(0, i - a - k):min(b - a, i - a + k + 1)].mean())
+    return u
+def tegenover(X, Y, TX, TY, LV, tw, NN, t, N, U, a0):
+    """gescheiden rijbanen: stroken van de tegenrichting mogen niet over de middenberm heen; schuif dan beide blokken naar buiten"""
+    from scipy.spatial import cKDTree
+    X, Y = X * 100, Y * 100   # U en afstanden hier in cm
+    een = np.nonzero(~tw[t])[0]; ti = t[een]; B = cKDTree(np.column_stack([X[ti], Y[ti]]) / 100); erg = 0
+    d, q = B.query(np.column_stack([X[ti], Y[ti]]) / 100, k=24, distance_upper_bound=26., workers=-1); ok = np.isfinite(d); q = np.where(ok, q, 0); o = ti[q]
+    dx, dy = X[o] - X[ti][:, None], Y[o] - Y[ti][:, None]; al = dx * TX[ti][:, None] + dy * TY[ti][:, None]; la = dx * TY[ti][:, None] - dy * TX[ti][:, None]; dr = TX[o] * TX[ti][:, None] + TY[o] * TY[ti][:, None]
+    ok &= (dr < -.9) & (np.abs(al) < 330) & (la < -150) & (LV[o] == LV[ti][:, None]); la = np.where(ok, la, -1e9); j = la.argmax(1); r_ = np.arange(len(ti)); m = ok[r_, j]; D = -la[r_, j]; p = een[q[r_, j]]
+    for ronde in range(3):
+        ov = np.zeros(len(U)); own = een[m]; opp = p[m]; b = -D[m] - U[opp, 0]; m1 = NN[t[own]] == N[own]; m2 = NN[t[opp]] == N[opp]; ho = b + np.where(m1 & m2, 15, 60) - U[own, 0]; deel = np.where(m1 == m2, .5, np.where(m1, .1, .9)); ov[own] = np.clip(ho, 0, 900) * deel; km = (ho > 20).sum() * 5 / 1000; log('strook over de middenberm, km:', round(km, 2))
+        if km < .05: break
+        s = _uitsmeren(ov, a0, 7); U[:, :4] += s[:, None]; U[:, 5] = np.maximum(U[:, 5], U[:, 3] + 45); U[:, 4] = np.minimum(U[:, 4], U[:, 0] - 12)
 if __name__ == '__main__':
     A = np.load(TMP + 'as.npz', allow_pickle=True); P = np.load(TMP + 'profiel.npz'); D = pickle.load(open(TMP + 'basis.pkl', 'rb')); ch = pickle.load(open(TMP + 'ketens.pkl', 'rb')); ed = D['ed']; c0 = A['c0']; rg = A['rg'].copy(); n = c0[-1]; g = lambda k: A[k]
     # --- eenrichtingsketens in de rijrichting zetten ---
@@ -180,8 +203,10 @@ if __name__ == '__main__':
     F = np.zeros(n, 'i1'); B = np.zeros(n, 'i1'); tellen(c0, tw, NN, nf, nb_, W, F, B); m = len(c0) * 2 + 200000; rs = np.zeros(m, 'i8'); re = np.zeros(m, 'i8'); rc = np.zeros((m, 2), 'i8')
     KR, _ = kruispunten(ed, rg, X, Y); KR = np.where(rg[:, 2:] == 1, KR[:, ::-1], KR); k = reeksen(c0, F, B, NN, W, WL, CL, E, rg[:, 0], rg[:, 1], KR, rs, re, rc); rs, re, rc = rs[:k], re[:k], rc[:k]; ro = np.r_[0, np.cumsum(re - rs + 1)]; log('stukken met vast aantal stroken', k, 'ketens', len(ch), 'km per aantal', {int(v): round(float(((re - rs)[rc.sum(1) == v]).sum() * 5 / 1000)) for v in np.unique(rc.sum(1))})
     U = np.zeros((ro[-1], 6), 'f4'); blok(rs, re, rc, ro[:-1], tw, NN, xx[:, 0], xx[:, 1], md, mg, AB, G, WL, CL, LK, RO, U); randen(rs, re, rc, ro, c0, np.array([q for _, q in ch]), U); log('blokken klaar')
+    t = np.concatenate([np.arange(a, b + 1) for a, b in zip(rs, re)]); N = np.repeat(rc.sum(1), re - rs + 1); kc = np.searchsorted(c0, rs, 'right') - 1; a0 = np.r_[ro[:-1][np.r_[True, np.diff(kc) != 0]], ro[-1]]
+    tegenover(X, Y, T('TX') * sg, T('TY') * sg, np.where(P['LV'][ix] == 9, T('k_vl'), P['LV'][ix]), tw, NN, t, N, U, a0)
     # --- controle ---
-    N = np.repeat(rc.sum(1), re - rs + 1); t = np.concatenate([np.arange(a, b + 1) for a, b in zip(rs, re)]) if k < 300000 else None; b = (U[:, 3] - U[:, 0] - (U[:, 2] - U[:, 1])) / N
+    b = (U[:, 3] - U[:, 0] - (U[:, 2] - U[:, 1])) / N
     for c in range(4): q = CL[t] == c; print('  klasse', c, 'strookbreedte cm p1/10/50/90/99', np.percentile(b[q], [1, 10, 50, 90, 99]).round(), 'rand links/rechts p50', np.median(U[q, 0] - U[q, 4]).round(), np.median(U[q, 5] - U[q, 3]).round())
     s = np.repeat(np.arange(k), re - rs + 1); q = s[1:] == s[:-1]; d = np.abs(np.diff(U, axis=0))[q]; print('  sprong per 5 m, cm p99/p99.9/max', np.percentile(d, [99, 99.9, 100], axis=0).round(0).tolist())
     np.savez(TMP + 'stroken.npz', X=X, Y=Y, z=z, bank=bank, TX=T('TX') * sg, TY=T('TY') * sg, LV=np.where(P['LV'][ix] == 9, T('k_vl'), P['LV'][ix]), sec=T('k_sec'), c0=c0, rg=rg, LE=A['LE'], rs=rs, re=re, rc=rc, ro=ro, U=U, AB=AB.astype('f4'), WT=T('WT'), NN=NN); pickle.dump(L, open(TMP + 'ketens2.pkl', 'wb'), 4); log('klaar')

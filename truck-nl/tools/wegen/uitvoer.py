@@ -204,7 +204,7 @@ eerst = np.zeros(P, bool); eerst[fst[:-1]] = True; X0, Y0 = 0, 300000
 def delta(v):
     d = np.diff(v, prepend=0); d[eerst] = 0 if v is qx or v is qy else v[eerst]; assert np.abs(d).max() < 32767, np.abs(d).max(); return d
 qx = np.round((X[ix] - X0) * 100).astype('i8'); qy = np.round((Y[ix] - Y0) * 100).astype('i8'); v16 = lambda a: np.frombuffer(np.asarray(a).astype('<i2').tobytes(), 'u1').reshape(-1, 2).T.tobytes()
-qu = np.round(U[lx]).astype('i8'); brug = np.array([r[16] for r in ra], 'u1')[sec[np.minimum(ix, R[we, 5] - 1)]]; vl = (np.clip(S['LV'][ix], -1, 2) + 1).astype('u1')
+qu = np.round(U[lx]).astype('i8'); iz = np.minimum(ix, R[we, 5] - 1); brug = Q['VL'][iz]; vl = (Q['NV'][iz] + 1).astype('u1')
 nz = [i for i in range(len(strs)) if strs[i]]; ST = {}; st = lambda i: 0 if not strs[i] else ST.setdefault(strs[i], len(ST) + 1); sid = np.array([[st(ed[e, c]) for c in (7, 8, 9, 10, 11)] for e in src], 'i8'); assert len(ST) < 65535
 mid = (R[:, 4] + R[:, 5]) // 2; rm = [ra[sec[t]] for t in mid]; kom = np.array([r[12] == 1 for r in rm]); lit = np.array([r[13] == 1 or r[13] == 0 and r[12] == 1 for r in rm]); vlak = np.array([r[18] for r in rm]); fl = ed[src, 12]
 at = np.column_stack([CL | LK << 2 | OW << 3 | (fl >> 3 & 1) << 4 | RO << 5 | kom << 6 | lit << 7, NF | NB << 4, ed[src, 5], ed[src, 6], R[:, 7] | (fl >> 1 & 1) << 2 | (fl >> 2 & 1) << 3 | vlak << 4 | eil << 6 | (fl >> 4 & 1) << 7]).astype('u1')
