@@ -1,0 +1,19 @@
+{
+  "name": "truck-nl",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Vrachtwagensimulator op de echte Nederlandse wegenkaart, in de browser",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "vite build",
+    "preview": "vite preview --host --port 4173",
+    "test": "node --test tests/*.test.js"
+  },
+  "dependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.6"
+  }
+}
