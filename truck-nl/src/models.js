@@ -58,7 +58,7 @@ if (uIn > .5 && !gl_FrontFacing && abs(vP.x) < 1.27 && (id == ${M.PAINT} || id =
 { float d = fC.z * dirtOk; if (d > .01) { float h = vP.y, a = texture2D(uNoise, vec2(vP.x + vP.z, h * 1.6) / 2.6).r, b = texture2D(uNoise, vec2(vP.z * 1.3 - vP.x, h * .35) / .9).g; float k = clamp(d * (1.25 * smoothstep(3.6, .2, h) + .25) * (.35 + .9 * a + .5 * (b - .5)), 0., .92); c = mix(c, vec3(.135, .115, .09), k); gRough = mix(gRough, .92, k); gMetal *= 1. - k; } }
 if (uWx.x > 0. && dirtOk > .05) { gRough = mix(gRough, gRough * .55 + .03, uWx.x); c *= mix(1., .86, uWx.x); }
 diffuseColor.rgb = c;`;
-const G = /* glsl */`vec3 n = normalize(vNo); gN = n; gRough = .035; gMetal = 0.; gAO = 1.; float al = .20; vec3 c = vec3(.008, .013, .014); float d = fC.z; if (!gl_FrontFacing) { al = .05; gRough = 1.; gAO = .0; }
+const G = /* glsl */`vec3 n = normalize(vNo); gN = n; gRough = .035; gMetal = 0.; gAO = 1.; float al = .20; vec3 c = vec3(.008, .013, .014); float d = fC.z; if (!gl_FrontFacing || uIn > .5) { al = .05; gRough = 1.; gAO = .0; }
   if (d > .02) { float a = texture2D(uNoise, vec2(vP.x + vP.z, vP.y) / 1.7).r, wipe = vP.z < -4.2 ? smoothstep(1.05, 1.25, length(vec2(abs(vP.x) - .45, vP.y - 1.75))) : 1.; float k = clamp(d * .42 * (.3 + a) * wipe, 0., .4); c = mix(c, vec3(.20, .18, .15), k * 1.5); al = min(1., al + k); gRough = mix(gRough, .9, k); }
   diffuseColor = vec4(c * al, al);`;
 

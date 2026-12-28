@@ -84,7 +84,7 @@ export class Builder {
     for (const e of G.edgesIn(c.X0 - m, c.Y0 - m, c.X0 + KM + m, c.Y0 + KM + m)) {
       if (c.lod && G.cls[e] === 3 && G.len[e] < 60) continue;
       const L = G.line(e), len = L.s[L.n - 1]; let ss = Array.from(L.s); const add = v => { if (v > .4 && v < len - .4) ss.push(v); };
-      if (!c.lod) { for (const q of G.aux.get(e) || []) { add(q.s0); add(q.s1); if (q.t0) { add(q.s0 + q.t0 / 2); add(q.s0 + q.t0); } if (q.t1) { add(q.s1 - q.t1 / 2); add(q.s1 - q.t1); } } if (len > 30) { const T = Math.min(60, len / 2); for (const u of [.25, .5, .75, 1]) { add(T * u); add(len - T * u); } } add(G.trimC(e, 0)); add(len - G.trimC(e, 1)); }
+      if (!c.lod) { for (const q of G.aux.get(e) || []) { add(q.s0); add(q.s1); if (q.t0) { add(q.s0 + q.t0 / 2); add(q.s0 + q.t0); } if (q.t1) { add(q.s1 - q.t1 / 2); add(q.s1 - q.t1); } } if (len > 30) { const T = Math.min(60, len / 2); for (const u of [.25, .5, .75, 1]) { add(T * u); add(len - T * u); } } add(G.trimC(e, 0)); add(len - G.trimC(e, 1)); if (G.ow[e]) { G.mixAt(e, 0); if (G._m.get(e)) { const T = Math.min(60, len * .6); for (const u of [.2, .4, .6, .8, 1]) { add(T * u); add(len - T * u); } } } }
       for (const q of G.shift.get(e) || []) for (const t of q.t) add(t[0]);
       ss.sort((a, b) => a - b); ss = ss.filter((v, i) => !i || v - ss[i - 1] > .35 || i === ss.length - 1);
       const A = []; for (const s of ss) { const p = G.pos(e, s, 0, {}); G.section(e, s, p); p.s = s; p.g = G.ground(p.x, p.y); p.h = p.z - p.g; A.push(p); }
@@ -188,7 +188,7 @@ export class Builder {
   decals(c) {
     const G = this.g; for (const { e } of c.edges) {
       const W = G.laneW(e), fs = G.feats.get(e) || [];
-      for (const f of fs) { const sp = this.feat(e, f), n = G.nl(e, f.dir), h = G.halfAt(e, sp), wd = n * W - .3, lat = G.ow[e] ? 0 : f.dir * (h - n * W / 2); f.type === 0 ? this.decal(c, e, sp, lat + G.shiftAt(e, sp), wd, .35, f.dir, 0) : this.decal(c, e, sp, lat + G.shiftAt(e, sp), wd, .75, f.dir, 1); }
+      for (const f of fs) { const sp = this.feat(e, f), n = G.nl(e, f.dir), h = G.halfAt(e, sp), wd = n * W - .3, lat = G.ow[e] ? G.mixAt(e, sp) : f.dir * (h - n * W / 2); f.type === 0 ? this.decal(c, e, sp, lat + G.shiftAt(e, sp), wd, .35, f.dir, 0) : this.decal(c, e, sp, lat + G.shiftAt(e, sp), wd, .75, f.dir, 1); }
       // pijlen op uitvoegstroken en voor verkeerslichten
       for (const q of G.aux.get(e) || []) if (q.kind & 1 && q.side > 0) for (let s = q.s0 + 40; s < q.s1 - 20; s += 60) this.decal(c, e, s, G.halfAt(e, s) + W / 2, 1.5, 6, 1, 3);
       for (const f of fs) if (f.type === 0) { const n = G.nl(e, f.dir), sp = this.feat(e, f); if (n > 1) for (let i = 0; i < n; i++) for (const d of [12, 38]) { const s = sp - f.dir * d; if (s < 4 || s > G.len[e] - 4) continue; this.decal(c, e, s, G.laneLat(e, i, s, f.dir), 1.4, 5, f.dir, i === 0 ? 3 : i === n - 1 ? 4 : 2); } }

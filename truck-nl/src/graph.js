@@ -164,6 +164,7 @@ const cm = chain(M, fwd, 620), ck = chain(K, fwd, 620), h = this.half(M), w = th
   section(e, s, o = {}) {
     const h = this.halfAt(e, s), w = this.laneW(e), a = this.auxAt(e, s, -1), b = this.auxAt(e, s, 1), sr = this.shoulder(e), sl = this.ow[e] ? this.link[e] ? .9 : this.cls[e] === 0 ? 1.25 : this.cls[e] === 1 ? .8 : .5 : sr;
     o.l = -h; o.r = h; o.aL = a * w; o.aR = b * w; o.lo = -h - o.aL - (a ? Math.min(sl, 1) : sl) - .3; o.hi = h + o.aR + sr + (Math.min(sr, 1.1) - sr) * b + .3;
+    if (this.ow[e]) { const m = this.mixAt(e, s); if (m) { o.l += m; o.r += m; o.lo += m; o.hi += m; } }
     if (this.shift.has(e)) { const c = this.clipAt(e, s); o.lo = Math.max(o.lo, c[0]); o.hi = Math.min(o.hi, c[1]); o.cl = c[0] > -90 ? 1 : 0; o.cr = c[1] < 90 ? 1 : 0; } else o.cl = o.cr = 0;
     return o;
   }

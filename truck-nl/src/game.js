@@ -19,7 +19,7 @@ export class Game {
   // ---------- begin, bewaren, laden ----------
   get heeft() { try { return !!this.store?.getItem(SLEUTEL); } catch { return false; } }
   nieuw(o) {
-    this.s = { v: 1, naam: o.naam || 'Chauffeur', bedrijf: o.bedrijf || 'Mijn Transport', mode: o.mode || 'vlot', t: 117 * 24 + 6.75, zaad: floor(this.r() * 1e9), geld: 60000, lening: 0, xp: 0, adr: false, trucks: [], act: 0, chf: [], vest: [{ i: o.vest || 0, koop: false }], rit: null, log: [], dagen: [], boetes: [], polis: [], malus: 1, rep: {}, nid: 1, korting: {}, tacho: { rij: 0, pauze: 0, deel: 0, dag: 0, dienst: 117 * 24 + 6.75 }, stat: { km: 0, ritten: 0, optijd: 0, omzet: 0, liters: 0, boetes: 0, schade: 0, gesprongen: 0, partner: {} } }; this.pc = null;
+    this.s = { v: 1, naam: o.naam || 'Chauffeur', bedrijf: o.bedrijf || 'Mijn Transport', mode: o.mode || 'vlot', t: 117 * 24 + 7.75, zaad: floor(this.r() * 1e9), geld: 60000, lening: 0, xp: 0, adr: false, trucks: [], act: 0, chf: [], vest: [{ i: o.vest || 0, koop: false }], rit: null, log: [], dagen: [], boetes: [], polis: [], malus: 1, rep: {}, nid: 1, korting: {}, tacho: { rij: 0, pauze: 0, deel: 0, dag: 0, dienst: 117 * 24 + 6.75 }, stat: { km: 0, ritten: 0, optijd: 0, omzet: 0, liters: 0, boetes: 0, schade: 0, gesprongen: 0, partner: {} } }; this.pc = null;
     if (o.truck) this.koop(o.truck, o.kleur || KLEUR[0][1], o.polis); return this.s;
   }
   bewaar() { if (!this.s) return false; try { this.store?.setItem(SLEUTEL, JSON.stringify(this.s)); return true; } catch { return false; } }
