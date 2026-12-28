@@ -47,6 +47,7 @@ Je spel wordt vanzelf bewaard in de browser. Onder Instellingen kun je het ook a
 
 - Zet in de browser hardwareversnelling aan. Zonder videokaart is het spel erg traag, en het menu waarschuwt dan.
 - Kies in Instellingen een lagere beeldkwaliteit. Op "automatisch" past het spel de scherpte zelf aan.
+- Zet bij Instellingen, Beeld de bewegingsonscherpte of de scherptediepte uit. Dat scheelt rekenwerk, en het beeld blijft in beweging helemaal scherp.
 
 ## Op een VPS zetten
 

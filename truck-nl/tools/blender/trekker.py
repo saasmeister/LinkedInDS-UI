@@ -56,7 +56,7 @@ def chassis(m, g, st):
         for i in range(11): m.box((.84, .012, .006), (0, 1.16 + i * .11, 1.093), METAL)
         for x, col in ((-.2, (.5, .02, .02)), (-.07, (.5, .35, .02)), (.06, (.03, .03, .03)), (.18, (.03, .03, .03))): m.tube([(x + .03 * math.cos(t * 60), ya - .12 - (ya - 1.95) * t, 1.95 - .62 * math.sin(t * math.pi * .62) - .1 * t + .03 * math.sin(t * 60)) for t in np.linspace(0, 1, 110)], .009, VCOL, 4, col=col)
     m.box((.7, .1, .14), (0, ya - .06, 2.0), BLACK, bevel=.02); m.box((.45, .5, .5), (.62, 2.32 if ya > 2.8 else 2.18, .75), METAL, bevel=.06); achterlicht(m, -.96); m.box((2.2, .05, .1), (0, -.92, .80), CHASSIS); m.quad((0, -.975, .92), .52, .11, PLATE); m.box((.56, .012, .14), (0, -.966, .92), BLACK)
-    boog(m, 0, .505, .60, .64, 1.255, 6, 90, BLACK, n=14); boog(m, 0, .505, .60, .64, 1.255, 90, 172, BLACK, n=14)
+    nb = 38 if hoog else 14; boog(m, 0, .505, .60, .64, 1.255, 6, 90, BLACK, n=nb); boog(m, 0, .505, .60, .64, 1.255, 90, 172, BLACK, n=nb)
     for sg in (1, -1): m.box((.52, .015, .36), (sg * .96, -.64, .45), RUBBER)
 def schort_daf(m, g, st):
     """zijschermen met pijlvormig reliëf"""

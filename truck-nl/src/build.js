@@ -72,7 +72,7 @@ export class Builder {
     c.S = new Solid(); c.La = []; c.out = { cx, cy, lod, signs: [], lights: [], gantries: [], park: [], tr: c.tr, y0: 1e9, y1: -1e9 }; c.near = (this.pois.get(`${cx}_${cy}`) || []);
     c.around = []; for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) c.around.push(...(this.pois.get(`${cx + i}_${cy + j}`) || []));
     this.collect(c); this.splat(c); this.roads(c); this.terrain(c); this.buildings(c); this.lines(c); this.points(c); if (!lod) this.furniture(c); for (const [p, t] of c.near) this.site(c, p, t); if (c.La.length) c.out.lamps = new Float32Array(c.La); this.plants(c);
-    c.out.solid = c.S.out(); const T = c.tr; for (const k of ['terrain', 'road', 'decal', 'solid', 'prism', 'water']) if (c.out[k]) for (const a of Object.values(c.out[k])) if (a?.buffer) T.push(a.buffer); for (const k of ['bldA', 'bldB', 'trees', 'treeCells', 'grass', 'grassCells', 'wires', 'turbines', 'lamps']) if (c.out[k]?.buffer) T.push(c.out[k].buffer);
+    c.out.solid = c.S.out(); const T = c.tr; for (const k of ['terrain', 'road', 'decal', 'solid', 'prism', 'water']) if (c.out[k]) for (const a of Object.values(c.out[k])) if (a?.buffer) T.push(a.buffer); for (const k of ['bldA', 'bldB', 'trees', 'treeCells', 'wires', 'turbines', 'lamps']) if (c.out[k]?.buffer) T.push(c.out[k].buffer);
     if (c.out.signs.length) { const s = drawSigns(c.out.signs, this.canvas, lod, this.firm); c.out.sign = s; T.push(s.img, s.pos.buffer, s.uv.buffer, s.nor.buffer, s.idx.buffer); } delete c.out.signs; delete c.out.tr; return [c.out, T];
   }
   L(c, x, y) { return [x - c.X0, c.Y0 - y]; }   // RD -> lokaal x,z
@@ -165,12 +165,12 @@ export class Builder {
   // ---------- wegdek, belijning, bruggen, tunnels ----------
   roads(c) {
     const G = this.g, S = c.S, P = [], R = [], Q = [], C = [], I = []; let n = 0; const D = { p: [], u: [], i: [], k: 0 }; c.D = D; const lod = c.lod;
-    const vert = (p, lat, a, b, d) => { const [x, z] = this.L(c, p.x + p.ty * lat, p.y - p.tx * lat); P.push(x, p.z, z); R.push(lat, p.s, p.l, p.r); Q.push(p.aL, p.aR, a, b); C.push(...d); return n++; };
+    const vert = (p, lat, a, b, d, k) => { const [x, z] = this.L(c, p.x + p.ty * lat, p.y - p.tx * lat); P.push(x, p.z, z); R.push(lat, p.s, p.l, p.r); Q.push(p.aL, p.aR, a, b); C.push(d[0], d[1], (d[2] ? 1 : -1) * (1 + k), d[3]); return n++; }; // derde getal: + is eenrichting, 1-2 loopt van de linker- naar de rechterkant van het asfalt
     for (const E of c.edges) {
       const { e, A, seg, len } = E; if (!seg.length) continue; const cls = G.cls[e], link = G.link[e], lim = G.lim[e], ow = G.ow[e]; const t0 = G.trimC(e, 0), t1 = G.trimC(e, 1); E.t0 = t0; E.t1 = t1;
       const style = link ? 5 : cls === 0 ? 0 : lim >= 100 ? 1 : lim >= 70 ? 2 : lim >= 60 ? 3 : 4; const W = G.laneW(e); E.style = style; const lit = this.lit(e); E.lit = lit;
       const d = [style + (lit ? 16 : 0), G.lanes[e], ow ? 1 : 0, W]; let last = -2, v0, v1;
-      for (const i of seg) { const a = A[i], b = A[i + 1]; if (a.hi - a.lo < .05 && b.hi - b.lo < .05) continue; if (last !== i - 1) { v0 = vert(a, Math.min(a.lo, a.hi), t0, len - t1, d); v1 = vert(a, a.hi, t0, len - t1, d); } const w0 = vert(b, Math.min(b.lo, b.hi), t0, len - t1, d), w1 = vert(b, b.hi, t0, len - t1, d); I.push(v0, v1, w1, v0, w1, w0); v0 = w0; v1 = w1; last = i; }
+      for (const i of seg) { const a = A[i], b = A[i + 1]; if (a.hi - a.lo < .05 && b.hi - b.lo < .05) continue; if (last !== i - 1) { v0 = vert(a, Math.min(a.lo, a.hi), t0, len - t1, d, 0); v1 = vert(a, a.hi, t0, len - t1, d, 1); } const w0 = vert(b, Math.min(b.lo, b.hi), t0, len - t1, d, 0), w1 = vert(b, b.hi, t0, len - t1, d, 1); I.push(v0, v1, w1, v0, w1, w0); v0 = w0; v1 = w1; last = i; }
       this.structure(c, E); if (lod) continue;
       if (style === 4 && !link) this.kerbs(c, E);
     }
@@ -312,9 +312,9 @@ export class Builder {
   // ---------- bedrijven, vestigingen, tankstations ----------
   bay(p, t) { return bayOf(this.g, p, t); }
   site(c, p, t) { const B = this.bay(p, t), S = c.S, [ox, oz] = this.L(c, B.x, B.y), ca = Math.cos(B.a), sa = Math.sin(B.a); const P = (u, v) => [ox + ca * u + sa * v, oz - sa * u + ca * v]; poiParts({ S, P, B, p, t, y: B.z, lod: c.lod, signs: c.out.signs, park: c.out.park, lamps: c.La, hash }); c.out.y1 = Math.max(c.out.y1, B.z + 40); }
-  // ---------- bomen, struiken, gras ----------
+  // ---------- bomen en struiken ----------
   plants(c) {
-    const G = this.g, T = [], Gs = [], X0 = c.X0, Y0 = c.Y0, R = c.R, pa = c.pa, pb = c.pb, lod = c.lod; const y = (x, n) => this.gr(X0 + x, Y0 + n); const F = c.lod ? 1.7 : 1;
+    const G = this.g, T = [], X0 = c.X0, Y0 = c.Y0, R = c.R, pa = c.pa, pb = c.pb, lod = c.lod; const y = (x, n) => this.gr(X0 + x, Y0 + n); const F = c.lod ? 1.7 : 1;
     // zichtlijnen: voor een bord langs de weg staat geen boom (ook niet voor een bord net over de rand van dit stuk)
     const zicht = c.out.signs.map(q => [q.x, -q.z, Math.cos(q.a), Math.sin(q.a), q.w / 2, q.k === 'lim' ? 50 : 120]); if (!lod) for (const g of this.exits()) { const u = g.x - X0, v = g.y - Y0; if (g.k !== 'voor' || u < -120 || v < -120 || u > KM + 120 || v > KM + 120 || (u >= 0 && v >= 0 && u < KM && v < KM)) continue; const p = G.pos(g.e, g.s, 0, {}); G.section(g.e, g.s, p); const l = p.hi + 3.6; zicht.push([p.x + p.ty * l - X0, p.y - p.tx * l - Y0, p.tx, p.ty, 2.2, 120]); }
     const tree = (x, n, k, h) => { if (x < 0 || n < 0 || x >= KM || n >= KM) return; for (const [bx, by, ca, sa, hw, D] of zicht) { const dx = x - bx, dy = n - by, voor = -dx * ca - dy * sa, op = dx * sa - dy * ca; if (voor > -4 && voor < D && op > -hw - 12 && op < hw + .8 + Math.min(5, h * .34)) return; } T.push([x, y(x, n) - .1, -n, k, h, hash(x * 10, n * 10, 4) * .99 + (lod ? 10 : 0)]); }, ok = (x, n) => !c.occ(x, n);
@@ -325,17 +325,14 @@ export class Builder {
     if (!lod) for (let n = 3; n < KM; n += 3.6) for (let x = 3; x < KM; x += 3.6) { const k = c.at(x, n); if (pa[k] > 160 && pb[k + 1] >> 4 === 12 && pb[k] < 60 && ok(x, n)) { const an = (pb[k + 1] & 15) / 16 * Math.PI, v = -x * Math.sin(an) + n * Math.cos(an); if (((v % 4.4) + 4.4) % 4.4 < 1.3) tree(x + hash(x, n) * .6, n, 6, 2.7); } }
     if (R) { for (const i of R.cT[c.ci]) { const x = R.tx[i] * .2 + R.x0 - X0, n = R.ty[i] * .2 + R.y0 - Y0, h = hash(R.tx[i], R.ty[i]); if (lod && h > .5) continue; if (ok(x, n)) tree(x, n, R.tk[i] ? 4 : h < .5 ? 0 : h < .7 ? 2 : h < .85 ? 1 : 3, 7 + h * 9); }
       const l = R.lines; for (const [a, b] of c.rows || []) { const kd = hash(a, b) < .5 ? 0 : 1; for (let j = a; j + 1 < b; j++) { const x0 = l.X[j] + R.x0 - X0, n0 = l.Y[j] + R.y0 - Y0, dx = l.X[j + 1] - l.X[j], dy = l.Y[j + 1] - l.Y[j], L = Math.hypot(dx, dy), k = Math.max(1, Math.round(L / (lod ? 18 : 9))); for (let q = 0; q < k; q++) { const x = x0 + dx * (q + .5) / k, n = n0 + dy * (q + .5) / k; if (ok(x, n)) tree(x, n, kd, 12 + hash(q, j) * 5); } } } }
-    // laanbomen langs N-wegen, bosjes in snelwegbermen, gras in de berm
+    // laanbomen langs N-wegen, bosjes in snelwegbermen
     for (const { e, A, seg, len, t0, t1, style } of c.edges) {
       const cls = G.cls[e], lane = !G.link[e] && cls >= 1 && G.lim[e] >= 60 && hash(e, 21) < .42, kd = hash(e, 22) < .6 ? 0 : 1; if (!seg.length) continue; const s0 = A[seg[0]].s, s1 = A[seg[seg.length - 1] + 1].s; const P = {};
       if (lane) for (let s = Math.ceil(Math.max(s0, 30) / 13) * 13; s < Math.min(s1, len - 30); s += lod ? 26 : 13) { G.pos(e, s, 0, P); if (P.f || P.z - G.ground(P.x, P.y) > .8) continue; G.section(e, s, P); for (const sd of [-1, 1]) { if (sd < 0 && G.ow[e]) continue; const l = sd > 0 ? P.hi + 3.6 : P.lo - 3.6, x = P.x + P.ty * l - X0, n = P.y - P.tx * l - Y0; if (x < 0 || n < 0 || x >= KM || n >= KM) continue; const k = c.at(x, n); if (pb[k] < 90 && ok(x, n) && hash(s, e, sd) < .93) tree(x, n, kd, 14 + hash(s, e) * 4); } }
       if (cls === 0 || lane === false) for (let s = Math.ceil(s0 / 9) * 9; s < s1; s += lod ? 27 : 9) { const nz = hash(Math.floor(s / 170), e, 31); if (nz > (cls === 0 ? .45 : .16)) continue; G.pos(e, s, 0, P); if (P.f || P.z - G.ground(P.x, P.y) > 1) continue; G.section(e, s, P); const sd = hash(s, e, 32) < .72 || cls > 0 ? 1 : -1; if (sd < 0 && G.ow[e]) continue; const l = P.hi + 9 + hash(s, e, 33) * 14, x = P.x + P.ty * l - X0, n = P.y - P.tx * l - Y0; if (x < 0 || n < 0 || x >= KM || n >= KM) continue; const k = c.at(x, n); if (pb[k] < 60 && pa[k] < 40 && pa[k + 2] < 40 && ok(x, n)) { const h = hash(s, e, 34); tree(x, n, h < .55 ? 6 : h < .8 ? 2 : 0, h < .55 ? 2 + h * 5 : 6 + h * 7); } }
-      if (lod || style === 4) continue;
-      for (let s = s0; s < s1; s += .62) { G.pos(e, s, 0, P); if (P.f || P.z - G.ground(P.x, P.y) < .1) continue; G.section(e, s, P); for (const sd of [-1, 1]) { const r = hash(s * 100, e, sd), r2 = hash(s * 100, e, sd + 5), o = .25 + r * r * 11, l = sd > 0 ? P.hi + o : P.lo - o, X = P.x + P.ty * l, Y = P.y - P.tx * l, x = X - X0, n = Y - Y0; if (x < 0 || n < 0 || x >= KM || n >= KM || c.occ(x, n)) continue; const k = c.at(x, n); if (pb[k] > 120 || pa[k + 2] > 100 || pa[k] > 160) continue; const h = P.z - LIFT - G.ground(P.x, P.y), g = G.ground(X, Y), yy = Math.max(g, P.z - .1 - Math.max(0, o - .9) * (h > .7 ? .5 : .3)) - .03; const reed = pb[k] > 20, ty = reed ? 2 : r2 < .1 && o > 2.2 ? 1 : 0; Gs.push([x, yy, -n, ty + Math.min(.98, .2 + r2 * .5 + (o > 3 ? .28 : 0))]); } }
     }
-    // riet langs sloten in de buurt van wegen
     const cell = q => Math.min(7, Math.floor(-q[2] / 125)) * 8 + Math.min(7, Math.floor(q[0] / 125)); const pack = (L, w) => { const cn = new Uint32Array(65); for (const q of L) cn[cell(q) + 1]++; for (let i = 0; i < 64; i++) cn[i + 1] += cn[i]; const at = cn.slice(), o = new Float32Array(L.length * w); for (const q of L) { let k = at[cell(q)]++ * w; for (let i = 0; i < w; i++) o[k++] = q[i]; } return [o, cn]; };
-    [c.out.trees, c.out.treeCells] = pack(T, 6); if (!lod) [c.out.grass, c.out.grassCells] = pack(Gs, 4);
+    [c.out.trees, c.out.treeCells] = pack(T, 6);
   }
 }
 const id0 = i => `rgb(0,${Math.min(255, i * 16)},0)`;

@@ -25,7 +25,7 @@ import { OPEN } from './drive.js';
 import { KLEUR } from './econ.js';
 const { min, max, abs, ceil, exp, round } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 
-const INST0 = { hulp: 1, makkelijk: true, noodrem: true, licht: true, raar: true, kwal: 'auto', fov: 62, mini: false, geluid: true, stem: true, vol: .8, tips: true, cam: 'cabine', cal: null };
+const INST0 = { hulp: 1, makkelijk: true, noodrem: true, licht: true, raar: true, kwal: 'auto', fov: 62, mini: false, geluid: true, stem: true, vol: .8, tips: true, cam: 'cabine', cal: null, veeg: !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches, diep: true };
 const VERKEER = { laag: 60, middel: 90, hoog: 110, ultra: 130 }, HULP = ['uit', 'strook houden', 'automatisch rijden'], CAMNAAM = { cabine: 'Cabine', achter: 'Achter de truck', motorkap: 'Voor op de truck', wiel: 'Bij het wiel', langs: 'Langs de weg' };
 /** opleggers van het verkeer: laag 1 tot en met 21 */
 const NAMEN = [null, 'PostNL', 'Albert Heijn', 'Jumbo', 'DHL', 'Lidl', 'bol', 'Action', 'Coolblue', 'IKEA', 'HEMA', 'Heineken', 'Grolsch', 'FrieslandCampina', 'Royal FloraHolland', 'McCain', 'Sligro', 'Wehkamp', 'Zalando', 'PLUS', 'Aldi', 'Nutricia'];
@@ -195,7 +195,7 @@ class App {
   bewaar() { if (this.sim.game === this.game) this.sim.bewaar(); else if (this.game.s) this.game.bewaar(); }
   instBewaar() { try { opslag.setItem('trucknl.inst', JSON.stringify(this.inst)); } catch { /* opslag vol of uit */ } }
   instellen(k) {
-    const { inst: i, sim, beeld, geluid } = this; if (sim.game === this.game) Object.assign(sim.opt, { hulp: i.hulp, makkelijk: i.makkelijk, noodrem: i.noodrem, licht: i.licht, raar: +i.raar }); geluid.stem = i.stem; geluid.zet(i.geluid, i.vol); if (this.stilNu) geluid.stil(true); beeld.rig.fov = i.fov;
+    const { inst: i, sim, beeld, geluid } = this; if (sim.game === this.game) Object.assign(sim.opt, { hulp: i.hulp, makkelijk: i.makkelijk, noodrem: i.noodrem, licht: i.licht, raar: +i.raar }); geluid.stem = i.stem; geluid.zet(i.geluid, i.vol); if (this.stilNu) geluid.stil(true); beeld.rig.fov = i.fov; beeld.veeg = i.veeg ? 1 : 0; beeld.diep = i.diep;
     if (k === 'kwal') { beeld.kwaliteit(i.kwal === 'auto' ? beeld.advies : i.kwal); sim.T.cap = VERKEER[beeld.qn]; this.nodig = true; } if (k) this.instBewaar();
   }
   kwalNaam(k) { return KWAL[k]?.naam || k; }

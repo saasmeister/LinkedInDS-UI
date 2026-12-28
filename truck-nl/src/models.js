@@ -31,9 +31,19 @@ const vec4 MT[34] = vec4[34](vec4(.5,.5,.5,.20), vec4(.70,.70,.67,.32), vec4(.01
   vec4(.5,.5,.5,.7), vec4(.78,.78,.77,.38), vec4(.30,.31,.33,.42), vec4(.09,.035,.015,.5), vec4(.012,.012,.014,.35), vec4(.78,.78,.78,.2), vec4(.78,.78,.80,.12), vec4(.08,.08,.085,.9), vec4(.010,.011,.013,.07), vec4(.80,.82,.85,.10));
 const float MM[34] = float[34](0.,0.,.2,0.,0.,1.,.9,.1, 0.,0.,0.,0.,0.,0.,0.,.25, 0.,0.,0.,0.,0.,0.,0.,1., 0.,0.,.85,0.,.3,0.,1.,0., 0.,.55);
 `;
+const KORREL = /* glsl */`
+#ifdef EIGEN
+/** fijne korrel als oppervlak: maakt van glad plastic soft-touch kunststof, stof of leer. sch: herhalingen per meter, a: diepte in m */
+vec3 korrel(vec3 n, float sch, float a, out float h) {
+  vec3 z = -uHD, x = normalize(vec3(z.z, 0., -z.x)); mat3 M = mat3(x, cross(z, x), z); vec3 w = abs(n * M); // de assen van de truck zelf, zodat de korrel vastzit aan het paneel
+  int as = w.y > max(w.x, w.z) ? 1 : w.x > w.z ? 0 : 2; vec2 q = (as == 1 ? vP.xz : as == 0 ? vP.zy : vP.xy) * sch; const float e = 1. / 150.;
+  h = texture2D(uNoise, q).b; float hx = texture2D(uNoise, q + vec2(e, 0.)).b - h, hy = texture2D(uNoise, q + vec2(0., e)).b - h;
+  return normalize(n - M * (as == 1 ? vec3(hx, 0., hy) : as == 0 ? vec3(0., hy, hx) : vec3(hx, hy, 0.)) * (a * sch / e)); }
+#endif
+`;
 const F = /* glsl */`
 int id = int(fM + .5); vec4 mt = MT[id]; vec3 c = mt.rgb * vC.rgb * vC.rgb, n = normalize(vNo) * (gl_FrontFacing ? 1. : -1.); gRough = mt.a; gMetal = MM[id]; gAO = vC.a; gN = n; float nt = uWx.w, ls = mix(1., .10, nt), dirtOk = 1.; float seed = fA.a;
-if (id == ${M.PAINT}) { c = fA.rgb * vC.rgb * vC.rgb; }
+if (id == ${M.PAINT}) { c = fA.rgb * vC.rgb * vC.rgb; gLak = 1.; gRough = .42; gMetal = .22; }
 else if (id == ${M.HEAD}) { if (fB.w > 1.5) gEm = vec3(1., .95, .86) * (fB.w > 2.5 ? 70. : 46.) * ls; dirtOk = .3; }
 else if (id == ${M.DRL}) { if (fB.w > .5) gEm = vec3(.92, .97, 1.) * 26. * ls; dirtOk = .3; }
 else if (id == ${M.TAIL}) { gEm = vec3(1., .028, .012) * ((fB.w > 1.5 ? 2.2 : 0.) + (fB.y > .5 ? 22. : 0.)) * mix(1., .28, nt); dirtOk = .4; }
@@ -42,14 +52,16 @@ else if (id == ${M.IND_L} || id == ${M.IND_R}) { float s = id == ${M.IND_L} ? 1.
 else if (id == ${M.BLUE}) { if (fC.w > .5) { float f = fract(uT * 1.9 + step(0., vP.x) * .5); gEm = vec3(.04, .16, 1.) * 90. * step(f, .5) * step(.35, fract(f * 6.)) * mix(1., .35, nt); } }
 else if (id == ${M.ORANGE}) { if (fC.w < -.5) { float a = uT * 9. + step(0., vP.x) * 3.; gEm = vec3(1., .34, .01) * 60. * pow(max(0., sin(a)), 6.) * mix(1., .35, nt); } else if (fB.w > 1.5) gEm = vec3(1., .34, .01) * .9; }
 else if (id == ${M.PLATE}) { float k = floor(fA.a * 31.99); vec2 g = vec2(mod(k, 4.), floor(k / 4.)); c = texture2D(uPl, (g + vec2(vU.x, 1. - vU.y)) / vec2(4., 8.)).rgb; gEm = fB.w > 1.5 ? c * .25 : vec3(0.); dirtOk = .6; }
-else if (id == ${M.TARP}) { if (fB.x > -.5) c = texture(uTarp, vec3(vU.x, 1. - vU.y, fB.x)).rgb * vC.rgb * vC.rgb; }
-else if (id == ${M.LIVERY}) { c = texture(uLiv, vec3(vU.x, 1. - vU.y, max(fB.x, 0.))).rgb; }
+else if (id == ${M.TARP}) { if (fB.x > -.5) c = texture(uTarp, vec3(vU.x, 1. - vU.y, fB.x)).rgb * vC.rgb * vC.rgb; float vk = step(abs(n.y), .5) * step(1.1, vP.y); vec2 gq = vec2(vP.z + vP.x, vP.y), wv = (texture2D(uNoise, gq / vec2(5.5, 14.)).gb - .5) + (texture2D(uNoise, gq / vec2(1.7, 6.)).gb - .5) * .35; // platen en zeilen zijn nooit helemaal vlak: dat zie je in de spiegeling
+  gN = normalize(n + (cross(vec3(0., 1., 0.), n) * wv.x * .16 + vec3(0., wv.y * .07, 0.)) * vk); gLak = .6 * vk; float nd = abs(fract(vP.z / 1.36 + .5) - .5) * 1.36, fw = max(fwidth(vP.z), .002); c *= 1. - .16 * vk * step(1.2, abs(vP.x)) * (1. - smoothstep(.003, .003 + fw * 1.5, nd)) * smoothstep(.03, .008, fw); }
+else if (id == ${M.LIVERY}) { c = texture(uLiv, vec3(vU.x, 1. - vU.y, max(fB.x, 0.))).rgb; gLak = .9; gRough = .4; }
+else if (id == ${M.WHITE}) { float vk = step(abs(n.y), .5) * step(1.1, vP.y); gN = normalize(n + cross(vec3(0., 1., 0.), n) * (texture2D(uNoise, vec2(vP.x + vP.z, vP.y) / vec2(2.3, 7.)).g - .5) * .10 * vk); gLak = .5 * vk; }
 else if (id == ${M.REFL}) { vec3 v = normalize(vWP - uHP); gEm = c * uHC.x * .10 * smoothstep(.5, .95, dot(v, uHD)); }
 else if (id == ${M.GLASS}) { c = vec3(.010, .014, .017); dirtOk = .35; }
 #ifdef EIGEN
-else if (id == ${M.INT_D}) { gAO = .30 + .70 * vC.a; c = uD * 1.5 * vC.rgb * vC.rgb; float g = texture2D(uNoise, vec2(vP.x + vP.y * .7, vP.z + vP.y * .4) * 5.).a; gRough = .58 + .14 * g; c *= .85 + .3 * g; dirtOk = 0.; gEm = c * vec3(.75, .85, 1.) * uCab * (.35 + .65 * vC.a); }
-else if (id == ${M.INT_L}) { gAO = .30 + .70 * vC.a; c = uL * vC.rgb * vC.rgb; c *= .9 + .2 * texture2D(uNoise, vec2(vP.x + vP.y, vP.z - vP.y) * 7.).a; dirtOk = 0.; gEm = c * vec3(.75, .85, 1.) * uCab * (.35 + .65 * vC.a) * .6; }
-else if (id == ${M.LEATHER}) { gAO = .30 + .70 * vC.a; c = uS * vC.rgb * vC.rgb; c *= .85 + .3 * texture2D(uNoise, vec2(vP.x + vP.z, vP.y + vP.z) * 6.).a; dirtOk = 0.; }
+else if (id == ${M.INT_D}) { gAO = .30 + .70 * vC.a; c = uD * 1.5 * vC.rgb * vC.rgb; float g; gN = korrel(n, 3.6, .0013, g); gRough = .50 + .22 * g; c *= .80 + .4 * g; gLak = .10; dirtOk = 0.; gEm = c * vec3(.75, .85, 1.) * uCab * (.35 + .65 * vC.a); }
+else if (id == ${M.INT_L}) { gAO = .30 + .70 * vC.a; c = uL * vC.rgb * vC.rgb; float g; gN = korrel(n, 5.3, .0005, g); c *= .84 + .32 * g; gRough = .92; dirtOk = 0.; gEm = c * vec3(.75, .85, 1.) * uCab * (.35 + .65 * vC.a) * .6; }
+else if (id == ${M.LEATHER}) { gAO = .30 + .70 * vC.a; c = uS * vC.rgb * vC.rgb; float g; gN = korrel(n, 4.4, .0020, g); c *= .78 + .44 * g; gRough = .44 + .2 * g; gLak = .16; dirtOk = 0.; }
 else if (id == ${M.GAUGE}) { vec3 t = texture2D(uGa, vec2(vU.x, vU.y)).rgb; c = vec3(.006); gEm = t * uScr; dirtOk = 0.; }
 else if (id == ${M.NAV}) { vec3 t = texture2D(uNa, vec2(vU.x, vU.y)).rgb; c = vec3(.006); gEm = t * uScr; dirtOk = 0.; }
 else if (id == ${M.MIRROR}) { c = vec3(0.); gMetal = 0.; gRough = .5; gEm = texture2D(uMir, vec2((vP.x > 0. ? .5 : 0.) + (1. - vU.x) * .5, vU.y)).rgb * .9; gAO = 0.; dirtOk = 0.; }
@@ -57,14 +69,14 @@ if (uIn > .5 && !gl_FrontFacing && abs(vP.x) < 1.27 && (id == ${M.PAINT} || id =
 #endif
 { // vuil: spatwerk onderaan, strepen op de zijkant, een dun laagje hogerop en op liggende vlakken
 float d = fC.z * dirtOk; if (d > .01) { float h = vP.y, q = vP.x + vP.z, up = smoothstep(.5, .9, abs(normalize(vNo).y)); float vlek = texture2D(uNoise, vec2(q, h * 1.5) / 5.1).r, streep = texture2D(uNoise, vec2(q / 1.9, h * .07)).r, korrel = texture2D(uNoise, vec2(q, h + vP.x * .6) * 1.9).a, film = texture2D(uNoise, vP.xz / 6.3).r;
-float zij = smoothstep(1.15, .1, h) * (.62 + .55 * vlek) + (.12 + .34 * smoothstep(3.3, .5, h)) * (.55 + .7 * streep) * (.6 + .6 * vlek), k = clamp(d * mix(zij, .13 + .16 * film, up) * (.86 + .28 * korrel), 0., .9); c = mix(c, vec3(.135, .115, .09), k); gRough = mix(gRough, .92, min(1., k * 1.3)); gMetal *= 1. - k; } }
+float zij = smoothstep(1.15, .1, h) * (.62 + .55 * vlek) + (.12 + .34 * smoothstep(3.3, .5, h)) * (.55 + .7 * streep) * (.6 + .6 * vlek), k = clamp(d * mix(zij, .13 + .16 * film, up) * (.86 + .28 * korrel), 0., .9); gLak *= max(0., 1. - k * 1.7); c = mix(c, vec3(.135, .115, .09), k); gRough = mix(gRough, .92, min(1., k * 1.3)); gMetal *= 1. - k; } }
 if (uWx.x > 0. && dirtOk > .05) { gRough = mix(gRough, gRough * .55 + .03, uWx.x); c *= mix(1., .86, uWx.x); }
 diffuseColor.rgb = c;`;
-const G = /* glsl */`vec3 n = normalize(vNo); gN = n; gRough = .035; gMetal = 0.; gAO = 1.; float al = .20; vec3 c = vec3(.008, .013, .014); float d = fC.z; if (!gl_FrontFacing || uIn > .5) { al = .05; gRough = 1.; gAO = .0; }
+const G = /* glsl */`vec3 n = normalize(vNo); gN = n; gRough = .035; gMetal = 0.; gAO = 1.; float al = .20; vec3 c = vec3(.008, .013, .014); float d = fC.z; if (!gl_FrontFacing || uIn > .5) { al = .05; gRough = 1.; gAO = 0.; gSpec = 0.; }
   if (d > .02) { float a = texture2D(uNoise, vec2(vP.x + vP.z, vP.y) / 1.7).r, wipe = vP.z < -4.2 ? smoothstep(1.05, 1.25, length(vec2(abs(vP.x) - .45, vP.y - 1.75))) : 1.; float k = clamp(d * .42 * (.3 + a) * wipe, 0., .4); c = mix(c, vec3(.20, .18, .15), k * 1.5); al = min(1., al + k); gRough = mix(gRough, .9, k); }
   diffuseColor = vec4(c * al, al);`;
 
-export function vehicleMat(own) { const m = surface({ key: 'voertuig' + (own ? 'E' : ''), def: own ? { EIGEN: 1 } : {}, u: V, vh: VH, vn: VN, v: VB, fh: FH, f: F }, { side: T.DoubleSide }); return m; }
+export function vehicleMat(own) { const m = surface({ key: 'voertuig' + (own ? 'E' : ''), def: own ? { EIGEN: 1, LAKLAAG: 1 } : { LAKLAAG: 1 }, u: V, vh: VH, vn: VN, v: VB, fh: FH + KORREL, f: F }, { side: T.DoubleSide }); return m; }
 /** ramen van de eigen truck: je kijkt erdoorheen, aan de buitenkant spiegelt de lucht */
 export function glassMat() { const m = glassy(surface({ key: 'ruit', u: V, vh: VH, vn: VN, v: VB, fh: FH, f: G, blend: true }, { side: T.DoubleSide })); m.blendSrc = T.OneFactor; return m; }
 
@@ -75,13 +87,13 @@ export function loadModel(url) {
 }
 function part(p, b) {
   const n = p.c, A = (a, s, nm) => new T.BufferAttribute(a, s, !!nm), pos = new Float32Array(b, p.p, n * 3), mi = new Uint8Array(b, p.m, n * 4), idx = p.i32 ? new Uint32Array(b, p.ix, p.t) : new Uint16Array(b, p.ix, p.t), wc = new Float32Array(n * 4);
-  if (p.w >= 0) { const w = new Float32Array(b, p.w, n * 2), S = new Map(); let zf = 1e9; for (let i = 0; i < n; i++) if (w[i * 2 + 1] > .01) { const k = Math.round(w[i * 2] * 100) * 2 + (pos[i * 3] > 0 ? 1 : 0); let q = S.get(k); if (!q) S.set(k, q = [0, 0]); q[0] += pos[i * 3]; q[1]++; zf = Math.min(zf, w[i * 2]); }
-    for (let i = 0; i < n; i++) if (w[i * 2 + 1] > .01) { const q = S.get(Math.round(w[i * 2] * 100) * 2 + (pos[i * 3] > 0 ? 1 : 0)); wc.set([w[i * 2], w[i * 2 + 1], q[0] / q[1], w[i * 2] < zf + .05 && zf < -.3 ? 1 : 0], i * 4); } }
+  const wh = []; if (p.w >= 0) { const w = new Float32Array(b, p.w, n * 2), S = new Map(); let zf = 1e9; for (let i = 0; i < n; i++) if (w[i * 2 + 1] > .01) { const k = Math.round(w[i * 2] * 100) * 2 + (pos[i * 3] > 0 ? 1 : 0); let q = S.get(k); if (!q) S.set(k, q = [0, 0, w[i * 2], w[i * 2 + 1], 1e9, -1e9]); q[0] += pos[i * 3]; q[1]++; q[4] = Math.min(q[4], pos[i * 3]); q[5] = Math.max(q[5], pos[i * 3]); zf = Math.min(zf, w[i * 2]); }
+    for (let i = 0; i < n; i++) if (w[i * 2 + 1] > .01) { const q = S.get(Math.round(w[i * 2] * 100) * 2 + (pos[i * 3] > 0 ? 1 : 0)); wc.set([w[i * 2], w[i * 2 + 1], q[0] / q[1], w[i * 2] < zf + .05 && zf < -.3 ? 1 : 0], i * 4); } for (const q of S.values()) wh.push([(q[4] + q[5]) / 2, q[3], q[2], q[3] * 1.02, (q[5] - q[4]) / 2 + .02]); }
   // plek van de lampen: gemiddelde per kant
   const L = {}; for (const m of ['HEAD', 'TAIL', 'BLUE', 'MIRROR', 'IND_L', 'IND_R', 'ORANGE']) { const s = [[0, 0, 0, 0], [0, 0, 0, 0]]; for (let i = 0; i < n; i++) if (mi[i * 4] === M[m]) { const q = s[pos[i * 3] > 0 ? 1 : 0]; q[0] += pos[i * 3]; q[1] += pos[i * 3 + 1]; q[2] += pos[i * 3 + 2]; q[3]++; } L[m] = s.filter(q => q[3]).map(q => [q[0] / q[3], q[1] / q[3], q[2] / q[3]]); }
   let z0 = 1e9, z1 = -1e9, x1 = 0, y1 = 0; for (let i = 0; i < n; i++) { z0 = Math.min(z0, pos[i * 3 + 2]); z1 = Math.max(z1, pos[i * 3 + 2]); x1 = Math.max(x1, Math.abs(pos[i * 3])); y1 = Math.max(y1, pos[i * 3 + 1]); }
   const gl = [], op = []; for (let i = 0; i < idx.length; i += 3) (mi[idx[i] * 4] === M.GLASS ? gl : op).push(idx[i], idx[i + 1], idx[i + 2]);
-  return { n: p.n, loc: new T.Vector3(...p.loc), box: { z0, z1, x: x1, y: y1 }, L, at: { position: A(pos, 3), normal: A(new Int8Array(b, p.nr, n * 4), 4, true), muv: A(new Int16Array(b, p.uv, n * 2), 2), col: A(new Uint8Array(b, p.col, n * 4), 4, true), mi: A(mi, 4), wc: A(wc, 4) }, idx: A(idx, 1), glass: gl.length ? A(n > 65535 ? new Uint32Array(gl) : new Uint16Array(gl), 1) : null, body: gl.length ? A(n > 65535 ? new Uint32Array(op) : new Uint16Array(op), 1) : A(idx, 1) };
+  return { n: p.n, wh, loc: new T.Vector3(...p.loc), box: { z0, z1, x: x1, y: y1 }, L, at: { position: A(pos, 3), normal: A(new Int8Array(b, p.nr, n * 4), 4, true), muv: A(new Int16Array(b, p.uv, n * 2), 2), col: A(new Uint8Array(b, p.col, n * 4), 4, true), mi: A(mi, 4), wc: A(wc, 4) }, idx: A(idx, 1), glass: gl.length ? A(n > 65535 ? new Uint32Array(gl) : new Uint16Array(gl), 1) : null, body: gl.length ? A(n > 65535 ? new Uint32Array(op) : new Uint16Array(op), 1) : A(idx, 1) };
 }
 /** InstancedMesh van een onderdeel; elk exemplaar heeft lak, lampen en stand van de wielen */
 export function inst(p, mat, cap = 1, idx = p.idx) {
@@ -125,7 +137,7 @@ class Quads { // vlakken op de weg: zachte schaduw onder voertuigen of licht erv
   end() { this.m.instanceMatrix.needsUpdate = this.s.needsUpdate = true; }
 }
 const SHADOW = 'varying vec2 vP; varying vec4 vS; void main() { vec2 h = vS.xy, d = max(abs(vP) * h - (h - vec2(.55)), 0.) / .55; float a = 1. - smoothstep(0., 1., length(d)); gl_FragColor = vec4(0., 0., 0., a * vS.w); }';
-const POOL = 'varying vec2 vP; varying vec4 vS; void main() { float y = 1. - (vP.y * .5 + .5), x = abs(vP.x); float a = smoothstep(0., .12, y) * exp(-y * 2.6) * exp(-x * x * (3.2 - 1.6 * y)); a *= smoothstep(1., .7, x) * smoothstep(1., .75, y); gl_FragColor = vec4(vec3(1., .93, .80) * a * vS.w, 1.); }';
+const POOL = 'varying vec2 vP; varying vec4 vS; void main() { float y = 1. - (vP.y * .5 + .5), x = abs(vP.x); float b = abs(x - .17 * smoothstep(.5, .05, y)); float a = smoothstep(.0, .10, y) * exp(-y * 3.4) * (exp(-b * b * (22. - 17. * min(1., y * 1.6))) + .22 * exp(-x * x * 3.)); a *= smoothstep(1., .6, x) * smoothstep(1., .6, y); gl_FragColor = vec4(vec3(1., .93, .80) * a * vS.w, 1.); }';
 
 /** lichtpunten: koplampen, achterlichten, straatlantaarns, verkeerslichten. Blijven zichtbaar op afstand */
 export class Glows {
@@ -152,21 +164,22 @@ export class Fleet {
   async load() { const [c, t] = await Promise.all([loadModel(this.base + 'cars'), loadModel(this.base + 'trailers')]); for (const k in c) if (k.endsWith('_0')) this._def(k.slice(0, -2), c[k][0], c[k.slice(0, -1) + '1'][0], 14, 70); for (const k of TRAILERS) this._def(k, t[k + '_0'][0], t[k + '_1'][0], 10, 60); this.trailers = t; }
   /** truck pas laden als hij in beeld komt */
   truck(k) { if (this.sets[k]) return; this.sets[k] = 'bezig'; loadModel(this.base + 't_' + k).then(m => this._def(k, m.npc0[0], m.npc1[0], 8, 40)); }
-  _def(k, a, b, na, nb) { const s = this.sets[k] = { box: a.box, L: a.L, lod: [inst(a, this.mat, na), inst(b, this.mat, nb)] }; for (const m of s.lod) { m.count = 0; m.layers.enable(1); this.scene.add(m); } }
+  _def(k, a, b, na, nb) { const s = this.sets[k] = { box: a.box, L: a.L, wh: a.wh, lod: [inst(a, this.mat, na), inst(b, this.mat, nb)] }; for (const m of s.lod) { m.count = 0; m.layers.enable(1); this.scene.add(m); } }
   dims(k) { return this.sets[k]?.box; }
   begin(cam, night) { this.cam = cam; this.nt = night; for (const k in this.sets) if (this.sets[k].lod) for (const m of this.sets[k].lod) m.count = 0; this.sh.begin(); this.li.begin(); }
-  /** v: {k model, x, y, z, a hoek, p helling, r rol, c kleur, seed, liv, br rem, ind, li lampen, d afgelegd, st stuur, dirt, bl zwaailicht} */
+  /** v: {k model, x, y, z, a hoek, p helling, r rol, c kleur, seed, liv, br rem, ind, li lampen, d afgelegd, st stuur, dirt, bl zwaailicht, id sleutel en v snelheid voor de bewegingsonscherpte} */
   add(v) {
     const s = this.sets[v.k]; if (!s) { if (TRUCKS.includes(v.k)) this.truck(v.k); return; } if (!s.lod) return; const d = Math.hypot(v.x - this.cam.x, v.z - this.cam.z, v.y - this.cam.y); if (d > 1150) return; let m = s.lod[d < 58 ? 0 : 1]; if (m.count >= m.instanceMatrix.count) m = s.lod[1]; const i = m.count; if (i >= m.instanceMatrix.count) return; place(_m, v.x, v.y, v.z, v.a, v.p || 0, v.r || 0); _m.toArray(m.instanceMatrix.array, i * 16); const A = m.iA.array, B = m.iB.array, C = m.iC.array, j = i * 4, c = v.c || [.6, .6, .6];
     A[j] = c[0]; A[j + 1] = c[1]; A[j + 2] = c[2]; A[j + 3] = v.seed || 0; B[j] = v.liv ?? -1; B[j + 1] = v.br || 0; B[j + 2] = v.ind || 0; B[j + 3] = v.li || 0; C[j] = (v.d || 0) % 4000; C[j + 1] = v.st || 0; C[j + 2] = v.dirt || 0; C[j + 3] = v.bl || 0; m.count++;
-    const b = s.box; if (d < 240) this.sh.add(_m, b.x + .25, (b.z1 - b.z0) / 2 + .3, (b.z0 + b.z1) / 2, .62); this._lights(v, s, _m, d);
+    const b = s.box; if (v.id && d < 260 && this.film) this.film.ding(v.id, _m, 0, b.y / 2 + .09, (b.z0 + b.z1) / 2, b.x + .10, b.y / 2 - .01, (b.z1 - b.z0) / 2 + .10, d < 48 && v.v > 1 ? s.wh : null, s.wh[0] ? -(v.v || 0) / s.wh[0][1] : 0);
+    if (d < 240) this.sh.add(_m, b.x + .25, (b.z1 - b.z0) / 2 + .3, (b.z0 + b.z1) / 2, .62); this._lights(v, s, _m, d);
   }
   _lights(v, s, mx, d) { if (!this.gl || !v.li && !v.br && !v.bl && !v.ind) return; const e = mx.elements, fx = -e[8], fz = -e[10], dx = this.cam.x - v.x, dz = this.cam.z - v.z, f = (dx * fx + dz * fz) / (Math.hypot(dx, dz) + .01), nt = this.nt, g = this.gl, P = q => _v.set(q[0], q[1], q[2]).applyMatrix4(mx);
     if (v.li > 1 && f > .05) for (const q of s.L.HEAD) { P(q); const k = Math.pow(f, 3) * (v.li > 2 ? 2.6 : 1) * (nt > .3 ? 34 : 26); g.add(_v.x, _v.y, _v.z, .34, k, k * .94, k * .84); }
     if (f < -.05 && (v.li > 1 || v.br > .5)) for (const q of s.L.TAIL) { P(q); const k = -f * ((v.li > 1 ? 1.3 : 0) + (v.br > .5 ? 7 : 0)); g.add(_v.x, _v.y, _v.z, .24, k, k * .04, k * .02); }
     if (v.ind && (U.uT.value * 1.45 + (v.seed || 0)) % 1 < .52) for (const [n, b] of [['IND_L', 1], ['IND_R', 2]]) if (v.ind & b) for (const q of s.L[n]) { P(q); g.add(_v.x, _v.y, _v.z, .2, 7, 2.6, .15); }
     if (v.bl > .5) for (const q of s.L.BLUE) { P(q); const h = (U.uT.value * 1.9 + (q[0] > 0 ? .5 : 0)) % 1; if (h < .5 && (h * 6) % 1 > .35) g.add(_v.x, _v.y + .05, _v.z, .7, 3, 10, 60); } else if (v.bl < -.5) for (const q of s.L.ORANGE) { P(q); const k = Math.pow(Math.max(0, Math.sin(U.uT.value * 9 + (q[0] > 0 ? 3 : 0))), 6) * 30; if (k > .5) g.add(_v.x, _v.y + .05, _v.z, .55, k, k * .34, 0); }
-    if (nt > .25 && v.li > 1 && d < 420) this.li.add(mx, 5.2, 19, s.box.z0 - 18, (v.li > 2 ? .55 : .34) * nt); }
+    if (nt > .25 && v.li > 1 && d < 420) this.li.add(mx, 5.2, 19, s.box.z0 - 18, (v.li > 2 ? .105 : .066) * nt); }
   end() { for (const k in this.sets) if (this.sets[k].lod) for (const m of this.sets[k].lod) { m.visible = m.count > 0; if (!m.count) continue; for (const a of [m.instanceMatrix, m.iA, m.iB, m.iC]) { a.clearUpdateRanges(); a.addUpdateRange(0, m.count * a.itemSize); a.needsUpdate = true; } } this.sh.end(); this.li.end(); }
 }
 export { M as MATERIAL, css };

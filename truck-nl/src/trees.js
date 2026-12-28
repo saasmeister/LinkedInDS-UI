@@ -1,11 +1,11 @@
-// Bomen, struiken en bermgras. Dichtbij echte 3D-bomen, verder weg platte plaatjes die van diezelfde bomen zijn gemaakt.
+// Bomen en struiken. Dichtbij echte 3D-bomen, verder weg platte plaatjes die van diezelfde bomen zijn gemaakt.
 // Alles met geometry instancing: één boom in het geheugen, duizenden in beeld.
 import * as T from 'three';
 import { surface, U } from './materials.js';
 
 const rng = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 // halve breedte t.o.v. de hoogte, voor het verre plaatje
-const HW = [.46, .19, .31, .42, .38, .27, .70], NK = 7;
+export const HW = [.46, .19, .31, .42, .38, .27, .70], NK = 7;
 const SP = [ // stam, kroon: midden, straal x/z, straal y, bladcellen, aantal, maat
   { tr: .030, th: .40, cy: .635, rx: .37, ry: .335, c: [0, 1], n: 100, s: .30, b: 6 }, { tr: .018, th: .85, cy: .56, rx: .115, ry: .43, c: [2], n: 90, s: .19, b: 0 }, { tr: .017, th: .72, cy: .61, rx: .215, ry: .37, c: [3], n: 86, s: .24, b: 4, wit: 1 },
   { tr: .040, th: .32, cy: .62, rx: .32, ry: .35, c: [4], n: 92, s: .30, b: 6 }, { tr: .022, th: .78, cy: .77, rx: .27, ry: .215, c: [5], n: 74, s: .26, b: 5 }, { tr: .018, th: .95, c: [6], n: 96, spar: 1 }, { tr: .0, th: 0, cy: .46, rx: .50, ry: .47, c: [13, 7], n: 40, s: .62, b: 0 }];
@@ -27,26 +27,30 @@ const TX = `float cr = cos(iR * 6.2832), sr = sin(iR * 6.2832), wd = .86 + .3 * 
 const TVB = `${TX} { vec3 p = sway(position, iP.xyz, iP.w, q.x, fract(iR * 3.7)); p.xz = vec2(cr * p.x + sr * p.z, -sr * p.x + cr * p.z) * wd; transformed = iP.xyz + p * iP.w; } vT = vec3(q, fract(iR * 13.7)); vU2 = uv; vD = length(iP.xyz - uCamP); vRn = iR;`;
 const LEAF = 'vec4 leaf(vec2 u, float m) { if (m < 1.5) return texture2D(uLeaf, u); vec2 q = u * 4., c = floor(q), f = fract(q) * 2., dx = dFdx(q) * .5, dy = dFdy(q) * .5; vec2 o = floor(f); f = fract(f); if (mod(o.x + o.y, 2.) > .5) f.x = 1. - f.x; return textureGrad(uLeaf, (c + clamp(f, .008, .992)) * .25, dx, dy); }\n';
 const IGN = 'float ig(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); }\n';
-function treeMat(kind, a2c) {
-  const S = SP[kind]; const m = surface({ key: 'tree' + (S.wit ? 'w' : '') + (a2c ? 'c' : ''), def: { THRU: 1 }, vh: TV, vn: `{ float cr = cos(iR * 6.2832), sr = sin(iR * 6.2832); objectNormal = vec3(cr * normal.x + sr * normal.z, normal.y, -sr * normal.x + cr * normal.z); vNw = objectNormal; }`, v: TVB, u: { uCamP, uR, uFade: { value: null } }, fh: `uniform sampler2D uLeaf; uniform highp sampler2DArray uC, uN; uniform vec4 uR; varying vec3 vT, vNw; varying vec2 vU2; varying float vD, vRn; ${IGN}${LEAF}`, f: /* glsl */`
-    float g = ig(gl_FragCoord.xy); if (g < smoothstep(uR.y - 18., uR.y, vD)) discard; vec3 c; float al = 1.;
-    if (vT.x > .5) { vec4 l = leaf(vU2, vT.x); al = clamp((l.a - .42) / max(fwidth(l.a), 1e-3) + .5, 0., 1.); ${a2c ? 'if (al < .06) discard;' : 'if (l.a < .42) discard;'} c = l.rgb / max(l.a, .35) * mix(vec3(.52, .60, .50), vec3(.80, .74, .62), vT.z); gRough = .62; gThru = .55; gAO = vT.y; c *= mix(1., .80, uWx.x); }
+function treeMat(kind) {
+  const S = SP[kind]; const m = surface({ key: 'tree' + (S.wit ? 'w' : '') , def: { THRU: 1, GEENKR: 1 }, vh: TV, vn: `{ float cr = cos(iR * 6.2832), sr = sin(iR * 6.2832); objectNormal = vec3(cr * normal.x + sr * normal.z, normal.y, -sr * normal.x + cr * normal.z); vNw = objectNormal; }`, v: TVB, u: { uCamP, uR, uFade: { value: null } }, fh: `uniform float uA2; uniform sampler2D uLeaf; uniform highp sampler2DArray uC, uN; uniform vec4 uR; varying vec3 vT, vNw; varying vec2 vU2; varying float vD, vRn; ${IGN}${LEAF}`, f: /* glsl */`
+    float g = ig(gl_FragCoord.xy); if (g < smoothstep(uR.y - 9., uR.y, vD)) discard; vec3 c; float al = 1.;
+    if (vT.x > .5) { vec4 l = leaf(vU2, vT.x); al = clamp((l.a - .42) / max(fwidth(l.a), 1e-3) + .5, 0., 1.); if (al < uA2) discard; c = l.rgb / max(l.a, .35) * mix(vec3(.52, .60, .50), vec3(.80, .74, .62), vT.z); gRough = .62; gThru = .55; gSpec = .55; gAO = vT.y; c *= mix(1., .80, uWx.x); }
     else { c = ${S.wit ? 'mix(vec3(.62, .60, .56), vec3(.06), smoothstep(.62, .75, texture2D(uNoise, vU2 * vec2(.6, .35)).b))' : 'texture(uC, vec3(vU2, 8.)).rgb * .9'}; gRough = .95; gAO = vT.y; c *= mix(1., .6, uWx.x); }
     gN = normalize(vNw); gRefl = al; diffuseColor.rgb = c;` }, { side: T.DoubleSide });
-  return foliage(m, a2c);
+  return foliage(m);
 }
-const foliage = (m, a2c) => { if (a2c) { m.alphaToCoverage = true; m.blending = T.CustomBlending; m.blendSrc = T.OneFactor; m.blendDst = T.ZeroFactor; m.blendSrcAlpha = T.ZeroFactor; m.blendDstAlpha = T.ZeroFactor; } else { m.userData.noA = 1; } return m; };
+const BLAD = [];
+/** blad en gras: zachte randen als het beeld meervoudig bemonsterd wordt, en nooit spiegelend (alfa in het beeld blijft 0) */
+export const foliage = m => { m.alphaToCoverage = U.uA2.value < .3; m.blending = T.CustomBlending; m.blendSrc = T.OneFactor; m.blendDst = T.ZeroFactor; m.blendSrcAlpha = T.ZeroFactor; m.blendDstAlpha = T.ZeroFactor; BLAD.push(m); return m; };
+/** bij het wisselen van beeldkwaliteit */
+export const bladAA = aan => { U.uA2.value = aan ? .06 : .5; for (const m of BLAD) m.alphaToCoverage = aan; };
 const depthMat = (vh, vb, fh, fb, u, key) => { const m = new T.MeshDepthMaterial({ side: T.DoubleSide }); m.onBeforeCompile = s => { for (const k in U) s.uniforms[k] = U[k]; Object.assign(s.uniforms, u); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT; uniform vec2 uWind;\n' + vh).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + vb); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + fh).replace('#include <map_fragment>', fb); }; m.customProgramCacheKey = () => key; return m; };
 
 // ---------- verre plaatjes ----------
 const BV = `attribute vec3 bP; attribute vec3 bQ; varying vec4 vI; varying vec3 vN2, vR2, vF2; uniform vec3 uCamP; uniform float uHW[${NK}];`;
 const BB = /* glsl */`{ int k = int(bQ.x + .5); float h = bQ.y, rn = fract(bQ.z), far = step(5., bQ.z), w = uHW[k] * h * (.86 + .3 * fract(rn * 7.31)) * mix(1., 1.5, far); vec3 r; if (projectionMatrix[3][3] > .5) r = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]); else { vec3 t = cameraPosition - bP; r = normalize(vec3(t.z, 0., -t.x)); } r.y = 0.; r = normalize(r); transformed = bP + r * position.x * w * 2. + vec3(0., position.y * h, 0.); float fl = step(.5, fract(rn * 19.3)); vI = vec4((float(k % 4) + mix(position.x + .5, .5 - position.x, fl)) / 4., (float(k / 4) + position.y) / 2., length(bP - uCamP) + far * 1e5, rn); vR2 = r * mix(1., -1., fl); vF2 = normalize(cross(r, vec3(0., 1., 0.))); }`;
-export function farTreeMat(at, a2c) {
+export function farTreeMat(at) {
   const u = { uCamP, uR, uImp: { value: at.col.texture }, uImn: { value: at.nor.texture }, uHW: { value: HW } };
-  const m = surface({ key: 'far' + (a2c ? 'c' : ''), def: { THRU: 1 }, u, vh: BV, v: BB, fh: `uniform sampler2D uImp, uImn; uniform vec4 uR; varying vec4 vI; varying vec3 vR2, vF2; ${IGN}`, f: /* glsl */`
-    if (ig(gl_FragCoord.xy) >= smoothstep(uR.y - 18., uR.y, vI.z)) discard; vec4 l = texture2D(uImp, vI.xy), n = texture2D(uImn, vI.xy); float al = clamp((l.a - .36) / max(fwidth(l.a), 1e-3) + .5, 0., 1.); ${a2c ? 'if (al < .06) discard;' : 'if (l.a < .36) discard;'}
-    vec3 q = n.xyz / max(n.a, .05) * 2. - 1.; vec3 wn = normalize(vR2 * q.x + vec3(0., 1., 0.) * (q.y + .15) + vF2 * max(q.z, .1)); gN = wn; vec3 c = l.rgb / max(l.a, .2); c *= c; c *= mix(vec3(.52, .60, .50), vec3(.80, .74, .62), fract(vI.w * 13.7)); gRough = .8; gThru = .45; c *= mix(1., .80, uWx.x); gRefl = al; diffuseColor.rgb = c;` }, { side: T.DoubleSide });
-  const d = depthMat(BV, BB, `uniform sampler2D uImp; uniform vec4 uR; varying vec4 vI;`, `if (vI.z < uR.y - 9. || texture2D(uImp, vI.xy).a < .4) discard;`, u, 'farD'); return [foliage(m, a2c), d];
+  const m = surface({ key: 'far', def: { THRU: 1, GEENKR: 1 }, u, vh: BV, v: BB, fh: `uniform float uA2; uniform sampler2D uImp, uImn; uniform vec4 uR; varying vec4 vI; varying vec3 vR2, vF2; ${IGN}`, f: /* glsl */`
+    if (ig(gl_FragCoord.xy) >= smoothstep(uR.y - 20., uR.y - 9., vI.z)) discard; vec4 l = texture2D(uImp, vI.xy), n = texture2D(uImn, vI.xy); float al = clamp((l.a - .36) / max(fwidth(l.a), 1e-3) + .5, 0., 1.); if (al < uA2) discard;
+    vec3 q = n.xyz / max(n.a, .05) * 2. - 1.; vec3 wn = normalize(vR2 * q.x + vec3(0., 1., 0.) * (q.y + .15) + vF2 * max(q.z, .1)); gN = wn; vec3 c = l.rgb / max(l.a, .2); c *= c; c *= mix(vec3(.52, .60, .50), vec3(.80, .74, .62), fract(vI.w * 13.7)); gRough = .8; gThru = .45; gSpec = .4; c *= mix(1., .80, uWx.x); gRefl = al; diffuseColor.rgb = c;` }, { side: T.DoubleSide });
+  const d = depthMat(BV, BB, `uniform sampler2D uImp; uniform vec4 uR; varying vec4 vI;`, `if (vI.z < uR.y - 9. || texture2D(uImp, vI.xy).a < .4) discard;`, u, 'farD'); return [foliage(m), d];
 }
 export function farTreeGeo(tr) { const g = new T.InstancedBufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute([-.5, 0, 0, .5, 0, 0, .5, 1, 0, -.5, 1, 0], 3)); g.setAttribute('normal', new T.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); const b = new T.InstancedInterleavedBuffer(tr, 6); g.setAttribute('bP', new T.InterleavedBufferAttribute(b, 3, 0)); g.setAttribute('bQ', new T.InterleavedBufferAttribute(b, 3, 3)); g.instanceCount = tr.length / 6; return g; }
 
@@ -58,25 +62,20 @@ function impostors(renderer, geos) {
   renderer.setRenderTarget(null); renderer.setClearColor(clr, al); renderer.autoClear = ac; return { col, nor };
 }
 
-// ---------- gras ----------
-function grassGeo() { const P = [], U2 = [], I = []; let k = 0; for (let i = 0; i < 3; i++) { const a = i * 1.047 + .3, c = Math.cos(a), s = Math.sin(a), o = (i - 1) * .16; for (const [u, v] of [[-.5, 0], [.5, 0], [.5, 1], [-.5, 1]]) { P.push(c * u - s * o, v, s * u + c * o); U2.push(u + .5, v); } I.push(k, k + 1, k + 2, k, k + 2, k + 3); k += 4; } const g = new T.InstancedBufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(P.map((_, i) => i % 3 === 1 ? 1 : 0), 3)); g.setAttribute('uv', new T.Float32BufferAttribute(U2, 2)); g.setIndex(I); return g; }
-const grassMat = a2c => foliage(surface({ key: 'grass' + (a2c ? 'c' : ''), def: { THRU: 1 }, u: { uCamP, uR }, vh: 'attribute vec4 iG; varying vec4 vG; varying vec2 vU2; uniform vec3 uCamP; uniform vec4 uR;', vn: 'objectNormal = vec3(0., 1., 0.);', v: /* glsl */`{ float ty = floor(iG.w), sc = fract(iG.w), rn = fract(iG.x * 7.13 + iG.z * 3.71), d = length(iG.xyz - uCamP), fd = 1. - smoothstep(uR.z * .62, uR.z, d); vec2 sz = ty < .5 ? vec2(.95, .34 + sc * .42) : ty < 1.5 ? vec2(.9, .55 + sc * .5) : vec2(1.3, 1.1 + sc * .9); float a = rn * 6.283, ca = cos(a), sa = sin(a); vec3 p = vec3(ca * position.x + sa * position.z, position.y, -sa * position.x + ca * position.z); p.xz *= sz.x; p.y *= sz.y * fd; float w = position.y * position.y * sz.y; p.xz += uWind * w * (.10 + .10 * sin(uT * 2.1 + iG.x * .35 + iG.z * .27) + .05 * sin(uT * 5.3 + iG.x * 1.7)); transformed = iG.xyz + p; float cell = ty < .5 ? (rn < .62 ? 8. : 9.) : ty < 1.5 ? 10. : 11.; vU2 = vec2((mod(cell, 4.) + clamp(uv.x, .01, .99)) / 4., (floor(cell / 4.) + 1. - clamp(uv.y, .01, .985)) / 4.); vG = vec4(uv.y, rn, d, ty); }`, fh: 'uniform sampler2D uLeaf; varying vec4 vG; varying vec2 vU2;', f: /* glsl */`
-  vec4 l = texture2D(uLeaf, vU2); float al = clamp((l.a - .38) / max(fwidth(l.a), 1e-3) + .5, 0., 1.); ${a2c ? 'if (al < .06) discard;' : 'if (l.a < .38) discard;'} vec3 c = l.rgb / max(l.a, .35) * mix(vec3(.34, .46, .30), vec3(.54, .56, .38), vG.y) * .92; gAO = .35 + .65 * vG.x; gRough = .75; gThru = .55; c *= gAO; c *= mix(1., .82, uWx.x); gRefl = al; diffuseColor.rgb = c;` }, { side: T.DoubleSide }), a2c);
-
+// ---------- in beeld brengen ----------
 export class Trees {
   constructor(renderer, scene, q) {
-    this.scene = scene; this.a2c = !!q.msaa; this.geo = [0, 1].map(l => Array.from({ length: NK }, (_, k) => treeGeo(k, l))); this.at = impostors(renderer, this.geo[0]); [this.farM, this.farD] = farTreeMat(this.at, this.a2c); this.sets = [];
-    for (let l = 0; l < 2; l++) for (let k = 0; k < NK; k++) { const n = l ? 900 : 260, g = new T.InstancedBufferGeometry(), s = this.geo[l][k]; for (const a of ['position', 'normal', 'uv', 'q']) g.setAttribute(a, s.attributes[a]); g.setIndex(s.index); const P = new T.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(T.DynamicDrawUsage), R = new T.InstancedBufferAttribute(new Float32Array(n), 1).setUsage(T.DynamicDrawUsage); g.setAttribute('iP', P); g.setAttribute('iR', R); g.instanceCount = 0; const m = new T.Mesh(g, treeMat(k, this.a2c)); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.customDepthMaterial = depthMat(TV, TVB, `uniform sampler2D uLeaf; varying vec3 vT; varying vec2 vU2; varying float vD; uniform vec4 uR; ${LEAF}`, 'if (vD > uR.y - 9. || (vT.x > .5 && leaf(vU2, vT.x).a < .4)) discard;', { uCamP, uR }, 'treeD'); scene.add(m); this.sets.push({ l, k, n, P, R, g, m }); }
-    const g = grassGeo(); this.gN = 26000; this.gA = new T.InstancedBufferAttribute(new Float32Array(this.gN * 4), 4).setUsage(T.DynamicDrawUsage); g.setAttribute('iG', this.gA); g.instanceCount = 0; this.gM = new T.Mesh(g, grassMat(this.a2c)); this.gM.frustumCulled = false; this.gM.receiveShadow = true; scene.add(this.gM); this.last = new T.Vector3(1e9, 0, 0); this.setQuality(q);
+    this.scene = scene; bladAA(!!q.msaa); this.geo = [0, 1].map(l => Array.from({ length: NK }, (_, k) => treeGeo(k, l))); this.at = impostors(renderer, this.geo[0]); [this.farM, this.farD] = farTreeMat(this.at); this.sets = [];
+    for (let l = 0; l < 2; l++) for (let k = 0; k < NK; k++) { const n = l ? 900 : 260, g = new T.InstancedBufferGeometry(), s = this.geo[l][k]; for (const a of ['position', 'normal', 'uv', 'q']) g.setAttribute(a, s.attributes[a]); g.setIndex(s.index); const P = new T.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(T.DynamicDrawUsage), R = new T.InstancedBufferAttribute(new Float32Array(n), 1).setUsage(T.DynamicDrawUsage); g.setAttribute('iP', P); g.setAttribute('iR', R); g.instanceCount = 0; const m = new T.Mesh(g, treeMat(k)); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.customDepthMaterial = depthMat(TV, TVB, `uniform sampler2D uLeaf; varying vec3 vT; varying vec2 vU2; varying float vD; uniform vec4 uR; ${LEAF}`, 'if (vD > uR.y - 9. || (vT.x > .5 && leaf(vU2, vT.x).a < .4)) discard;', { uCamP, uR }, 'treeD'); scene.add(m); this.sets.push({ l, k, n, P, R, g, m }); }
+    this.last = new T.Vector3(1e9, 0, 0); this.setQuality(q);
   }
-  setQuality(q) { uR.value.set(q.boom * .32, q.boom, q.gras, 0); this.gR = q.gras; this.last.x = 1e9; }
-  /** chunks: iterable van {ox, oz (scène), o: {trees, treeCells, grass, grassCells}} */
+  setQuality(q) { bladAA(!!q.msaa); uR.value.set(q.boom * .32, q.boom, 0, 0); this.last.x = 1e9; }
+  /** chunks: iterable van {ox, oz (scène), o: {trees, treeCells}} */
   update(cam, chunks, dirty) {
-    uCamP.value.copy(cam); if (!dirty && Math.hypot(cam.x - this.last.x, cam.z - this.last.z) < 9) return; this.last.copy(cam); const R = uR.value.y + 12, Rn = uR.value.x + 6, Rg = this.gR + 10, S = this.sets, cnt = new Array(S.length).fill(0); let gn = 0; const G = this.gA.array;
+    uCamP.value.copy(cam); if (!dirty && Math.hypot(cam.x - this.last.x, cam.z - this.last.z) < 9) return; this.last.copy(cam); const R = uR.value.y + 12, Rn = uR.value.x + 6, S = this.sets, cnt = new Array(S.length).fill(0);
     for (const c of chunks) { const lx = cam.x - c.ox, lz = cam.z - c.oz; if (lx < -R || lx > 1000 + R || lz > R || lz < -1000 - R) continue; const o = c.o, T6 = o.trees, C = o.treeCells;
       for (let j = Math.max(0, Math.floor((-lz - R) / 125)); j <= Math.min(7, Math.floor((-lz + R) / 125)); j++) for (let i = Math.max(0, Math.floor((lx - R) / 125)); i <= Math.min(7, Math.floor((lx + R) / 125)); i++) { const q = j * 8 + i;
-        if (T6) for (let a = C[q]; a < C[q + 1]; a++) { const b = a * 6, x = T6[b], z = T6[b + 2], d = Math.hypot(x - lx, z - lz); if (d > R) continue; const k = T6[b + 3], s = d < Rn ? k : NK + k, e = S[s], n = cnt[s]; if (n >= e.n) continue; const P = e.P.array; P[n * 4] = x + c.ox; P[n * 4 + 1] = T6[b + 1]; P[n * 4 + 2] = z + c.oz; P[n * 4 + 3] = T6[b + 4]; e.R.array[n] = T6[b + 5] % 1; cnt[s]++; }
-        if (o.grass && Rg > 11) { const g = o.grass, gc = o.grassCells; for (let a = gc[q]; a < gc[q + 1] && gn < this.gN; a++) { const b = a * 4, x = g[b], z = g[b + 2]; if (Math.abs(x - lx) > Rg || Math.abs(z - lz) > Rg) continue; G[gn * 4] = x + c.ox; G[gn * 4 + 1] = g[b + 1]; G[gn * 4 + 2] = z + c.oz; G[gn * 4 + 3] = g[b + 3]; gn++; } } } }
-    S.forEach((e, i) => { e.g.instanceCount = cnt[i]; e.m.visible = cnt[i] > 0; if (cnt[i]) { e.P.clearUpdateRanges(); e.P.addUpdateRange(0, cnt[i] * 4); e.P.needsUpdate = true; e.R.clearUpdateRanges(); e.R.addUpdateRange(0, cnt[i]); e.R.needsUpdate = true; } }); this.gM.geometry.instanceCount = gn; this.gM.visible = gn > 0; if (gn) { this.gA.clearUpdateRanges(); this.gA.addUpdateRange(0, gn * 4); this.gA.needsUpdate = true; }
+        if (T6) for (let a = C[q]; a < C[q + 1]; a++) { const b = a * 6, x = T6[b], z = T6[b + 2], d = Math.hypot(x - lx, z - lz); if (d > R) continue; const k = T6[b + 3], s = d < Rn ? k : NK + k, e = S[s], n = cnt[s]; if (n >= e.n) continue; const P = e.P.array; P[n * 4] = x + c.ox; P[n * 4 + 1] = T6[b + 1]; P[n * 4 + 2] = z + c.oz; P[n * 4 + 3] = T6[b + 4]; e.R.array[n] = T6[b + 5] % 1; cnt[s]++; } } }
+    S.forEach((e, i) => { e.g.instanceCount = cnt[i]; e.m.visible = cnt[i] > 0; if (cnt[i]) { e.P.clearUpdateRanges(); e.P.addUpdateRange(0, cnt[i] * 4); e.P.needsUpdate = true; e.R.clearUpdateRanges(); e.R.addUpdateRange(0, cnt[i]); e.R.needsUpdate = true; } });
   }
 }

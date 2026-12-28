@@ -45,8 +45,10 @@ export class Rig {
     // oplegger
     if (t.tr) { this.trailer(t.tr.k); place(this.Mt, w.sx(t.tr.x), t.tr.z + .01, w.sz(t.tr.y), t.tr.a, t.tr.p, t.roll * 1.1); const s2 = { ...st, liv: o.liv ?? 0, dirt: o.dirtT ?? o.dirt }; for (const m of this.tg) { this._st(m, s2); const p = m.userData.p; this._put(m, this.Mt, p.loc, p.n.startsWith('ax') ? rol : 0); } } else this.trailer(null);
     const f = this.fleet, B = P.body.userData.p.box; f.sh.add(this.M, 1.3, (B.z1 - B.z0) / 2 + .1, (B.z0 + B.z1) / 2, .7); if (t.tr) f.sh.add(this.Mt, 1.35, 6.9, 5.4, .7);
+    // eigen truck en oplegger voor de bewegingsonscherpte
+    if (f.film) { const F = f.film, W = (this.wh ||= {})[this.k] ||= ['wFR', 'wFL', 'wRR', 'wRL'].filter(n => P[n]).map(n => { const q = P[n].userData.p, b = q.box; return [q.loc.x, q.loc.y, q.loc.z, .515, b.x + .02]; }), om = -t.v / .505; F.ding(this, this.M, 0, B.y / 2 + .125, (B.z0 + B.z1) / 2, B.x + .12, B.y / 2 - .025, (B.z1 - B.z0) / 2 + .15, t.v > .5 ? W : null, om); if (t.tr && this.tg.length) { const b = this.tg[0].userData.p.box, A = (this.wt ||= {})[this.tk] ||= this.tg.map(m => m.userData.p).filter(p => p.n.startsWith('ax')).flatMap(p => [-1, 1].map(s => [p.loc.x + s * (p.box.x - .17), p.loc.y, p.loc.z, .515, .20])); F.ding(this.tg, this.Mt, 0, b.y / 2 + .145, (b.z0 + b.z1) / 2, b.x + .08, b.y / 2 - .055, (b.z1 - b.z0) / 2 + .1, t.v > .5 ? A : null, om); } }
     // koplampen voor de wereld
-    const e = this.M.elements; _v.set(...this.hp).applyMatrix4(this.M); U.uHP.value.copy(_v); U.uHD.value.set(-e[8], -e[9] - .012, -e[10]).normalize(); const k = o.li > 1 ? (o.li > 2 ? 1.55 : 1) : 0; U.uHC.value.set(5.2 * k, 5.0 * k, 4.6 * k, o.li > 2 ? 1 : 0);
+    const e = this.M.elements; _v.set(...this.hp).applyMatrix4(this.M); U.uHP.value.copy(_v); U.uHD.value.set(-e[8], -e[9] - .012, -e[10]).normalize(); const k = (o.li > 1 ? (o.li > 2 ? 1.55 : 1) : 0) * (this.donker ?? 1); U.uHC.value.set(5.2 * k, 5.0 * k, 4.6 * k, o.li > 2 ? 1 : 0);
   }
   /** plaatst de camera. mode uit CAMS */
   camera(cam, dt, t, G) {
@@ -61,7 +63,7 @@ export class Rig {
     cam.matrixWorld.decompose(cam.position, cam.quaternion, cam.scale); cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); cam.updateProjectionMatrix();
   }
   /** druppels en wissers doorgeven aan de nabewerking */
-  glass(post, regen, wis) { const X = post.X, on = this.cam === 'cabine'; post.expK = on ? .80 : 1; X.uDrop.value.set(regen, on && (regen > .01 || this.wetG > .02) ? 1 : 0, 2.1, .012); if (!on) return; this.wetG = max(regen, (this.wetG || 0) * .995); X.uDrop.value.x = max(regen, this.wetG * .6); X.uCab.value.copy(this.M).invert().multiply(this._cm); X.uEye.value.copy(this.eye); const [a, b, y] = this.cf.ruit; X.uGl.value.set(a * 2.4 + b, y, this.cf.breed + .06, 0); X.uWip.value.set(wis || 0, 0, 0, 0); }
+  glass(post, regen, wis) { const X = post.X, on = this.cam === 'cabine'; post.expK = on ? .80 : 1; post.cabine = on; X.uDrop.value.set(regen, on && (regen > .01 || this.wetG > .02) ? 1 : 0, 2.1, .012); if (!on) return; this.wetG = max(regen, (this.wetG || 0) * .995); X.uDrop.value.x = max(regen, this.wetG * .6); X.uCab.value.copy(this.M).invert().multiply(this._cm); X.uEye.value.copy(this.eye); const [a, b, y] = this.cf.ruit; X.uGl.value.set(a * 2.4 + b, y, this.cf.breed + .06, 0); X.uWip.value.set(wis || 0, 0, 0, 0); }
   /** spiegelbeeld: elke beurt één kant */
   mirror(sky) {
     this.n++; if (this.cam !== 'cabine' || (!this.q.spiegel && this.n % 3)) return; const s = this.ms = -(this.ms || 1), r = this.r, c = this.mc; _a.makeTranslation(s * 1.47, 2.46, -4.45); _e.set(-.055, PI + s * .108, 0, 'YXZ'); _a.multiply(_b.makeRotationFromEuler(_e)); c.matrixWorld.multiplyMatrices(this.M, _a); c.matrixWorldInverse.copy(c.matrixWorld).invert(); c.matrixWorldAutoUpdate = false; const au = r.shadowMap.autoUpdate, need = r.shadowMap.needsUpdate, old = r.getRenderTarget(); r.shadowMap.autoUpdate = false; r.shadowMap.needsUpdate = false; V.uIn.value = 0; r.setRenderTarget(this.mrt); r.clear(); r.render(this.scene, c); V.uIn.value = 1; r.shadowMap.autoUpdate = au; r.shadowMap.needsUpdate = need;
