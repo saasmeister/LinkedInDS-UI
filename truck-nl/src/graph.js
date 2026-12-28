@@ -39,7 +39,7 @@ export class Graph {
     // borden en lichten per weg
     this.feats = new Map(); for (let i = 0; i < F; i++) { const f = { e: fe[i], s: Math.min(fs[i] / 10, this.len[fe[i]]), type: ft[i] >> 1, dir: ft[i] & 1 ? 1 : -1 }; let a = this.feats.get(f.e); if (!a) this.feats.set(f.e, a = []); a.push(f); }
     [this.dx0, this.dy0, this.ds, this.dw, this.dh] = meta.dem; this.dem = new Uint16Array(dem.buffer, dem.byteOffset, this.dw * this.dh);
-    this.cache = new Map(); this.aux = new Map(); this.shift = new Map(); this._index(); this._aux();
+    this.cache = new Map(); this.aux = new Map(); this.shift = new Map(); this.join = new Map(); this.gores = []; this._c = new Int32Array(2 * E).fill(-9); this._index(); this._aux();
   }
   // --- maaiveld: vloeiend oppervlak door het hoogteraster ---
   ground(x, y) {
@@ -133,13 +133,16 @@ export class Graph {
 const cm = chain(M, fwd, 620), ck = chain(K, fwd, 620), h = this.half(M), w = this.laneW(M), hk = this.lanes[K] > 1 ? this.half(K) : w / 2, need = h + hk + .5, clear = this.hw(M) + this.hw(K) + .4; let g = -1, g2 = 480, D = 0; const off = [];
         for (let d = 0; d <= 480; d += 5) { const p = sample(ck, fwd, d); let bd = 1e9, bl = 0, bz = 0; for (let u = Math.max(0, d - 15); u <= d + 15; u += 2.5) { const m = sample(cm, fwd, u), ex = p.x - m.x, ey = p.y - m.y, dd = ex * ex + ey * ey; if (dd < bd) { bd = dd; bl = ex * m.ty - ey * m.tx; bz = m.z; } } if (bd > 1600) { g2 = d; break; } D = bl; off.push([D, bz - p.z]); if (g < 0 && Math.abs(D) > need) g = d; if (Math.abs(D) > clear) { g2 = d; break; } }
         const side = D >= 0 ? 1 : -1; if (g < 0) g = Math.min(g2, 480); if (Math.abs(D) < 2 || off.length < 2) continue; const kind = fwd ? 1 : 2, long = this.cls[M] ? 150 : 250;
+        const jn = (e, s0, s1, sd) => { s0 = Math.max(0, s0); s1 = Math.min(this.len[e], s1); if (s1 <= s0) return; let a = this.join.get(e); if (!a) this.join.set(e, a = []); a.push([s0, s1, sd]); };
+        for (const [e, o] of cm) if (o < g2 + 4) jn(e, fwd ? 0 : this.len[e] - (g2 + 4 - o), fwd ? g2 + 4 - o : this.len[e], side); for (const [e, o] of ck) if (o < g2 + 4) jn(e, fwd ? 0 : this.len[e] - (g2 + 4 - o), fwd ? g2 + 4 - o : this.len[e], -side);
+        this.gores.push({ main: M, link: K, node: n, fwd, side, g, from: I });
         for (const [e, o] of cm) if (o < g) reg(e, fwd ? 0 : this.len[e] - (g - o), fwd ? g - o : this.len[e], 0, 0, side, kind);
         for (const [e, o] of chain(I, !fwd, long)) { if (o >= long || this.link[e]) break; const r = long - o; if (fwd) reg(e, this.len[e] - r, this.len[e], r <= this.len[e] ? 60 : 0, 0, side, kind); else reg(e, 0, r, 0, r <= this.len[e] ? 80 : 0, side, kind); }
         // de verbindingsweg begint in het hart van de hoofdrijbaan: hij komt er pas onderuit als de wegen gescheiden zijn, op dezelfde hoogte
         let free = 0; for (const [e] of ck) { free += this.len[e]; if (this.degree(this.node(e, fwd ? 1 : 0)) !== 2) break; }
         // hoogte volgt de hoofdrijbaan tot de rijstroken los zijn en loopt daarna met hooguit ~3% extra terug naar de eigen helling
         const ig = Math.min(off.length - 1, Math.round(g / 5)), dzg = off[ig][1], last = off[off.length - 1], R = Math.max(10, Math.min(free - g, Math.max(g2 - g, 30, Math.abs(dzg) * 34))), total = Math.max(g2, g + R);
-        for (const [e, o] of ck) { if (o > total) break; const t = []; for (let d = 0; d <= total + 4.9; d += 5) { const q = d - o; if (q < -5 || q > this.len[e] + 5) continue; const i = Math.min(Math.round(d / 5), off.length - 1), v = off[i], past = d / 5 >= off.length, u = clamp((d - g) / R, 0, 1), want = side * (h + hk) - v[0], fade = 1 - u * u * (3 - 2 * u); t.push([fwd ? q : this.len[e] - q, d > g || past ? 0 : side > 0 ? Math.max(0, want) : Math.min(0, want), (d > g ? dzg : v[1]) * fade, past ? -99 * side : side * (h + .25) - v[0]]); } if (t.length > 1) { if (!fwd) t.reverse(); const u = this.shift.get(e) || []; u.push({ side, t }); this.shift.set(e, u); this.cache.delete(e); } }
+        for (const [e, o] of ck) { if (o > total) break; const t = []; for (let d = 0; d <= total + 4.9; d += 5) { const q = d - o; if (q < -5 || q > this.len[e] + 5) continue; const i = Math.min(Math.round(d / 5), off.length - 1), v = off[i], past = d / 5 >= off.length, u = clamp((d - g) / R, 0, 1), want = side * (h + hk) - v[0], fade = 1 - u * u * (3 - 2 * u); t.push([fwd ? q : this.len[e] - q, d > g || past ? 0 : side > 0 ? Math.max(0, want) : Math.min(0, want), (d > g ? dzg : v[1]) * fade, past ? -99 * side : d < g - .1 ? 99 * side : side * (h + .22) - v[0]]); } if (t.length > 1) { if (!fwd) t.reverse(); const u = this.shift.get(e) || []; u.push({ side, t }); this.shift.set(e, u); this.cache.delete(e); } }
       }
     }
     for (const [e, a] of this.aux) { a.sort((p, q) => p.side - q.side || p.s0 - q.s0); const r = []; for (const q of a) { const l = r[r.length - 1]; if (l && l.side === q.side && q.s0 < l.s1 + 60) { if (q.s1 > l.s1) { l.s1 = q.s1; l.t1 = q.t1; } l.kind |= q.kind; } else r.push(q); } this.aux.set(e, r); }
@@ -150,10 +153,34 @@ const cm = chain(M, fwd, 620), ck = chain(K, fwd, 620), h = this.half(M), w = th
   shiftAt(e, s) { const a = this.shift.get(e); let r = 0; if (a) for (const q of a) r += this._tab(q.t, s, 1) || 0; return r; }
   /** grenzen waarbinnen dit wegdek zichtbaar mag zijn (naast de hoofdrijbaan) */
   clipAt(e, s) { const a = this.shift.get(e); let lo = -99, hi = 99; if (a) for (const q of a) { const c = this._tab(q.t, s, 3); if (c === null) continue; if (q.side > 0) lo = Math.max(lo, c); else hi = Math.min(hi, c); } return [lo, hi]; }
+  contC(e, end) { const k = 2 * e + end; return this._c[k] === -9 ? this._c[k] = this.cont(e, end) : this._c[k]; }
+  /** halve breedte op afstand s, met vloeiende overgang als het aantal stroken verandert */
+  halfAt(e, s) {
+    const h = this.half(e); let r = h; const L = this.len[e], T = Math.min(60, L / 2);
+    for (let end = 0; end < 2; end++) { const d = end ? L - s : s; if (d >= T) continue; const q = this.contC(e, end); if (q < 0) continue; const f = q >> 1; if (this.ow[f] !== this.ow[e] || this.link[f] !== this.link[e]) continue; const H = this.half(f); if (Math.abs(H - h) < .1) continue; const u = clamp(d / T, 0, 1); r += (H - h) / 2 * (1 - u * u * (3 - 2 * u)); }
+    return r;
+  }
+  /** dwarsdoorsnede: l/r = kantstrepen, aL/aR = breedte extra strook, lo/hi = rand van het asfalt */
+  section(e, s, o = {}) {
+    const h = this.halfAt(e, s), w = this.laneW(e), a = this.auxAt(e, s, -1), b = this.auxAt(e, s, 1), sr = this.shoulder(e), sl = this.ow[e] ? this.link[e] ? .9 : this.cls[e] === 0 ? 1.25 : this.cls[e] === 1 ? .8 : .5 : sr;
+    o.l = -h; o.r = h; o.aL = a * w; o.aR = b * w; o.lo = -h - o.aL - (a ? Math.min(sl, 1) : sl) - .3; o.hi = h + o.aR + sr + (Math.min(sr, 1.1) - sr) * b + .3;
+    if (this.shift.has(e)) { const c = this.clipAt(e, s); o.lo = Math.max(o.lo, c[0]); o.hi = Math.min(o.hi, c[1]); o.cl = c[0] > -90 ? 1 : 0; o.cr = c[1] < 90 ? 1 : 0; } else o.cl = o.cr = 0;
+    return o;
+  }
+  joined(e, s, side) { const a = this.join.get(e); if (a) for (const q of a) if (q[2] === side && s >= q[0] && s <= q[1]) return true; return false; }
+  /** wat er langs de rand staat: 0 niets, 1 vangrail, 2 muur of brugleuning (a, b: doorsneden als die al bekend zijn) */
+  barrier(e, s, side, a, b) {
+    if (this.joined(e, s, side)) return 0; let h, f;
+    if (a) { if (a.h < .06 || b.h < .06) return 2; h = (a.h + b.h) / 2; f = a.f === b.f ? a.f : 0; } else { const p = this.pos(e, s, 0, this._q ||= {}); h = p.z - this.ground(p.x, p.y); f = p.f; if (h < .06) return 2; }
+    if (f) return 2; if (h > 2.2) return 1; return side < 0 && this.ow[e] && !this.link[e] && this.cls[e] <= 1 && this.len[e] > 40 ? 1 : 0;
+  }
+  /** plek van de stopstreep voor verkeer in richting d dat het einde van de weg nadert */
+  stopS(e, d) { const t = Math.max(3, this.trimC(e, d > 0 ? 1 : 0) + 1.2); return d > 0 ? Math.max(0, this.len[e] - t) : Math.min(this.len[e], t); }
+  trimC(e, end) { this._t ||= new Float32Array(2 * this.E).fill(-1); const k = 2 * e + end; return this._t[k] < 0 ? this._t[k] = this.trim(e, end) : this._t[k]; }
   /** aantal rijstroken in rijrichting d (1 = a->b) */
   nl(e, d = 1) { return this.ow[e] ? this.lanes[e] : Math.max(1, this.lanes[e] >> 1); }
   /** zijwaartse plek (rechts van a->b) van strook i (0 = rechterstrook, -1 = uitvoegstrook) voor rijrichting d */
-  laneLat(e, i, s, d = 1) { const w = this.laneW(e), r = this.half(e); if (this.ow[e]) return r - (i + .5) * w + this.shiftAt(e, s); return d * (r - (i + .5) * w); }
+  laneLat(e, i, s, d = 1) { const w = this.laneW(e), r = this.halfAt(e, s); if (this.ow[e]) return r - (i + .5) * w + this.shiftAt(e, s); return d * (r - (i + .5) * w); }
   /** afstand vanaf de knoop waar het kruisingsvlak ophoudt */
   trim(e, end) {
     const n = this.node(e, end); if (this.degree(n) < 3) return 0; const [ax, ay] = this.outDir(e, end, 20), h = this.hw(e); let r = 0;

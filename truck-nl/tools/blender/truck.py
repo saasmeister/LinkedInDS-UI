@@ -287,47 +287,9 @@ def tractor(key):
     for x, col in ((-.2, (.5, .02, .02)), (-.07, (.5, .35, .02)), (.06, (.03, .03, .03))): m.tube([(x + .03 * math.cos(t * 60), c.yb - .12 - (c.yb - 1.95) * t, 1.95 - .62 * math.sin(t * math.pi * .62) - .1 * t + .03 * math.sin(t * 60)) for t in np.linspace(0, 1, 110)], .009, VCOL, 4, col=col)
     m.box((.7, .1, .14), (0, c.yb - .06, 2.0), BLACK, bevel=.02); m.box((.45, .5, .5), (.6, 2.55, .75), METAL, bevel=.06); lamp_rear(m, -.96); m.box((2.2, .05, .1), (0, -.92, .80), CHASSIS); m.quad((0, -.975, .92), .52, .11, PLATE); m.box((.56, .012, .14), (0, -.966, .92), BLACK)
     body = m.object()
-    # ---- interieur ----
-    q = M('int'); shell(q, c, -.05, 1.38 + dz, INT_L, False, True); q.b.verts.ensure_lookup_table(); n0 = len(q.b.verts); wood = st['brand'] in ('Scania', 'Volvo') and lux
-    q.box((2.36, 2.2, .04), (0, 3.9, 1.37), INT_D); q.box((.62, 1.5, .12), (0, 3.95, 1.42), INT_D, bevel=.03); yw = c.front(1.95)
-    prof = [(yw - .03, 1.90), (4.66, 1.955), (4.44, 1.94), (4.385, 1.89), (4.40, 1.66), (4.56, 1.42), (yw - .06, 1.40)]
-    rows = [[(x, y - (.10 * max(0, 1 - abs(x - .06) / .5) if i in (2, 3, 4) else 0) - s_, z) for i, (y, z) in enumerate(prof)] for x, s_ in ((-1.17, .02), (-.95, 0), (-.62, 0), (-.34, 0), (-.2, .0), (.06, .0), (.3, .0), (.6, 0), (.95, 0), (1.17, .02))]
-    q.grid(rows, lambda i, j: INT_D if j < 4 else INT_L, flip=True); q.box((2.2, .02, .035), (0, 4.386, 1.865), VCOL if wood else ALU, bevel=.006, col=(.20, .075, .02) if wood else None)
-    rows = [[(-.62 + .29 * math.cos(a) * k, y, 1.93 + (.175 * math.sin(a) + .01) * k) for a in np.linspace(0, math.pi, 13)] for y, k in ((4.62, .92), (4.44, 1.), (4.395, 1.02), (4.395, .95), (4.60, .86))]; q.grid(rows, INT_D, flip=False)
-    q.box((.54, .06, .22), (-.62, 4.60, 1.99), BLACK); q.quad((-.62, 4.562, 2.005), .46, .18, GAUGE)
-    t = math.radians(-17); q.box((.40, .035, .25), (-.10, 4.345, 1.965), BLACK, rot=(0, 0, t), bevel=.01); cx, cy = -.10 + math.sin(t) * .0195, 4.345 - .0195 * math.cos(t); ux, uy = math.cos(t), math.sin(t)
-    q.poly([(cx - ux * .18, cy - uy * .18, 1.862), (cx + ux * .18, cy + uy * .18, 1.862), (cx + ux * .18, cy + uy * .18, 2.068), (cx - ux * .18, cy - uy * .18, 2.068)], NAV, None, [(0, 0), (1, 0), (1, 1), (0, 1)])
-    for i in range(6): q.box((.035, .012, .022), (.14 + i * .05, 4.375, 1.80), BLACK, bevel=.004)
-    for i in range(3): q.cyl(.022, .02, (.16 + i * .09, 4.37, 1.72), trim, 'Y', 14)
-    for x in (-1.02, .45, 1.02):
-        q.box((.17, .02, .075), (x, 4.383, 1.80), BLACK, bevel=.006)
-        for k in range(4): q.box((.155, .008, .006), (x, 4.371, 1.775 + k * .016), INT_D)
-    for sg in (1, -1): q.box((.05, 1.3, .5), (sg * 1.185, 3.95, 1.63), INT_D, bevel=.02); q.box((.09, .62, .05), (sg * 1.15, 3.95, 1.78), LEATHER if lux else INT_L, bevel=.02); q.box((.03, .16, .03), (sg * 1.14, 4.3, 1.70), CHROME, bevel=.008)
-    S = LEATHER if lux else INT_D
-    for x in (-.62, .68):
-        q.box((.3, .4, .22), (x, 3.62, 1.5), BLACK, bevel=.03); q.box((.52, .54, .15), (x, 3.66, 1.70), S, bevel=.05, seg=3); q.box((.50, .14, .66), (x, 3.36, 2.06), S, rot=(.14, 0, 0), bevel=.055, seg=3); q.box((.28, .1, .18), (x, 3.29, 2.48), S, rot=(.14, 0, 0), bevel=.04, seg=3); q.box((.055, .34, .05), (x + .3 * (1 if x < 0 else -1), 3.62, 1.98), S, bevel=.02)
-        for d in (-.24, .24): q.box((.08, .5, .08), (x + d, 3.66, 1.78), S, bevel=.035, seg=3); q.box((.08, .12, .5), (x + d * .92, 3.41, 2.05), S, rot=(.14, 0, 0), bevel=.035, seg=3)
-    q.box((.10, .1, .1), (.42, 4.56, 2.0), VCOL, bevel=.03, col=(.75, .28, .02)); q.cyl(.036, .1, (-.27, 4.27, 1.72), VCOL, 'Z', 14, r2=.043, col=(.7, .7, .68)); q.tube([(-.36, 4.42, 1.80), (-.30, 4.28, 1.83)], .012, BLACK, 8); q.tube([(-.88, 4.42, 1.80), (-.94, 4.28, 1.83)], .012, BLACK, 8)
-    q.b.verts.ensure_lookup_table()
-    for v in q.b.verts[n0:]: v.co.z += dz
-    if hi:
-        q.box((2.2, .52, .16), (0, c.yb + .36, 1.92), INT_L, bevel=.05); q.box((2.2, .5, .5), (0, c.yb + .35, 1.6), INT_D); q.box((2.2, .5, .22), (0, 4.38, c.gt + .20), INT_L, bevel=.03); [q.box((.02, .012, .16), (x, 4.125, c.gt + .20), INT_D) for x in (-.4, .4)]
-    for sg in (1, -1): q.box((.5, .02, .15), (sg * .55, 4.56, c.gt - .05), INT_L, rot=(-.5, 0, 0), bevel=.008)
-    for v in q.b.verts:                                              # niets mag door de ronde hoeken steken
-        p = v.co; hw = c.hwz(p.z) - .05; x = min(abs(p.x), hw - .002); L = hw - c.rf + .05; e = max(0, x - (c.hw - c.rf)); r = c.rf - .05
-        y = c.front(p.z) - .05 - c.bul * (min(x, c.hw - c.rf) / c.hw) ** 2 - (r - math.sqrt(max(0, r * r - min(e, r) ** 2)) if e > 0 else 0)
-        p.y = min(p.y, y); p.x = math.copysign(min(abs(p.x), hw), p.x)
-    if st.get('cams'):                                               # schermen van de spiegelcamera's op de raamstijlen
-        for sg in (1, -1):
-            x, y = sg * 1.0, 4.36; a = math.atan2(x + .62, y - 3.72); X, Y = math.cos(a), -math.sin(a); zc = zm - .02; q.box((.18, .025, .36), (x, y, zc), BLACK, rot=(0, 0, -a), bevel=.008); ox, oy = x - math.sin(a) * .0145, y - math.cos(a) * .0145
-            q.poly([(ox - X * .08, oy - Y * .08, zc - .165), (ox + X * .08, oy + Y * .08, zc - .165), (ox + X * .08, oy + Y * .08, zc + .165), (ox - X * .08, oy - Y * .08, zc + .165)], MIRROR, None, [(0, 0), (1, 0), (1, 1), (0, 1)])
-    inn = q.object(30)
-    st_ = M('steer'); R = .225; rows = [[((R + .018 * math.cos(b)) * math.cos(a), (R + .018 * math.cos(b)) * math.sin(a), .018 * math.sin(b)) for b in np.linspace(0, 2 * math.pi, 11)[:-1]] for a in np.linspace(0, 2 * math.pi, 41)]; st_.grid(rows, LEATHER if lux else BLACK, closed=True)
-    st_.box((.17, .13, .045), (0, -.01, -.035), INT_D, bevel=.02, seg=3)
-    for a in (0, math.pi, -math.pi / 2): st_.box((.17, .045, .014), (math.cos(a) * .145, math.sin(a) * .145, -.02), ALU if a > -1 else INT_D, rot=(0, 0, a), bevel=.005)
-    if st['brand'] == 'Mercedes-Benz': st_.poly([(math.cos(math.radians(90 + k * 60)) * (.03 if k % 2 == 0 else .005), -.005 + math.sin(math.radians(90 + k * 60)) * (.03 if k % 2 == 0 else .005), -.009) for k in range(6)], CHROME)
-    else: text(st_, st['brand'].upper(), .034 if len(st['brand']) > 3 else .045, (0, -.005, -.01), CHROME, .006, (0, 0, 0))
-    so = st_.object(30); so.location = (-.62, 4.14, 1.885 + dz); W = []
+    # ---- interieur (per merk, zie interior.py) ----
+    from interior import interior
+    inn, so = interior(key, st, c, shell, dz, hi, lux, zm); W = []
     for nm, x, y, sd, du in (('wFR', 1.04, AX_F, 1, False), ('wFL', -1.04, AX_F, -1, False), ('wRR', 1.09, 0, 1, True), ('wRL', -1.09, 0, -1, True)):
         w = M(nm); wheel(w, 0, 0, 0, side=sd, dual=du, rim=CHROME if lux else ALU); o = w.object(40); o.location = (x, y, .505); W.append(o)
     bpy.context.view_layer.update(); return [body, inn, so] + W
@@ -337,6 +299,7 @@ if __name__ == '__main__':
     k, S = sys.argv[1], sys.argv[2]; V = sys.argv[3] if len(sys.argv) > 3 else '0'
     for i in V:
         reset(); ob = tractor(k); ex, ey, ez = eye(k)
-        cam, tg, ln = {'0': ((4.6, 11.2, 2.3), (0, 3.3, 1.85), 50), '1': ((5.6, -6.8, 3.4), (0, 1.4, 1.6), 40), '2': ((ex, ey, ez), (ex + .22, ey + 3, ez - .75), 17), '3': ((-7.5, 6.4, 2.3), (0, 2.4, 1.75), 45), '4': ((0, 12.5, 1.7), (0, 3.3, 1.9), 55)}[i]
-        if i == '2': ob[2].rotation_euler = (math.radians(33), 0, 0); clear_glass()
-        render(f'{S}/{k}_{i}.png', cam, tg, ln, res=(760, 560), samples=14, sky=1. if i != '2' else 3.)
+        cam, tg, ln = {'0': ((4.6, 11.2, 2.3), (0, 3.3, 1.85), 50), '1': ((5.6, -6.8, 3.4), (0, 1.4, 1.6), 40), '2': ((ex, ey, ez), (ex + .30, ey + 3, ez - 1.25), 17), '3': ((-7.5, 6.4, 2.3), (0, 2.4, 1.75), 45), '4': ((0, 12.5, 1.7), (0, 3.3, 1.9), 55), '5': ((.18, 3.05, ez + .12), (-.10, 4.5, ez - .72), 15)}[i]
+        if i in '25':
+            ob[2].rotation_euler = (math.radians(33), 0, 0); clear_glass(); l = bpy.data.lights.new('p', 'AREA'); l.energy = 26; l.size = 1.2; o = bpy.data.objects.new('p', l); o.location = (.1, 3.3, ez + .45); o.rotation_euler = (.75, 0, 0); bpy.context.scene.collection.objects.link(o)
+        render(f'{S}/{k}_{i}.png', cam, tg, ln, res=(760, 560), samples=14, sky=1. if i not in '25' else 3.)

@@ -77,7 +77,25 @@ def poi():
         done.add(i); n = nm[gs[i]]; br = next((b for b in BR if re.search(r'\b' + re.escape(b) + r'\b', n)), 'Tankstation'); used.append((B[1], B[2])); clear.append(B[5])
         fuel.append(dict(n=n[:40], b=br, m=int(mw), e=B[1], s=round(B[2], 1), d=B[3], x=round(B[4][0], 1), y=round(B[4][1], 1)))
     print(round(time.time() - T0, 1), 'tankstations', len(fuel), sum(f['m'] for f in fuel), 'langs snelweg', collections.Counter(f['b'] for f in fuel).most_common(12), flush=True)
-    json.dump(dict(companies=out, depots=dep, fuel=fuel), open(f'{OUT}/poi.json', 'w'), ensure_ascii=False, separators=(',', ':')); pickle.dump(clear, open(f'{TMP}/clear.pkl', 'wb'))
+    # --- servicepunten op hun echte plek: truckwas, merkdealers, banden, verzekering ---
+    land = shapely.union_all([shapely.Polygon(np.array(r[0]).reshape(-1, 2)) for r in json.load(open(f'{OUT}/overview.json'))['land']]).buffer(150); serv = []
+    PAT = [('verz', 'TVM', r'^tvm$', 1, 1), ('band', 'Heuver Tyres', r'^heuver tyrewholesale', 1, 1), ('wash', '', r'truck\s*wash|truckwas|vrachtwagenwas', 34, 9000)] + [('dealer', b, p, 11, 14000) for b, p in (('DAF', r'^daf (nederland|eindhoven|trucks n)'), ('Scania', r'^scania '), ('MAN', r'^man (truck|dealer|service)'), ('Volvo', r'volvo (group )?truck'), ('Mercedes-Benz', r'mercedes.*(truck|bedrijfs)|daimler truck'))]
+    inl = None
+    for ty, b, pat, mx, gap in PAT:
+        k = [i for i, n in enumerate(nm) if re.search(pat, n, re.I) and not re.search(r'parking|parts|deutschland|gmbh|belgi|belux|club|museum|restaurant|bewaking|used|c13|academy|experience|financ', n, re.I)]
+        k = [i for i in k if land.contains(shapely.Point(*G[i]))]; got = []
+        if k:   # goed over het land verdelen: steeds de kandidaat die het verst van de al gekozen plekken ligt
+            Q = G[k]; o_ = [0]; dm = np.hypot(*(Q - Q[0]).T)
+            while len(o_) < len(k): j = int(dm.argmax()); o_.append(j); dm = np.minimum(dm, np.hypot(*(Q - Q[j]).T)); dm[o_] = -1
+            k = [k[j] for j in o_]
+        for i in k:
+            x, y = G[i]
+            if any(np.hypot(x - q['x'], y - q['y']) < gap for q in got) or len(got) >= mx: continue
+            B = bay(x, y, 1500, (2, 3, 1)) or bay(x, y, 4500, (2, 3, 1))
+            if not B: continue
+            n = re.sub(r'\s*b\.?v\.?$', '', nm[i], flags=re.I).replace('Scania Nederland BV/Werkplaats', 'Scania'); used.append((B[1], B[2])); clear.append(B[5]); got.append(dict(t=ty, n=('TVM Verzekeringen' if ty == 'verz' else 'Heuver Tyres' if ty == 'band' else n)[:42], b=b, e=B[1], s=round(B[2], 1), d=B[3], x=round(B[4][0], 1), y=round(B[4][1], 1), off=round(B[6])))
+        serv += got; print(ty, b, len(got), [(q['n'], q['off']) for q in got][:12], flush=True)
+    json.dump(dict(companies=out, depots=dep, fuel=fuel, serv=serv), open(f'{OUT}/poi.json', 'w'), ensure_ascii=False, separators=(',', ':')); pickle.dump(clear, open(f'{TMP}/clear.pkl', 'wb'))
 def overzicht():
     t = load('div', ['subtype', 'class', 'geometry']); s = t['subtype'].to_pylist(); c = t['class'].to_pylist(); k = [i for i in range(len(s)) if s[i] in ('region', 'country') and c[i] == 'land']; g = geoms(t.take(k)); prov = [x for x, i in zip(g, k) if s[i] == 'region']; land = [x for x, i in zip(g, k) if s[i] == 'country'][0]
     def R(g, tol, amin):

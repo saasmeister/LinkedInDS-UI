@@ -1,0 +1,65 @@
+// Laadt Nederland in blokken van 1 km rond de truck. Dichtbij alle details, verder weg een eenvoudige versie.
+// Het nulpunt schuift mee, zodat de grafische kaart nooit met grote getallen hoeft te rekenen.
+import * as T from 'three';
+import { landMat, waterMat, roadMat, decalMat, solidMat, houseMat, prismMat, houseDepth, houseGeo, signMat, wireMat, rotorGeo, rotorMat, surface, U } from './materials.js';
+import { Trees, farTreeGeo } from './trees.js';
+
+const KM = 1000, key = (x, y) => x * 4096 + y;
+const at = (a, n, norm = false) => new T.BufferAttribute(a, n, norm);
+
+export class World {
+  constructor({ renderer, scene, base, q, firm, graph, overview, onCams }) {
+    Object.assign(this, { r: renderer, scene, base, q, g: graph, ov: overview }); this.o = { x: 0, y: 0 }; this.ch = new Map(); this.job = new Map(); this.wait = new Set(); this.inbox = []; this.id = 0; this.shiftCb = []; this.dirty = true; this.pool = { land: [], water: [], sign: [] }; this.none = new Set(); this.w = [];
+    this.m = { road: roadMat(), decal: decalMat(), solid: solidMat(), house: houseMat(), prism: prismMat(), wire: wireMat(), rotor: rotorMat() }; this.hd = houseDepth(); this.hg = houseGeo(); this.rg = rotorGeo(); this.trees = new Trees(renderer, scene, q);
+    this.ready = Promise.all([0, 1].map(i => new Promise((ok, no) => { const w = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }); this.w.push(w); w.busy = 0; w.onerror = e => no(new Error('Wereldbouwer start niet: ' + (e.message || 'onbekende fout'))); w.onmessage = ({ data: d }) => { if (d.t === 'ready') { if (d.cams) onCams?.(d.cams); ok(); } else if (d.t === 'err' && !d.id) no(new Error(d.m)); else this._got(w, d); }; w.postMessage({ t: 'init', base, firm, cams: i === 0 }); })));
+    this.far = this._far();
+  }
+  setQuality(q) { this.q = q; this.trees.setQuality(q); }
+  firm(n) { for (const w of this.w) w.postMessage({ t: 'firm', firm: n }); for (const c of this.ch.values()) c.old = true; }
+  sx(x) { return x - this.o.x; } sz(y) { return this.o.y - y; }
+  onShift(f) { this.shiftCb.push(f); }
+  /** nulpunt verplaatsen in stappen van 1 km */
+  recenter(x, y, force) { if (!force && Math.abs(x - this.o.x) < 1400 && Math.abs(y - this.o.y) < 1400) return false; const n = { x: Math.round(x / KM) * KM, y: Math.round(y / KM) * KM }, dx = this.o.x - n.x, dz = n.y - this.o.y; this.o = n; for (const c of this.ch.values()) this._place(c); this.dirty = true; for (const f of this.shiftCb) f(dx, dz); this.far.t = 1e9; return true; }
+  _place(c) { c.ox = c.cx * KM - this.o.x; c.oz = this.o.y - c.cy * KM; c.g.position.set(c.ox, 0, c.oz); c.g.updateMatrixWorld(true); }
+  _got(w, d) { w.busy--; const j = this.job.get(d.id); this.job.delete(d.id); if (!j) return; if (d.t === 'err') { if (!/ontbreekt/.test(d.m)) console.warn('blok', j.cx, j.cy, d.m); this.none.add(key(j.cx, j.cy)); this.wait.delete(key(j.cx, j.cy)); return; } this.inbox.push({ ...j, o: d.o }); }
+  /** x,y in RD; vx,vy om vooruit te kijken */
+  update(x, y, vx, vy, camS, instant) {
+    this.recenter(x, y); const R0 = this.q.lod0, R1 = this.q.lod1, px = x + vx * 9, py = y + vy * 9; const dist = (cx, cy, X, Y) => Math.hypot(Math.max(cx * KM - X, 0, X - cx * KM - KM), Math.max(cy * KM - Y, 0, Y - cy * KM - KM));
+    // binnengekomen blokken plaatsen: hooguit één per beeld
+    for (let n = instant ? 99 : 1; n > 0 && this.inbox.length; n--) { const j = this.inbox.shift(), k = key(j.cx, j.cy); this.wait.delete(k); this._drop(this.ch.get(k)); this._make(j); }
+    if ((this.tick = (this.tick || 0) + 1) % 6 === 1 || instant) { const need = [], cx0 = Math.floor(x / KM), cy0 = Math.floor(y / KM), n = Math.ceil(R1 / KM); for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) { const cx = cx0 + i, cy = cy0 + j, k = key(cx, cy), d = Math.min(dist(cx, cy, x, y), dist(cx, cy, px, py)); if (d > R1 || this.none.has(k)) continue; const c = this.ch.get(k), lod = d < R0 ? 0 : c && c.lod === 0 && d < R0 + 350 ? 0 : 1; if (c && c.lod === lod && !c.old) continue; if (this.wait.has(k)) continue; need.push({ cx, cy, lod, d: d + (c ? 700 : 0) - (lod ? 0 : 900) }); }
+      need.sort((a, b) => a.d - b.d); this.need = need.length; for (const q of need) { const w = this.w[0].busy <= this.w[1].busy ? this.w[0] : this.w[1]; if (w.busy > (instant ? 3 : 1)) break; w.busy++; const id = ++this.id; this.job.set(id, q); this.wait.add(key(q.cx, q.cy)); w.postMessage({ t: 'chunk', id, cx: q.cx, cy: q.cy, lod: q.lod }); }
+      for (const [k, c] of this.ch) if (dist(c.cx, c.cy, x, y) > R1 + 900) { this._drop(c); this.ch.delete(k); } }
+    this.trees.update(camS, this._near(), this.dirty); this.dirty = false; if ((this.far.t += 1) > 40 && Math.hypot(x - this.far.x, y - this.far.y) > 2500 || this.far.t > 1e8) this._farUpdate(x, y);
+  }
+  *_near() { for (const c of this.ch.values()) if (c.lod === 0) yield c; }
+  busy() { return this.job.size + this.inbox.length + (this.need || 0); }
+  _mesh(c, geo, mat, o = {}) { const m = new T.Mesh(geo, mat); m.matrixAutoUpdate = false; m.receiveShadow = true; const s = this._sph(c); geo.boundingSphere = s; if (!c.lod && o.cast) m.castShadow = true; m.renderOrder = o.ro || 0; if (o.depth) m.customDepthMaterial = o.depth; c.g.add(m); c.geo.push(geo); return m; }
+  _sph(c) { const a = c.o.y0 - 3, b = c.o.y1 + 3; return new T.Sphere(new T.Vector3(500, (a + b) / 2, -500), Math.hypot(740, (b - a) / 2)); }
+  _take(k, f) { const p = this.pool[k]; return p.length ? p.pop() : f(); }
+  _tex(img, mip = true) { const t = new T.Texture(img); t.flipY = false; t.generateMipmaps = mip; t.minFilter = mip ? T.LinearMipmapLinearFilter : T.LinearFilter; t.anisotropy = mip ? 4 : 1; t.needsUpdate = true; return t; }
+  _make({ cx, cy, lod, o }) {
+    const c = { cx, cy, lod, o, g: new T.Group(), geo: [], tex: [], mats: [] }; c.g.matrixAutoUpdate = true; const S = o.splat; if (S) c.tex = S.map(i => this._tex(i));
+    if (o.terrain) { const g = new T.BufferGeometry(); g.setAttribute('position', at(o.terrain.pos, 3)); g.setAttribute('normal', at(new Int8Array(o.terrain.pos.length / 3 * 4).fill(0).map((_, i) => i % 4 === 1 ? 127 : 0), 4, true)); g.setAttribute('k', at(o.terrain.k, 1)); g.setIndex(at(o.terrain.idx, 1)); const m = this._take('land', landMat); m.userData.u.uS0.value = c.tex[0]; m.userData.u.uS1.value = c.tex[1]; c.mats.push(['land', m]); this._mesh(c, g, m, { ro: 10 }); }
+    if (o.water) { const g = new T.BufferGeometry(), n = o.water.pos.length / 3; g.setAttribute('position', at(o.water.pos, 3)); g.setAttribute('normal', at(new Int8Array(n * 4).map((_, i) => i % 4 === 1 ? 127 : 0), 4, true)); g.setIndex(at(o.water.idx, 1)); const m = this._take('water', waterMat); m.userData.u.uS1.value = c.tex[1]; c.mats.push(['water', m]); this._mesh(c, g, m, { ro: 12 }); }
+    if (o.road) { const g = new T.BufferGeometry(), r = o.road, n = r.pos.length / 3; g.setAttribute('position', at(r.pos, 3)); g.setAttribute('normal', at(new Int8Array(n * 4).map((_, i) => i % 4 === 1 ? 127 : 0), 4, true)); g.setAttribute('r', at(r.r, 4)); g.setAttribute('q', at(r.q, 4)); g.setAttribute('c', at(r.c, 4)); g.setIndex(at(r.idx, 1)); this._mesh(c, g, this.m.road, { ro: 5 }); }
+    if (o.decal) { const g = new T.BufferGeometry(), n = o.decal.pos.length / 3; g.setAttribute('position', at(o.decal.pos, 3)); g.setAttribute('normal', at(new Int8Array(n * 4).map((_, i) => i % 4 === 1 ? 127 : 0), 4, true)); g.setAttribute('u', at(o.decal.u, 4)); g.setIndex(at(o.decal.idx, 1)); this._mesh(c, g, this.m.decal, { ro: 6 }); }
+    if (o.solid?.pos?.length) { const g = new T.BufferGeometry(), s = o.solid; g.setAttribute('position', at(s.pos, 3)); g.setAttribute('normal', at(s.nor, 4, true)); g.setAttribute('col', at(s.col, 4, true)); g.setAttribute('m', at(s.m, 1)); g.setIndex(at(s.idx, 1)); this._mesh(c, g, this.m.solid, { cast: true }); }
+    if (o.prism) { const g = new T.BufferGeometry(), s = o.prism; g.setAttribute('position', at(s.pos, 3)); g.setAttribute('normal', at(s.nor, s.nor.length / (s.pos.length / 3), true)); g.setAttribute('u', at(s.u, 2)); g.setAttribute('b', at(s.b, 4)); g.setIndex(at(s.idx, 1)); this._mesh(c, g, this.m.prism, { cast: true, ro: 1 }); }
+    if (o.nBld) { const g = new T.InstancedBufferGeometry(); g.setAttribute('position', this.hg.attributes.position); g.setAttribute('normal', this.hg.attributes.normal); g.setIndex(this.hg.index); g.setAttribute('bA', new T.InstancedBufferAttribute(o.bldA, 4)); g.setAttribute('bB', new T.InstancedBufferAttribute(o.bldB, 4)); g.instanceCount = o.nBld; this._mesh(c, g, this.m.house, { cast: true, ro: 1, depth: this.hd }); }
+    if (o.trees?.length) this._mesh(c, farTreeGeo(o.trees), this.trees.farM, { cast: true, ro: 3, depth: this.trees.farD });
+    if (o.sign) { const s = o.sign, g = new T.BufferGeometry(), t = this._tex(s.img); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; c.tex.push(t); g.setAttribute('position', at(s.pos, 3)); g.setAttribute('normal', at(s.nor, 4, true)); g.setAttribute('suv', at(s.uv, 3)); g.setIndex(at(s.idx, 1)); const m = this._take('sign', signMat); m.userData.u.uMap.value = t; c.mats.push(['sign', m]); this._mesh(c, g, m, { cast: true, ro: 2 }); }
+    if (o.wires) { const g = new T.BufferGeometry(); g.setAttribute('position', at(o.wires, 3)); g.boundingSphere = this._sph(c); const l = new T.LineSegments(g, this.m.wire); l.matrixAutoUpdate = false; c.g.add(l); c.geo.push(g); }
+    if (o.turbines) { const g = new T.InstancedBufferGeometry(); g.setAttribute('position', this.rg.attributes.position); g.setAttribute('normal', this.rg.attributes.normal); g.setIndex(this.rg.index); const b = new T.InstancedInterleavedBuffer(o.turbines, 6); g.setAttribute('tP', new T.InterleavedBufferAttribute(b, 3, 0)); g.setAttribute('tQ', new T.InterleavedBufferAttribute(b, 3, 3)); g.instanceCount = o.turbines.length / 6; this._mesh(c, g, this.m.rotor, { ro: 1 }); }
+    this._place(c); this.scene.add(c.g); this.ch.set(key(cx, cy), c); if (!lod) this.dirty = true; this.onChunk?.(c, true); return c;
+  }
+  _drop(c) { if (!c) return; this.onChunk?.(c, false); this.scene.remove(c.g); for (const g of c.geo) { if (g.isInstancedBufferGeometry) { for (const n of ['position', 'normal']) if (g.attributes[n] === this.hg.attributes[n] || g.attributes[n] === this.rg.attributes[n]) g.deleteAttribute(n); g.setIndex(null); } g.dispose(); } for (const [k, m] of c.mats) this.pool[k].push(m); for (const t of c.tex) { t.dispose(); t.image?.close?.(); } if (!c.lod) this.dirty = true; }
+  // ---------- verre horizon ----------
+  _far() { const n = 72, g = new T.PlaneGeometry(1, 1, n, n); g.rotateX(-Math.PI / 2); this.fc = new OffscreenCanvas(512, 512); const t = new T.CanvasTexture(this.fc); t.colorSpace = T.SRGBColorSpace; t.flipY = false; const m = surface({ key: 'verte', u: { uF: { value: t } }, vh: 'varying vec2 vU2;', v: 'vU2 = uv;', vn: 'objectNormal = vec3(0., 1., 0.);', fh: 'uniform sampler2D uF; varying vec2 vU2;', f: 'vec4 l = texture2D(uF, vU2); vec2 p = vWP.xz; float a = texture2D(uNoise, p / 2600.).g, b = texture2D(uNoise, p / 700.).b; vec3 c = l.rgb * l.rgb * mix(.62, 1.35, a) * mix(.7, 1.2, b); gRough = .95; diffuseColor.rgb = c;' }); const me = new T.Mesh(g, m); me.frustumCulled = false; me.renderOrder = 40; me.matrixAutoUpdate = false; this.scene.add(me); return { g, n, t, me, x: 1e9, y: 1e9, T: 1e9, tx: t, S: 44000, t: 1e9 }; }
+  _farUpdate(x, y) {
+    const F = this.far, S = F.S, c = this.fc.getContext('2d'), k = 512 / S; F.x = Math.round(x / 500) * 500; F.y = Math.round(y / 500) * 500; F.t = 0; const X = v => (v - F.x) * k + 256, Y = v => 256 - (v - F.y) * k; c.fillStyle = '#4b6574'; c.fillRect(0, 0, 512, 512);
+    const poly = (P, col) => { c.fillStyle = col; for (const r of P || []) { let a = 1e9, b = -1e9, d = 1e9, e = -1e9; for (let i = 0; i < r.length; i += 2) { a = Math.min(a, r[i]); b = Math.max(b, r[i]); d = Math.min(d, r[i + 1]); e = Math.max(e, r[i + 1]); } if (b < F.x - S / 2 || a > F.x + S / 2 || e < F.y - S / 2 || d > F.y + S / 2) continue; c.beginPath(); for (let i = 0; i < r.length; i += 2) i ? c.lineTo(X(r[i]), Y(r[i + 1])) : c.moveTo(X(r[i]), Y(r[i + 1])); c.closePath(); c.fill(); } };
+    if (this.ov) { poly(this.ov.land, '#5f7a3c'); for (const [, cx, cy, pop] of this.ov.cities) { const r = Math.sqrt(pop) * 7.5 * k; if (r < 1) continue; const g = c.createRadialGradient(X(cx), Y(cy), 0, X(cx), Y(cy), r); g.addColorStop(0, 'rgba(128,116,106,.85)'); g.addColorStop(.7, 'rgba(120,114,100,.6)'); g.addColorStop(1, 'rgba(110,116,90,0)'); c.fillStyle = g; c.fillRect(X(cx) - r, Y(cy) - r, 2 * r, 2 * r); } poly(this.ov.water, '#4b6574'); }
+    F.tx.needsUpdate = true; const p = F.g.attributes.position, n = F.n; for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const q = j * (n + 1) + i, u = i / n - .5, v = j / n - .5, X1 = F.x + u * S, Y1 = F.y - v * S; p.setXYZ(q, X1 - this.o.x, this.g.ground(X1, Y1) - 4.5, this.o.y - Y1); } p.needsUpdate = true; F.g.attributes.uv.needsUpdate = true; const uv = F.g.attributes.uv; for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) uv.setXY(j * (n + 1) + i, i / n, j / n);
+  }
+}
