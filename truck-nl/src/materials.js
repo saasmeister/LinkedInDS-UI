@@ -113,8 +113,8 @@ vec3 crop(float id, float an, vec2 p, float n0, float n1, out float rough) {
   if (id < 7.5) return mix(vec3(.085, .062, .045), mix(vec3(.13, .10, .055), vec3(.10, .125, .04), n1), smoothstep(.35, .65, n0)) * (.7 + gr.g * 1.6);
   if (id < 8.5) return mix(gr * .72, tC(p / 4., 3.), n0 * .6);
   if (id < 9.5) return mix(vec3(.17, .145, .075), vec3(.085, .125, .03), smoothstep(.3, .7, n0)) * (.6 + gr.g * 2.2);
-  if (id < 10.5) { float t = smoothstep(.47, .53, n1); rough = mix(.95, .8, t); return mix(gr * .95, tC(p / 2., 4.) * vec3(.95, .88, .84), t); }
-  if (id < 11.5) { float t = smoothstep(.36, .42, n0); rough = mix(.95, .82, t); return mix(gr, mix(tC(p / 5., 5.) * .62, tC(p / 2., 4.) * .8, step(.55, n1)), t); }
+  if (id < 10.5) return mix(gr * .95, so * .8, smoothstep(.60, .82, n0) * .45);
+  if (id < 11.5) { float t = smoothstep(.46, .52, n0); rough = mix(.95, .84, t); return mix(gr * .9, tC(p / 5., 5.) * .34, t); }
   if (id < 12.5) return mix(gr * .95, so * .9, smoothstep(.18, .1, abs(fract(c / 4.4 + .02) - .15)) * .7);
   if (id < 13.5) return mix(tC(p / 5., 5.) * .75, gr, smoothstep(.5, .6, n1) * .6);
   if (id < 14.5) { rough = .85; return mix(tC(p / 4., 5.) * .8, mix(so, gr, .4), smoothstep(.45, .6, n0) * .8); }

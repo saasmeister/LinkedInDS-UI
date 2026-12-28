@@ -199,11 +199,11 @@ export class Builder {
   }
   /** werkelijke plek van een stopstreep */
   feat(e, f) { return this.g.featS(e, f); }
-  kerbs(c, E) { // trottoir en rood fietspad in de bebouwde kom
-    const G = this.g, { e, A, seg, t0, t1, len } = E, S = c.S, RED = [150, 62, 50], TIL = [150, 148, 144], KRB = [186, 184, 178]; const both = !G.ow[e];
-    for (const side of [1, -1]) { if (side < 0 && !both && G.lanes[e] > 1) continue; for (const i of seg) { const a = A[i], b = A[i + 1]; if (a.s < t0 - .2 || b.s > len - t1 + .2 || a.f || b.f || a.h < .1 || a.h > 1.2 || b.h > 1.2) continue; const V = (p, o, y) => { const l = side > 0 ? p.hi + o : p.lo - o, [x, z] = this.L(c, p.x + p.ty * l, p.y - p.tx * l); return [x, p.z + y, z]; };
+  kerbs(c, E) { // trottoir in de bebouwde kom, alleen waar geen andere weg ligt
+    const G = this.g, { e, A, seg, t0, t1, len } = E, S = c.S, TIL = [150, 148, 144], KRB = [186, 184, 178]; const both = !G.ow[e], o = {}, vrij = (p, side) => { for (const w of [1, 3.4]) { const l = side > 0 ? p.hi + w : p.lo - w; for (const q of G.near(p.x + p.ty * l, p.y - p.tx * l, 14, this._k ||= [])) { if (q.e === e || q.f) continue; G.section(q.e, q.s, o); if (q.o < 6 && Math.max(q.lat - o.hi, o.lo - q.lat) < 1.6) return false; } } return true; };
+    for (const side of [1, -1]) { if (side < 0 && !both && G.lanes[e] > 1) continue; for (const i of seg) { const a = A[i], b = A[i + 1]; if (a.s < t0 + 1.5 || b.s > len - t1 - 1.5 || a.f || b.f || a.h < .1 || a.h > 1.2 || b.h > 1.2 || !vrij(a, side) || !vrij(b, side)) continue; const V = (p, o, y) => { const l = side > 0 ? p.hi + o : p.lo - o, [x, z] = this.L(c, p.x + p.ty * l, p.y - p.tx * l); return [x, p.z + y, z]; };
       const st = (o0, y0, o1, y1, col, m = 0) => side > 0 ? S.quad(V(a, o0, y0), V(a, o1, y1), V(b, o1, y1), V(b, o0, y0), col, m) : S.quad(V(a, o1, y1), V(a, o0, y0), V(b, o0, y0), V(b, o1, y1), col, m);
-      st(-.02, -.02, 0, .11, KRB); st(0, .11, .16, .115, KRB); st(.16, .11, 2.2, .1, RED, 6); st(2.2, .1, 2.3, .13, KRB); st(2.3, .13, 4.1, .12, TIL, 5); st(4.1, .12, 4.15, -.5, KRB); } }
+      st(-.02, -.02, 0, .11, KRB); st(0, .11, .16, .115, KRB); st(.16, .115, 2.0, .1, TIL, 5); st(2.0, .1, 2.08, .1, KRB); st(2.08, .1, 2.14, -.5, KRB); } }
   }
   structure(c, E) { // bruggen, tunnels, verdiepte ligging, vangrails
     const G = this.g, S = c.S, { e, A, seg } = E, cls = G.cls[e]; const V = (p, l, y) => { const [x, z] = this.L(c, p.x + p.ty * l, p.y - p.tx * l); return [x, y, z]; }; const strip = (a, b, l0, y0, l1, y1, col, m = 0) => S.quad(V(a, l0(a), y0(a)), V(a, l1(a), y1(a)), V(b, l1(b), y1(b)), V(b, l0(b), y0(b)), col, m);

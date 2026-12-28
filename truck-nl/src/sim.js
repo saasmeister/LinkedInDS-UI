@@ -15,7 +15,7 @@ export const HEFFING = .206;   // € per km, vrachtwagenheffing 2027 voor een g
 
 export class Sim {
   constructor({ G, poi, game, cams = [], traj = [], rng = Math.random, cap = 90, names = [] }) {
-    Object.assign(this, { G, poi, game }); this.r = rng; this.T = new Traffic(G, { rng, cap, names }); this.E = new Events(this.T, G); this.L = new Law(G, this.T, cams, traj); this.B = new Botsing(this.T); this.F = new Files(G, this.T); this.pk = new Plekken(G, poi); this.P = new Truck(G); this.pi = new Pilot(G, this.T);
+    Object.assign(this, { G, poi, game }); this.r = rng; this.T = new Traffic(G, { rng, cap, names }); this.E = new Events(this.T, G); this.L = new Law(G, this.T, cams, traj); this.B = new Botsing(this.T); this.F = new Files(G, this.T); this.pk = new Plekken(G, poi); this.P = new Truck(G); this.P.erven = (x, y) => this.pk.near(x, y, 130).map(q => this.pk.bay(q)); this.pi = new Pilot(G, this.T);
     this.t = 0; this.me = null; this.rt = null; this.doel = null; this.weg = 0; this.uit = []; this.los = []; this.obst = null; this.wx = { nat: 0, regen: 0, vis: 20000, nacht: false, schemer: false }; this.eigenWeer = true; this.ind = 0; this.li = 0; this.hand = { gas: 0, rem: 0 }; this.op = null; this.opT = 0; this.akt = []; this.aeb = 0; this.wel = 0; this.horn = 0; this.max = 80; this.klok = 0; this.hef = 0;
     this.opt = { hulp: 1, makkelijk: true, noodrem: true, licht: true, raar: 1 }; this.c = { P: this.P, x: 0, y: 0, uur: 12, nat: 0, vis: 9000, nacht: false }; this.P.boxes = (x, y) => this._boxes(x, y); this.st = { tik: 0, sec: 0, vijf: 0, wtch: 0, tach: 0 };
   }

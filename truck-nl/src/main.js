@@ -152,11 +152,11 @@ class App {
   // ---------- scherm dicht, iets verplaatsen, scherm open ----------
   async gordijn(t, f, o = {}) {
     if (this.bezig) return; this.bezig = true; this.inv.leeg(); this.geluid.stil(true); this.stilNu = true; const g = this.gd, b = h('i'); zet(g, t ? h('p', t) : null, o.kort ? null : h('div.laden-b', b)); g.hidden = false; void g.offsetWidth; g.classList.add('dicht'); await slaap(240);
-    try { await f?.(); if (o.kort) { this.beeld.hemel(this.sim.game, o.weer); this._warm(o.weer, 2); } else await this._klaarzetten(v => { b.style.transform = `scaleX(${v.toFixed(3)})`; }, o.weer); } finally { this.bezig = false; this.tv = 0; }
+    try { await f?.(); if (o.kort) { await this.beeld.hemel(this.sim.game, o.weer); this._warm(o.weer, 2); } else await this._klaarzetten(v => { b.style.transform = `scaleX(${v.toFixed(3)})`; }, o.weer); } finally { this.bezig = false; this.tv = 0; }
     g.classList.remove('dicht'); setTimeout(() => { if (!this.bezig) g.hidden = true; }, 320); if (this.stand === 'rijden' && !this.dlg.open) this.cv.focus({ preventScroll: true });
   }
   /** de wereld rond de truck laden, het weer zetten en het verkeer laten rijden */
-  async _klaarzetten(stap, weer) { const { beeld, sim } = this, P = sim.P; await beeld.haal(P.x, P.y, P.z, stap); beeld.hemel(sim.game, weer); beeld.weerNaar(sim); sim._ctx(); if (!sim.T.V.length) sim.T.fill(sim.c); this._warm(weer, 3); }
+  async _klaarzetten(stap, weer) { const { beeld, sim } = this, P = sim.P; await beeld.haal(P.x, P.y, P.z, stap); await beeld.hemel(sim.game, weer); beeld.weerNaar(sim); sim._ctx(); if (!sim.T.V.length) sim.T.fill(sim.c); this._warm(weer, 3); }
   _warm(weer, n) { for (let i = 0; i < n; i++) this._teken(.016, weer, this.toonkamer ? cam => this._opzij(cam) : undefined); }
   /** tijd vooruit na werkplaats, tanken of een cursus */
   naTijd() { const { sim, beeld } = this, t = sim.game.s.t; sim._plek(); this.bewaar(); if (abs(t - (this.tH || 0)) > .4) { beeld.hemel(sim.game); this.nodig = true; } this.tH = t; }

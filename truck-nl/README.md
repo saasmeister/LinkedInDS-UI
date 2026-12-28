@@ -95,6 +95,7 @@ Dit controleert het wegennet, het rijgedrag van de truck, de bedrijfsvoering en 
 
 ## Bronnen
 
+- Luchten: foto's van [ambientCG](https://ambientcg.com/), vrij te gebruiken onder [CC0 1.0](https://docs.ambientcg.com/license/)
 - Kaart: © OpenStreetMap-bijdragers via Overture Maps, onder de [Open Database License](https://opendatacommons.org/licenses/odbl/)
 - Hoogte: Terrain Tiles (Mapzen, op AWS), met onder meer AHN
 - Lettertypen: Overpass en Overpass Mono, onder de SIL Open Font License
