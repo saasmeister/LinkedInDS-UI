@@ -1,6 +1,6 @@
 // speelt het spel zonder beeld: rit rijden, laden, lossen, overslaan, flitsen, politie en opslaan
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
-import { Graph, gunzip } from '../src/graph.js'; import { Sim } from '../src/sim.js'; import { Game } from '../src/game.js'; import { cameras } from '../src/law-data.js'; import { CARGO } from '../src/econ.js';
+import { Graph, gunzip } from '../src/graph.js'; import { Sim } from '../src/sim.js'; import { Game } from '../src/game.js'; import { cameras } from '../src/law-data.js'; import { CARGO } from '../src/econ.js'; import { limit } from '../src/traffic.js';
 const rd = f => fs.readFileSync(new URL('../public/' + f, import.meta.url)), js = f => JSON.parse(rd(f)); const G = new Graph(js('map/graph.json'), await gunzip(rd('map/graph.bin')), await gunzip(rd('map/dem.bin'))), poi = js('map/poi.json'), C = cameras(G);
 const teller = z => () => { z = (z * 1103515245 + 12345) % 2147483648; return z / 2147483648; }, dt = 1 / 25, STIL = { gas: 0, brake: 0, steer: 0 };
 const doos = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: k => m.delete(k) }; };
@@ -31,6 +31,12 @@ test('politie zet je aan de kant en rijdt weer weg', () => {
 test('overslaan telt een keer en zet je verderop', () => {
   const q = spel(), { s, game } = q; let r = null; for (const o of game.aanbod().sort((a, b) => b.km - a.km)) if (CARGO[o.c].lv <= 1) { r = s.neem(o); if (typeof r !== 'string') break; } naar(q, 500); assert.ok(rijd(q, 150, () => s.akt.some(a => a.k === 'laden') && s.stil)); s.laden(); const rt = s.rt; let k = null; for (let at = 1000; at < rt.len && !k; at += 700) { const p = rt.point(at); if (G.cls[p.e] || G.link[p.e]) continue; rt.zet(at); s._opWeg(p.e, p.s, p.d, 20, 0); s.P.on = true; s.P.park = false; rijd(q, .2); k = s.kanSpringen(); if (k?.m < 6000) k = null; }
   assert.ok(k, 'nergens een lang stuk'); const t = game.s.t, f = game.truck.fuel, d = rt.done; const u = s.spring(); assert.equal(typeof u, 'object', String(u)); const uur = game.s.t - t; assert.ok(uur > k.m / 1000 / 85 && uur < k.m / 1000 / 45 + 1, `${uur} uur voor ${k.m} m`); assert.ok(f - game.truck.fuel > 0); rijd(q, .2); assert.ok(Math.abs(rt.done - d - k.m) < 60, `staat op ${rt.done}, verwacht ${d + k.m}`); assert.ok(!s.kanSpringen() || s.kanSpringen().m < k.m);
+});
+test('ook in de avond en nacht rijdt het verkeer door', () => {
+  for (let e = 0; e < G.E; e++) for (const u of [3, 12, 21]) { const l = limit(G, e, u); assert.ok(l >= 5 && l <= 130, `weg ${e} om ${u} uur: ${l} km/u`); }
+  // een snelweg zonder aparte avondsnelheid en een provinciale weg, om 21 uur, met de automatische bestuurder
+  const prov = (() => { for (let e = 0; e < G.E; e++) if (G.cls[e] === 1 && !G.link[e] && G.lim[e] === 80 && G.len[e] > 1200) return e; })(), snel = (() => { for (let e = 0; e < G.E; e++) if (G.cls[e] === 0 && !G.link[e] && G.lim[e] === 100 && G.limN[e] === 100 && G.len[e] > 2500 && G.nl(e, 1) >= 2) return e; })();
+  for (const e of [snel, prov]) { const q = spel({ cap: 40 }), { s, game } = q; game.s.t = Math.floor(game.s.t / 24) * 24 + 21; s._opWeg(e, 300, 1, 20, 0); s.P.on = true; s.P.park = false; rijd(q, .2); s.T.fill(s.c); const V = s.T.V.filter(v => !v.fi && !G.link[v.e] && G.cls[v.e] < 2); assert.ok(V.length > 5, 'geen verkeer'); const stil = V.filter(v => v.v < 1).length; assert.ok(stil < V.length * .2, `${stil} van ${V.length} wagens staan stil`); let m = 0, n = 0; rijd(q, 18, () => { m += s.P.v; n++; }); assert.ok(m / n > 11, `truck rijdt gemiddeld ${Math.round(m / n * 3.6)} km/u`); assert.ok(!game.s.boetes?.length, 'boete zonder te hard te rijden'); }
 });
 test('opslaan en later verder', () => {
   const a = spel(), { s, game } = a; let r = null; for (const o of game.aanbod()) if (CARGO[o.c].lv <= 1) { r = s.neem(o); if (typeof r !== 'string') break; } naar(a, 500); rijd(a, 150, () => s.akt.some(q => q.k === 'laden') && s.stil); s.laden(); naar(a, 2500); rijd(a, 6); s.bewaar();

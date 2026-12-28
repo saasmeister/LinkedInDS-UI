@@ -30,7 +30,7 @@ export class Graph {
     for (let e = 0, i = 0; e < E; e++) {
       this.first[e] = i; let x = s0[2 * e], y = s0[2 * e + 1], s = 0;
       for (let k = 0; k < npt[e]; k++, i++) { x += dx[i]; y += dy[i]; this.X[i] = x / 10 + meta.x0; this.Y[i] = y / 10 + meta.y0; this.Z[i] = dz[i] / 40; if (k) s += Math.hypot(this.X[i] - this.X[i - 1], this.Y[i] - this.Y[i - 1]); this.S[i] = s; }
-      this.len[e] = Math.max(s, .1); this.cls[e] = at[4 * e] & 3; this.link[e] = at[4 * e] >> 2 & 1; this.ow[e] = at[4 * e] >> 3 & 1; this.lanes[e] = at[4 * e + 1]; this.lim[e] = at[4 * e + 2]; this.limN[e] = at[4 * e + 3];
+      this.len[e] = Math.max(s, .1); this.cls[e] = at[4 * e] & 3; this.link[e] = at[4 * e] >> 2 & 1; this.ow[e] = at[4 * e] >> 3 & 1; this.lanes[e] = at[4 * e + 1]; this.lim[e] = at[4 * e + 2]; this.limN[e] = at[4 * e + 3] || at[4 * e + 2];   // 0 in de kaart = 's avonds hetzelfde als overdag
     }
     this.first[E] = P;
     // knopen -> wegen (e*2 + einde)
