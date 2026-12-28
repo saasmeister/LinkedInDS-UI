@@ -7,19 +7,21 @@ export const wrap = a => atan2(sin(a), cos(a));
 export const SPEC = {
   daf_cf: { merk: 'DAF', naam: 'DAF CF 450', pk: 450, nm: 2300, fin: 2.69, t: 7500, tank: 620, adb: 65, prijs: 18500, occ: [2017, 742000], luxe: 1, klasse: 'Distributie en regionaal', info: 'Trouwe werker met veel kilometers. Goedkoop om mee te beginnen, wel vaker naar de werkplaats.' },
   scania_r: { merk: 'Scania', naam: 'Scania R 450', pk: 450, nm: 2350, fin: 2.59, t: 7800, tank: 700, adb: 73, prijs: 38900, occ: [2019, 498000], luxe: 2, klasse: 'Internationaal', info: 'Zuinige zescilinder met ronde klokken en een strak dashboard. Fijne balans tussen prijs en comfort.' },
-  daf_xf: { merk: 'DAF', naam: 'DAF XF 480', pk: 480, nm: 2350, fin: 2.53, t: 7900, tank: 845, adb: 90, prijs: 57500, occ: [2021, 312000], luxe: 3, klasse: 'Lange afstand', info: 'Ruime cabine, digitaal dashboard en een groot middenscherm. Nog volop leven in de motor.' },
+  daf_xf: { open: true, merk: 'DAF', naam: 'DAF XF 480', pk: 480, nm: 2350, fin: 2.53, t: 7900, tank: 845, adb: 90, prijs: 44500, occ: [2022, 486000], luxe: 3, klasse: 'Lange afstand', info: 'De nieuwe generatie XF: ruime cabine, een laag dashboard met twee schermen en veel zicht rondom. Hij heeft wat kilometers gemaakt, maar de motor is nog fris.' },
   man_tgx: { merk: 'MAN', naam: 'MAN TGX 18.510', pk: 510, nm: 2600, fin: 2.53, t: 7900, tank: 800, adb: 80, prijs: 89500, occ: [2024, 96000], luxe: 4, klasse: 'Lange afstand', info: 'Bijna nieuw, met een breed digitaal dashboard en draaiknop. Sterk en stil op de snelweg.' },
   mb_actros: { merk: 'Mercedes-Benz', naam: 'Mercedes-Benz Actros 1848', pk: 476, nm: 2300, fin: 2.41, t: 8000, tank: 790, adb: 85, prijs: 109000, luxe: 4, klasse: 'Lange afstand', info: 'Camera’s in plaats van spiegels en twee grote schermen. De zuinigste van het rijtje.' },
   volvo_fh: { merk: 'Volvo', naam: 'Volvo FH 500', pk: 500, nm: 2500, fin: 2.47, t: 8000, tank: 820, adb: 90, prijs: 118000, luxe: 4, klasse: 'Lange afstand', info: 'Rustige bestuurdersplek met een dashboard dat om je heen buigt. Stuurt licht en remt sterk.' },
   daf_xgp: { merk: 'DAF', naam: 'DAF XG+ 530', pk: 530, nm: 2550, fin: 2.21, t: 8300, tank: 960, adb: 100, prijs: 139000, luxe: 5, klasse: 'Topklasse', info: 'De grootste cabine van Nederland op wielen, met leer en hout. Je klanten zien je aankomen.' },
   scania_s: { merk: 'Scania', naam: 'Scania 770 S V8', pk: 770, nm: 3700, fin: 2.31, t: 8600, tank: 900, adb: 105, prijs: 198000, luxe: 5, klasse: 'Topklasse', info: 'Achtcilinder met 770 pk. Trekt 50 ton de brug op alsof er niets achter hangt. Drinkt ook als een V8.' },
 };
+/** modellen die nu te koop zijn en rondrijden. De andere krijgen eerst hun nieuwste uitvoering in 3D */
+export const OPEN = Object.keys(SPEC).filter(k => SPEC[k].open);
 export const TRAILER = { // leeg gewicht, luchtweerstand, hoogte lading
   curtain: { naam: 'Schuifzeilen', t: 6800, cda: 5.4, h: 1.9 }, reefer: { naam: 'Koeloplegger', t: 8400, cda: 5.5, h: 1.9 }, container: { naam: 'Containerchassis', t: 5600, cda: 5.7, h: 2 }, tanker: { naam: 'Tankoplegger', t: 6900, cda: 5.0, h: 1.8, klots: 1 },
   tipper: { naam: 'Kipper', t: 6200, cda: 5.6, h: 1.6 }, steel: { naam: 'Vlakke oplegger, staal', t: 6000, cda: 5.2, h: 1.3 }, bricks: { naam: 'Vlakke oplegger, bouw', t: 6100, cda: 5.3, h: 1.4 }, low: { naam: 'Dieplader', t: 9800, cda: 5.9, h: 1.7 },
 };
 const RAT = [14.94, 11.73, 9.04, 7.09, 5.54, 4.35, 3.44, 2.70, 2.08, 1.63, 1.27, 1.0], RW = .505, LB = 3.7, KP = .55, LT = 7.66;
-export const DIM = { front: 5.05, back: .95, w: 1.27, tFront: 1.42, tBack: 12.2 };
+export const DIM = { front: 5.32, back: .95, w: 1.27, tFront: 1.42, tBack: 12.2 };
 
 export class Truck {
   constructor(G) { this.G = G; this.reset({}); this.near = []; this.nq = []; this.S = {}; this.yards = []; this.boxes = null; this.tyre = { grip: 1, wet: 1, roll: 1 }; this.wx = { nat: 0, plas: 0 }; }

@@ -82,7 +82,7 @@ def poi():
     PAT = [('verz', 'TVM', r'^tvm$', 1, 1), ('band', 'Heuver Tyres', r'^heuver tyrewholesale', 1, 1), ('wash', '', r'truck\s*wash|truckwas|vrachtwagenwas', 34, 9000)] + [('dealer', b, p, 11, 14000) for b, p in (('DAF', r'^daf (nederland|eindhoven|trucks n)'), ('Scania', r'^scania '), ('MAN', r'^man (truck|dealer|service)'), ('Volvo', r'volvo (group )?truck'), ('Mercedes-Benz', r'mercedes.*(truck|bedrijfs)|daimler truck'))]
     inl = None
     for ty, b, pat, mx, gap in PAT:
-        k = [i for i, n in enumerate(nm) if re.search(pat, n, re.I) and not re.search(r'parking|parts|deutschland|gmbh|belgi|belux|club|museum|restaurant|bewaking|used|c13|academy|experience|financ', n, re.I)]
+        k = [i for i, n in enumerate(nm) if re.search(pat, n, re.I) and not re.search(r'parking|parts|deutschland|gmbh|belgi|belux|club|museum|restaurant|bewaking|used|c13|academy|experience|financ|software', n, re.I)]
         k = [i for i in k if land.contains(shapely.Point(*G[i]))]; got = []
         if k:   # goed over het land verdelen: steeds de kandidaat die het verst van de al gekozen plekken ligt
             Q = G[k]; o_ = [0]; dm = np.hypot(*(Q - Q[0]).T)

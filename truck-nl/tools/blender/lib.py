@@ -4,18 +4,19 @@ import bpy, bmesh, math, json, struct, os, sys
 import numpy as np
 from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree
+from huid import Q
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'); ASSETS = os.path.join(ROOT, 'public', 'assets')
-NAMES = ('PAINT PAINT2 GLASS BLACK RUBBER CHROME ALU HEAD TAIL IND_L IND_R DRL PLATE INT_D INT_L CHASSIS GAUGE NAV TARP LIVERY BLUE ORANGE REFL MIRROR VCOL WHITE METAL LEATHER GRILLE REVERSE LOGO MATT').split()
+NAMES = ('PAINT PAINT2 GLASS BLACK RUBBER CHROME ALU HEAD TAIL IND_L IND_R DRL PLATE INT_D INT_L CHASSIS GAUGE NAV TARP LIVERY BLUE ORANGE REFL MIRROR VCOL WHITE METAL LEATHER GRILLE REVERSE LOGO MATT GLANS LENS').split()
 for i, n in enumerate(NAMES): globals()[n] = i
 PREVIEW = {PAINT: ((.02, .11, .32), .22, .2), PAINT2: ((.75, .75, .72), .3, 0), GLASS: ((.015, .02, .025), .03, .3), BLACK: ((.018, .018, .02), .55, 0), RUBBER: ((.012, .012, .012), .85, 0), CHROME: ((.85, .86, .88), .08, 1), ALU: ((.62, .63, .65), .3, 1),
   HEAD: ((.9, .92, .95), .05, .1), TAIL: ((.45, .01, .01), .15, 0), IND_L: ((.8, .25, .01), .2, 0), IND_R: ((.8, .25, .01), .2, 0), DRL: ((.95, .97, 1), .1, 0), PLATE: ((.9, .62, .02), .5, 0), INT_D: ((.03, .03, .034), .7, 0), INT_L: ((.24, .22, .2), .8, 0),
   CHASSIS: ((.035, .037, .04), .5, .3), GAUGE: ((.01, .02, .03), .2, 0), NAV: ((.02, .04, .06), .15, 0), TARP: ((.72, .72, .7), .5, 0), LIVERY: ((.85, .85, .86), .3, 0), BLUE: ((.01, .06, .6), .1, 0), ORANGE: ((.9, .3, .01), .15, 0), REFL: ((.85, .8, .3), .3, 0), MIRROR: ((.9, .9, .9), .02, 1),
-  VCOL: ((.5, .5, .5), .7, 0), WHITE: ((.8, .8, .8), .4, 0), METAL: ((.3, .31, .33), .4, .9), LEATHER: ((.09, .035, .015), .5, 0), GRILLE: ((.012, .012, .014), .3, .3), REVERSE: ((.8, .8, .8), .2, 0), LOGO: ((.8, .8, .82), .1, 1), MATT: ((.08, .08, .085), .9, 0)}
+  VCOL: ((.5, .5, .5), .7, 0), WHITE: ((.8, .8, .8), .4, 0), METAL: ((.3, .31, .33), .4, .9), LEATHER: ((.09, .035, .015), .5, 0), GRILLE: ((.012, .012, .014), .3, .3), REVERSE: ((.8, .8, .8), .2, 0), LOGO: ((.8, .8, .82), .1, 1), MATT: ((.08, .08, .085), .9, 0), GLANS: ((.010, .011, .013), .07, 0), LENS: ((.80, .82, .85), .10, .55)}
 
 class M:
     """Mesh in opbouw."""
     def __init__(s, name):
-        s.name = name; s.b = bmesh.new(); s.mat = s.b.faces.layers.int.new('m'); s.uv = s.b.loops.layers.uv.new('uv'); s.col = s.b.faces.layers.float_vector.new('c'); s.wc = s.b.faces.layers.float_vector.new('w'); s.wheel = (0, 0, 0); s.nosmooth = False
+        s.name = name; s.b = bmesh.new(); s.mat = s.b.faces.layers.int.new('m'); s.uv = s.b.loops.layers.uv.new('uv'); s.col = s.b.faces.layers.float_vector.new('c'); s.wc = s.b.faces.layers.float_vector.new('w'); s.nl = s.b.loops.layers.float_vector.new('n'); s.wheel = (0, 0, 0); s.nosmooth = False
     def _f(s, faces, mat, col=None):
         for f in faces: f[s.mat] = mat; f[s.col] = col or (1, 1, 1); f[s.wc] = s.wheel
         return faces
@@ -33,6 +34,8 @@ class M:
     def box(s, size, loc, mat, rot=(0, 0, 0), bevel=0., seg=2, col=None, top=None, mir=False):
         """top=(sx,sy,dx,dy): bovenkant geschaald/verschoven"""
         r = []
+        if max(size) < (.12, .035, 0)[Q.fijn]: return r
+        if Q.fijn < 2: bevel, seg = (0 if Q.fijn == 0 or bevel < .015 else bevel), 1
         for sg in ((1, -1) if mir else (1,)):
             t = bmesh.new(); bmesh.ops.create_cube(t, size=1.)
             for v in t.verts:
@@ -45,6 +48,9 @@ class M:
         return r
     def lathe(s, prof, loc, mats, seg=32, axis='X', col=None, close=False, cap=True):
         """prof: [(r, x)], mats: 1 getal of per segment"""
+        if Q.fijn < 2:
+            if max(max(r for r, _ in prof) * 2, abs(prof[0][1] - prof[-1][1])) < (.13, .03)[Q.fijn]: return []
+            seg = max(6, int(seg * (.34, .62)[Q.fijn])) if seg > 6 else seg
         n = len(prof); ring = []; out = []
         for r, x in prof:
             row = []
@@ -70,6 +76,8 @@ class M:
         p = [(r, -h / 2), (r2, h / 2)] if not bevel else [(r - bevel, -h / 2), (r, -h / 2 + bevel), (r2, h / 2 - bevel), (r2 - bevel, h / 2)]
         return s.lathe(p, loc, mat, seg, axis, col)
     def tube(s, pts, r, mat, seg=8, col=None, r_end=None, cap=True):
+        if Q.fijn < 2 and r < (.018, .007)[Q.fijn]: return []
+        if Q.fijn < 2: seg = max(4, int(seg * .6)); pts = [pts[i] for i in sorted({round(k * (len(pts) - 1) / min(len(pts) - 1, (6, 24)[Q.fijn])) for k in range(min(len(pts) - 1, (6, 24)[Q.fijn]) + 1)})]
         P = [Vector(p) for p in pts]; rows = []; up = None; n = len(P)
         for i, p in enumerate(P):
             d = (P[min(i + 1, n - 1)] - P[max(i - 1, 0)]).normalized()
@@ -128,23 +136,38 @@ class M:
             for l, k in zip(g.loops, reversed(f.loops[:])): l[s.uv].uv = k[s.uv].uv
             out.append(g)
         return out
+    def net(s, N):
+        """driehoeken van huid.Net overnemen, met hun exacte normalen"""
+        if not N.p: return
+        p, n, mt, c, t = N.alles(); q, inv = np.unique(np.round(p.reshape(-1, 3), 5), axis=0, return_inverse=True); inv = inv.reshape(-1, 3); V = [s.b.verts.new(v) for v in q.tolist()]; w = s.wheel
+        n, c, t, mt = n.tolist(), c.tolist(), t.tolist(), mt.tolist()
+        for i, (a, b, d) in enumerate(inv.tolist()):
+            if a == b or b == d or a == d: continue
+            try: f = s.b.faces.new((V[a], V[b], V[d]))
+            except ValueError: continue
+            f[s.mat] = mt[i]; f[s.col] = c[i]; f[s.wc] = w
+            for l, nn, uv in zip(f.loops, n[i], t[i]): l[s.nl] = nn; l[s.uv].uv = uv
     def object(s, angle=38, weld=1e-4, bevel=0.):
-        bmesh.ops.remove_doubles(s.b, verts=s.b.verts, dist=weld)
+        vrij = [v for v in s.b.verts if not any(l[s.nl].length > .5 for l in v.link_loops)]
+        bmesh.ops.remove_doubles(s.b, verts=vrij, dist=weld)
         for f in s.b.faces: f.smooth = True
         me = bpy.data.meshes.new(s.name)
         for f in s.b.faces: f.material_index = f[s.mat]
-        s.b.to_mesh(me); 
+        s.b.to_mesh(me)
         for i in range(len(NAMES)): me.materials.append(pmat(i))
         me.set_sharp_from_angle(angle=math.radians(angle)); o = bpy.data.objects.new(s.name, me); bpy.context.scene.collection.objects.link(o)
-        w = o.modifiers.new('wn', 'WEIGHTED_NORMAL'); w.keep_sharp = True; w.weight = 60; return o
+        w = o.modifiers.new('wn', 'WEIGHTED_NORMAL'); w.keep_sharp = True; w.weight = 60
+        n = np.empty(len(me.loops) * 3, 'f4'); me.attributes['n'].data.foreach_get('vector', n); n = n.reshape(-1, 3); k = np.linalg.norm(n, axis=1) > .5
+        if k.any():
+            bpy.context.view_layer.update(); e = o.evaluated_get(bpy.context.evaluated_depsgraph_get()); g = e.to_mesh(); r = np.empty(len(me.loops) * 3, 'f4'); g.corner_normals.foreach_get('vector', r); r = r.reshape(-1, 3).copy(); e.to_mesh_clear(); r[k] = n[k]; o.modifiers.clear(); me.normals_split_custom_set(r.tolist())
+        return o
 
 _pm = {}
 def pmat(i):
     if i not in _pm:
         m = bpy.data.materials.new(NAMES[i]); m.use_nodes = True; b = m.node_tree.nodes['Principled BSDF']; c, r, k = PREVIEW[i]
         b.inputs['Base Color'].default_value = (*c, 1); b.inputs['Roughness'].default_value = r; b.inputs['Metallic'].default_value = k
-        if i == VCOL:
-            a = m.node_tree.nodes.new('ShaderNodeAttribute'); a.attribute_name = 'c'; m.node_tree.links.new(a.outputs['Color'], b.inputs['Base Color'])
+        a = m.node_tree.nodes.new('ShaderNodeAttribute'); a.attribute_name = 'c'; x = m.node_tree.nodes.new('ShaderNodeMix'); x.data_type = 'RGBA'; x.blend_type = 'MULTIPLY'; x.inputs['Factor'].default_value = 1.; x.inputs[6].default_value = (*c, 1); m.node_tree.links.new(a.outputs['Color'], x.inputs[7]); m.node_tree.links.new(x.outputs[2], b.inputs['Base Color'])
         if i in (PAINT, PAINT2): b.inputs['Coat Weight'].default_value = 1.
         _pm[i] = m
     return _pm[i]

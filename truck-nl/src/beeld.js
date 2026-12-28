@@ -11,6 +11,7 @@ import { View } from './view.js';
 import { Rain } from './rain.js';
 import { dagVan, uurVan, lin } from './econ.js';
 import { slaap } from './dom.js';
+import { duur } from './mapview.js';
 const { min, max, abs, cos, sin, hypot, tan, PI, round } = Math;
 const PR = { laag: 1, middel: 1, hoog: 1.5, ultra: 2 };
 export { KWAL };
@@ -41,7 +42,7 @@ export class Beeld {
   _schaduw() { const s = this.sky.sun.shadow, q = this.q; s.mapSize.set(q.sh, q.sh); s.camera.far = q.shD; s.normalBias = .04; s.bias = -.0004; s.map?.dispose(); s.map = null; }
   /** koppelt de simulatie aan het beeld */
   koppel(sim) { this.view = new View(this.scene, this.w, this.G, sim.T, this.fleet, this.glows); this.w.onChunk = (c, on) => { this.glows.chunk(c, on); this.view.chunk(c, on); sim.obst?.fris(); }; this.w.onShift(() => this.view.shift()); }
-  async truck(k, kleur, kt) { if (kt) this.liv.plate(31, kt); if (this.rig.k === k) { this.rig.color(lin(kleur)); return; } await this.rig.truck(k, lin(kleur)); }
+  async truck(k, kleur, kt) { if (kt) this.liv.plate(0, kt); if (this.rig.k === k) { this.rig.color(lin(kleur)); return; } await this.rig.truck(k, lin(kleur)); }
   maat() { const p = min(devicePixelRatio || 1, PR[this.qn] || 1), W = max(64, round(innerWidth * p)), H = max(64, round(innerHeight * p)); if (this.W !== W || this.H !== H) { this.W = W; this.H = H; this.r.setSize(W, H, false); this.cam.aspect = W / H; } this.post?.resize(W, H); }
   kwaliteit(naam) { if (!KWAL[naam]) return; this.qn = naam; this.q = { ...KWAL[naam] }; this.post.scale = 1; this.fps = { n: 0, t: 0, s: 1, wacht: 0 }; this.post.setQuality(this.q); this.rig.q = this.fleet.q = this.q; this._schaduw(); this.w.setQuality(this.q); this.maat(); }
   /** de wereld rond een plek klaarzetten na een sprong */
@@ -62,6 +63,7 @@ export class Beeld {
     const regen = sky.w.regen, wis = this._wis(regen, this.tun), st = { li: sim.li, ind: sim.ind, dirt: t.vuil, dirtT: t.vuil * .8, liv: P.tr?.liv ?? 0, wis };
     fleet.begin(cam.position, sky.night); glows.begin(); this.view.draw(dt, cam.position, V.uScr.value, sim.los); rig.update(dt, P, st); rig.camera(cam, dt, P, G); o.kijk?.(cam); rig.sync(cam); rig.glass(post, regen * (1 - this.tun), wis);
     this._regen(dt, sim, regen, vx, vy); fleet.end(); glows.end(2 * tan(cam.fov * PI / 360) / post.H); sky.cam.set(cam.position.x, cam.position.z); if ((this.wt -= dt) <= 0) { this.wt = .6; this.water = false; for (const c of w.ch.values()) if (!c.lod && c.o.water && hypot(max(c.ox - cam.position.x, 0, cam.position.x - c.ox - 1000), max(c.oz - 1000 - cam.position.z, 0, cam.position.z - c.oz)) < 420) { this.water = true; break; } }
+    if (rig.cam === 'cabine' && rig.ck) { const m = sim.meters(); rig.ck.draw({ ...m, rij: duur(m.rij), rust: m.rij < 1800 }, G); }
     r.shadowMap.needsUpdate = true; if (o.foto) this._foto(o.foto, sim, dt); rig.mirror(sky); post.render(this.scene, cam, { dt, ground: P.z, water: this.water });
   }
   _regen(dt, sim, regen, vx, vy) {

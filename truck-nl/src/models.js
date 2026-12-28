@@ -4,9 +4,9 @@ import * as T from 'three';
 import { surface, glassy, U } from './materials.js';
 import { brandOf } from './poi.js';
 
-export const TRUCKS = ['daf_cf', 'daf_xf', 'daf_xgp', 'scania_r', 'scania_s', 'man_tgx', 'volvo_fh', 'mb_actros'];
+export const TRUCKS = ['daf_xf'];
 export const TRAILERS = ['curtain', 'reefer', 'container', 'tanker', 'tipper', 'steel', 'bricks', 'low'];
-const M = Object.fromEntries('PAINT PAINT2 GLASS BLACK RUBBER CHROME ALU HEAD TAIL IND_L IND_R DRL PLATE INT_D INT_L CHASSIS GAUGE NAV TARP LIVERY BLUE ORANGE REFL MIRROR VCOL WHITE METAL LEATHER GRILLE REVERSE LOGO MATT'.split(' ').map((n, i) => [n, i]));
+const M = Object.fromEntries('PAINT PAINT2 GLASS BLACK RUBBER CHROME ALU HEAD TAIL IND_L IND_R DRL PLATE INT_D INT_L CHASSIS GAUGE NAV TARP LIVERY BLUE ORANGE REFL MIRROR VCOL WHITE METAL LEATHER GRILLE REVERSE LOGO MATT GLANS LENS'.split(' ').map((n, i) => [n, i]));
 const NL = 24, LW = 1024, LH = 256; // bedrijfskleuren op opleggers
 /** gedeelde uniforms van alle voertuigen */
 export const V = { uD: { value: new T.Vector3(.03, .03, .034) }, uL: { value: new T.Vector3(.24, .22, .2) }, uS: { value: new T.Vector3(.09, .035, .015) }, uTarp: { value: null }, uLiv: { value: null }, uPl: { value: null }, uGa: { value: null }, uNa: { value: null }, uMir: { value: null }, uScr: { value: 1 }, uIn: { value: 0 }, uCab: { value: 0 } };
@@ -25,11 +25,11 @@ n_ = mat3(instanceMatrix) * n_;
 vNo = mat3(modelMatrix) * n_; }`;
 const FH = /* glsl */`
 uniform highp sampler2DArray uTarp, uLiv; uniform sampler2D uPl, uGa, uNa, uMir; uniform vec3 uD, uL, uS; uniform float uScr, uIn, uCab; varying vec4 vC; varying vec2 vU; varying vec3 vNo, vP; flat varying vec4 fA, fB, fC; flat varying float fM;
-const vec4 MT[32] = vec4[32](vec4(.5,.5,.5,.20), vec4(.70,.70,.67,.32), vec4(.012,.016,.020,.04), vec4(.018,.018,.020,.55), vec4(.014,.014,.015,.85), vec4(.80,.81,.83,.10), vec4(.58,.59,.61,.32), vec4(.62,.66,.70,.05),
+const vec4 MT[34] = vec4[34](vec4(.5,.5,.5,.20), vec4(.70,.70,.67,.32), vec4(.012,.016,.020,.04), vec4(.018,.018,.020,.55), vec4(.014,.014,.015,.85), vec4(.80,.81,.83,.10), vec4(.58,.59,.61,.32), vec4(.62,.66,.70,.05),
   vec4(.34,.012,.012,.15), vec4(.72,.22,.01,.2), vec4(.72,.22,.01,.2), vec4(.78,.80,.84,.10), vec4(.85,.56,.02,.45), vec4(.03,.03,.034,.62), vec4(.24,.22,.20,.8), vec4(.032,.034,.037,.55),
   vec4(.008,.009,.011,.20), vec4(.008,.009,.011,.14), vec4(.70,.70,.68,.5), vec4(.85,.85,.86,.28), vec4(.01,.05,.55,.1), vec4(.85,.28,.01,.15), vec4(.80,.75,.28,.3), vec4(.85,.86,.87,.03),
-  vec4(.5,.5,.5,.7), vec4(.78,.78,.77,.38), vec4(.30,.31,.33,.42), vec4(.09,.035,.015,.5), vec4(.012,.012,.014,.35), vec4(.78,.78,.78,.2), vec4(.78,.78,.80,.12), vec4(.08,.08,.085,.9));
-const float MM[32] = float[32](0.,0.,.2,0.,0.,1.,.9,.1, 0.,0.,0.,0.,0.,0.,0.,.25, 0.,0.,0.,0.,0.,0.,0.,1., 0.,0.,.85,0.,.3,0.,1.,0.);
+  vec4(.5,.5,.5,.7), vec4(.78,.78,.77,.38), vec4(.30,.31,.33,.42), vec4(.09,.035,.015,.5), vec4(.012,.012,.014,.35), vec4(.78,.78,.78,.2), vec4(.78,.78,.80,.12), vec4(.08,.08,.085,.9), vec4(.010,.011,.013,.07), vec4(.80,.82,.85,.10));
+const float MM[34] = float[34](0.,0.,.2,0.,0.,1.,.9,.1, 0.,0.,0.,0.,0.,0.,0.,.25, 0.,0.,0.,0.,0.,0.,0.,1., 0.,0.,.85,0.,.3,0.,1.,0., 0.,.55);
 `;
 const F = /* glsl */`
 int id = int(fM + .5); vec4 mt = MT[id]; vec3 c = mt.rgb * vC.rgb * vC.rgb, n = normalize(vNo) * (gl_FrontFacing ? 1. : -1.); gRough = mt.a; gMetal = MM[id]; gAO = vC.a; gN = n; float nt = uWx.w, ls = mix(1., .10, nt), dirtOk = 1.; float seed = fA.a;
@@ -53,7 +53,7 @@ else if (id == ${M.LEATHER}) { gAO = .30 + .70 * vC.a; c = uS * vC.rgb * vC.rgb;
 else if (id == ${M.GAUGE}) { vec3 t = texture2D(uGa, vec2(vU.x, vU.y)).rgb; c = vec3(.006); gEm = t * uScr; dirtOk = 0.; }
 else if (id == ${M.NAV}) { vec3 t = texture2D(uNa, vec2(vU.x, vU.y)).rgb; c = vec3(.006); gEm = t * uScr; dirtOk = 0.; }
 else if (id == ${M.MIRROR}) { c = vec3(0.); gMetal = 0.; gRough = .5; gEm = texture2D(uMir, vec2((vP.x > 0. ? .5 : 0.) + (1. - vU.x) * .5, vU.y)).rgb * .9; gAO = 0.; dirtOk = 0.; }
-if (uIn > .5 && vP.z < -3.1 && abs(vP.x) < 1.27 && (id == ${M.PAINT} || id == ${M.PAINT2})) { c = uD * 1.4; gRough = .7; gAO = .4; gMetal = 0.; dirtOk = 0.; }
+if (uIn > .5 && !gl_FrontFacing && abs(vP.x) < 1.27 && (id == ${M.PAINT} || id == ${M.PAINT2})) { c = uD * 1.4; gRough = .7; gAO = .4; gMetal = 0.; dirtOk = 0.; }
 #endif
 { float d = fC.z * dirtOk; if (d > .01) { float h = vP.y, a = texture2D(uNoise, vec2(vP.x + vP.z, h * 1.6) / 2.6).r, b = texture2D(uNoise, vec2(vP.z * 1.3 - vP.x, h * .35) / .9).g; float k = clamp(d * (1.25 * smoothstep(3.6, .2, h) + .25) * (.35 + .9 * a + .5 * (b - .5)), 0., .92); c = mix(c, vec3(.135, .115, .09), k); gRough = mix(gRough, .92, k); gMetal *= 1. - k; } }
 if (uWx.x > 0. && dirtOk > .05) { gRough = mix(gRough, gRough * .55 + .03, uWx.x); c *= mix(1., .86, uWx.x); }

@@ -4,7 +4,7 @@ import { drawMap, arrow, dist, klok, duur } from './mapview.js';
 import { CARGO, eur } from './econ.js';
 import { toets } from './invoer.js';
 const { min, max, abs, round } = Math;
-const ICO = { info: 'bel', waarsch: 'weg', goed: 'ster', radio: 'geluid', geld: 'geld', nav: 'pijl', koppel: 'truck', schade: 'moer', niveau: 'ster', politie: 'polis' };
+const ICO = { fout: 'kruis', info: 'bel', waarsch: 'weg', goed: 'ster', radio: 'geluid', geld: 'geld', nav: 'pijl', koppel: 'truck', schade: 'moer', niveau: 'ster', politie: 'polis' };
 /** 'A27|Breda|Hilversum' opsplitsen in wegnummers en plaatsen */
 export const richting = m => { const L = (m?.naar || '').split('|').filter(Boolean), w = L.filter(q => /^[ANES]\s?\d+[a-z]?$/.test(q)), p = L.filter(q => !w.includes(q)); return { w, p }; };
 const klein = t => t ? t[0].toLowerCase() + t.slice(1) : '';
@@ -18,7 +18,8 @@ export class Hud {
     this.aT = h('span'); this.aS = h('small'); this.aK = h('kbd', toets('actie')); this.akt = h('button.akt', { type: 'button', hidden: true, onclick: () => app.doe('actie') }, this.aK, h('span', this.aT, this.aS)); this.ber = h('div.berichten', { role: 'status', 'aria-live': 'polite' }); this.alarm = h('div.alarm', { role: 'alert', hidden: true }); this.kc = cv(236, 164, 'mini'); this.flits = h('div.flits'); this.tips = h('div.tips', { hidden: true }); this.spr = h('div.springt', { hidden: true }); this.foto = h('div.fotos', { 'aria-live': 'polite' });
     this.el = h('div#hud.hud', this.nav, this.snel, this.rit, this.spr, this.akt, this.ber, this.alarm, this.kc, this.tips, this.foto, this.flits); app.wortel.append(this.el);
   }
-  zie(aan) { toon(this.el, aan); }
+  /** alles behalve de meldingen verbergen, bv. in het kantoor of het menu */
+  zie(aan) { klas(this.el, 'uit', !aan); }
   /** korte melding boven in beeld */
   meld(k, t, o = {}) {
     const e = h('div.ber.b-' + k, ikoon(o.ik || ICO[k] || 'bel'), h('span', t), o.xp ? h('b', `+${o.xp}`) : null, o.actie ? h('button', { type: 'button', onclick: () => { o.actie[1](); e.remove(); } }, o.actie[0]) : null); this.ber.prepend(e); while (this.ber.children.length > (innerHeight < 560 ? 2 : 4)) this.ber.lastChild.remove(); setTimeout(() => { e.classList.add('weg'); setTimeout(() => e.remove(), 400); }, (o.s || 4.5 + t.length * .045) * 1000); return e;

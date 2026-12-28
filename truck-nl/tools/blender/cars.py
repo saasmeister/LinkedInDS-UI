@@ -1,6 +1,6 @@
 """Overig verkeer. Personenauto's worden uit maten opgebouwd: onderbouw (rondom gelofte schil met wielkasten), schouder/motorkap, daklijn met ruiten."""
 from lib import *
-from truck import Cab, pchip, strip, sym, lamp, wheel, bars, ring, text, tractor, arch, lamp_rear, MODELS, SW, AX_F
+from truck import Cab, pchip, strip, sym, lamp, wheel, bars, ring, text, arch, lamp_rear, SW, AX_F
 from shapely.geometry import Polygon, Point, box as sbox
 from shapely import affinity
 SIDE = [(.15, .07), (.28, .035), (.45, .01), (.62, .0), (.80, .012), (1.05, .035), (1.4, .06)]
@@ -199,7 +199,7 @@ def caravan():
     for sg in (1, -1): m.box((.20, .04, .10), (sg * .9, -2.55, .75), TAIL, bevel=.01); m.box((.10, .04, .10), (sg * .74, -2.55, .75), IND_R if sg > 0 else IND_L, bevel=.01); m.wheel = (1, -.1, .32); wheel(m, sg * 1.0, -.1, .32, r=.32, w=.19, side=sg, seg=20, det=False); m.wheel = (0, 0, 0); m.lathe([(.38, sg * 1.13), (.40, sg * 1.135)], (0, -.1, .34), BLACK, 20, 'X', cap=False)
     m.quad((0, -2.565, .95), .52, .11, PLATE); return [m.object(40)]
 def rigid():
-    ob = tractor('daf_cf'); keep = [ob[0]] + ob[3:]; [bpy.data.objects.remove(o) for o in ob[1:3]]; b = M('box'); y1, y0 = 2.86, -3.7; zc = 2.42; b.box((2.55, y1 - y0, 2.55), (0, (y1 + y0) / 2, zc), WHITE, bevel=.025)
+    from huid import Q; from trekker import trekker; Q.fijn = 0; keep = trekker('daf_xf', False); b = M('box'); y1, y0 = 2.32, -3.9; zc = 2.42; b.box((2.55, y1 - y0, 2.55), (0, (y1 + y0) / 2, zc), WHITE, bevel=.025)
     for sg in (1, -1): b.poly([(sg * 1.279, (y1 - .15) if sg < 0 else (y0 + .15), 1.3), (sg * 1.279, (y0 + .15) if sg < 0 else (y1 - .15), 1.3), (sg * 1.279, (y0 + .15) if sg < 0 else (y1 - .15), 3.55), (sg * 1.279, (y1 - .15) if sg < 0 else (y0 + .15), 3.55)], TARP, None, [(0, 0), (1, 0), (1, 1), (0, 1)]); b.box((.07, 2.8, .25), (sg * .40, -2.2, 1.0), CHASSIS); b.box((.03, 1.9, .35), (sg * 1.2, -2.2, .75), ALU)
     b.box((2.4, .05, 2.3), (0, y0 - .02, 2.45), ALU); b.box((2.4, .12, .14), (0, y0 + .05, .62), CHASSIS); lamp_rear(b, y0 - .02, 1.0); b.quad((0, y0 - .06, 1.0), .52, .11, PLATE); return keep + [b.object()]
 def ball(m, r, loc, mat, col=None, rot=0., seg=(16, 11)):

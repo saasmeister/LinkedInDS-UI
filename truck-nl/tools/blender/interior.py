@@ -255,7 +255,12 @@ def interior(key, st, c, shell, dz, hi, lux, zm):
     for v in q.b.verts[n0:]: v.co.z += dz
     if hi: q.box((2.2, .52, .16), (0, c.yb + .36, 1.92), LEATHER, bevel=.05); q.box((2.2, .5, .5), (0, c.yb + .35, 1.6), INT_D); q.box((2.16, .02, .30), (0, c.yb + .10, 2.18), INT_L, bevel=.01)
     roof(q, c, key, dz, hi)
-    for v in q.b.verts:                                              # niets mag door de ronde hoeken steken
+    q.b.verts.ensure_lookup_table()
+    if hasattr(c, 'klem'):                                           # niets mag door de ronde hoeken steken
+        vs = q.b.verts[n0:]
+        for v, p in zip(vs, c.klem(np.array([v.co[:] for v in vs])).tolist()): v.co = p
+    else:
+      for v in q.b.verts:
         p = v.co; hw = c.hwz(p.z) - .05; x = min(abs(p.x), hw - .002); e = max(0, x - (c.hw - c.rf)); r = c.rf - .05
         y = c.front(p.z) - .05 - c.bul * (min(x, c.hw - c.rf) / c.hw) ** 2 - (r - math.sqrt(max(0, r * r - min(e, r) ** 2)) if e > 0 else 0); p.y = min(p.y, y); p.x = math.copysign(min(abs(p.x), hw), p.x)
     if st.get('cams'):                                               # schermen van de spiegelcamera's op de raamstijlen

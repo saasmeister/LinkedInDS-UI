@@ -53,7 +53,7 @@ export class View {
   /** opleggers aan het dok, showtrucks bij de dealer en losse opleggers van de speler */
   _park(cam, los) {
     const w = this.w, f = this.f, C = [[.62, .64, .63], [.02, .05, .16], [.30, .02, .02], [.02, .10, .06], [.05, .05, .055]];
-    for (const c of w.ch.values()) { const L = c.o.park; if (c.lod || !L?.length) continue; if (hypot(max(c.ox - cam.x, 0, cam.x - c.ox - 1000), max(c.oz - 1000 - cam.z, 0, cam.z - c.oz)) > 420) continue; for (const q of L) { const x = q.x + c.ox, z = q.z + c.oz; if (hypot(x - cam.x, z - cam.z) > 480) continue; const tr = q.m.startsWith('t:'), u = tr ? -2.05 : 5.39, n = floor(q.c * 997); f.add({ k: tr ? q.m.slice(2) : q.m, x: x + cos(q.a) * u, y: q.y + .02, z: z - sin(q.a) * u, a: q.a, c: C[n % 5], seed: tr ? 0 : (1 + n % 30) / 31.99, liv: 1 + n % 21, li: 0 }); } }
+    for (const c of w.ch.values()) { const L = c.o.park; if (c.lod || !L?.length) continue; if (hypot(max(c.ox - cam.x, 0, cam.x - c.ox - 1000), max(c.oz - 1000 - cam.z, 0, cam.z - c.oz)) > 420) continue; for (const q of L) { const x = q.x + c.ox, z = q.z + c.oz; if (hypot(x - cam.x, z - cam.z) > 480) continue; const tr = q.m.startsWith('t:'), u = tr ? -2.05 : 5.39, n = floor(q.c * 997); f.add({ k: tr ? q.m.slice(2) : q.m, x: x + cos(q.a) * u, y: q.y + .02, z: z - sin(q.a) * u, a: q.a, c: C[n % 5], seed: (1 + n % 30) / 31.99, liv: 1 + n % 21, li: 0 }); } }
     for (const l of los || []) f.add({ k: l.k, x: l.x - w.o.x, y: l.z + .01, z: w.o.y - l.y, a: l.a, p: l.p, c: [.35, .36, .38], seed: l.seed ?? .9, liv: l.liv ?? 0, li: 0 });
   }
   /** alles toevoegen voor dit beeld; tussen fleet.begin() en fleet.end() aanroepen */
