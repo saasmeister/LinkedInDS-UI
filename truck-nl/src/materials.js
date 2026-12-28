@@ -125,10 +125,10 @@ export const roadMat = () => surface({ key: 'road', vh: 'attribute vec4 r, q, c;
   float pc = h21(vec2(floor(s / 34.), floor((vR.w - lat) / W) + 3.)); if (!mw && pc < .10 && inr > .5) { vec2 q = vec2(fract((vR.w - lat) / W), fract(s / 34.)); float in_ = step(.08, q.x) * step(q.x, .92) * step(.2, q.y) * step(q.y, .2 + pc * 5.); c = mix(c, c * .66, in_); }
   float cr = texture2D(uNoise, p / 34. + .3).b; c *= 1. - .26 * smoothstep(.010, .0, abs(cr - .5)) * smoothstep(120., 20., d) * (mw ? .3 : 1.);
   float edge = min(lat - vR.z + vQ.x, vR.w + vQ.y - lat); c = mix(c, c * vec3(.86, .82, .72), smoothstep(.0, -1.2, edge) * n1);
-  vec2 bump = (nt.xy - .5) * 1.5 * smoothstep(90., 8., d); gN = normalize(vec3(bump.x, 1., bump.y)); float gr, m = marks(lat, s, fx, fs, gr).x; float worn = smoothstep(.15, .45, texture2D(uNoise, p / 1.6).g + .22 + (1. - tk) * .2); m *= mix(1., worn, .55);
+  vec2 bump = (nt.xy - .5) * 1.5 * smoothstep(90., 8., d) * mix(1., smoothstep(42., 5., d) * .8, step(.001, uHC.x) * uWx.w); gN = normalize(vec3(bump.x, 1., bump.y)); float gr, m = marks(lat, s, fx, fs, gr).x; float worn = smoothstep(.15, .45, texture2D(uNoise, p / 1.6).g + .22 + (1. - tk) * .2); m *= mix(1., worn, .55);
   c = mix(c, vec3(.02, .26, .10), gr * .9); c = mix(c, vec3(.74, .75, .73) * (.86 + .2 * n1), m); gRough = mix(gRough, .55, m); gEm += c * m * uHC.x * 0.;
   float pw = texture2D(uNoise, vec2(lat * .035, s * .0105)).g * .62 + texture2D(uNoise, vec2(lat * .13, s * .031)).g * .20; float pud = smoothstep(.56, .74, pw + tk * .20 + smoothstep(.4, -.3, edge) * .18); wetten(c, mw ? .55 : .8, pud);
-  if (uLamp > 0. && lit > .5) { float per = st < .5 ? 55. : 36., q = mod(s, per) - per * .5, o = st < .5 || st > 4.5 ? vR.w + 1. - lat : abs(lat) - 2.; gEm += c * vec3(1., .80, .55) * uLamp * (exp(-q * q / 190. - o * o / 110.) + .10) * 1.9; }
+  if (uLamp > 0. && lit > .5) { float per = st < .5 ? 55. : 36., q = mod(s, per) - per * .5, o = st < .5 || st > 4.5 ? vR.w + 1. - lat : abs(lat) - 2.; gEm += c * vec3(1., .80, .55) * uLamp * (exp(-q * q / 190. - o * o / 110.) + .10) * .95; }
   diffuseColor.rgb = c;` });
 
 export const decalMat = () => surface({ key: 'decal', vh: 'attribute vec4 u; varying vec4 vU;', vn: 'objectNormal = vec3(0., 1., 0.);', v: 'vU = u;', pull: '.0052', fh: 'varying vec4 vU;\nfloat arr(vec2 p, float w) { return 1. - smoothstep(-w, w, p.x); }', f: /* glsl */`

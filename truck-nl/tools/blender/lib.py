@@ -177,11 +177,15 @@ def bake(objs, maxd=1.3, ground=0., strength=1.):
             for i in range(len(u)):
                 k = (*np.round(u[i, :3], 3), *np.round(u[i, 3:6], 1))
                 if k in cache: ao[i] = cache[k]; continue
-                n = Vector(u[i, 3:6]).normalized(); p = Vector(u[i, :3]) + n * .008; t = n.orthogonal().normalized(); b = n.cross(t); h = 0.
-                for d in _hemi():
-                    r = bvh.ray_cast(p, t * d[0] + b * d[1] + n * d[2], maxd)
-                    if r[0] is not None: h += 1 - (r[3] / maxd) ** 1.5
-                ao[i] = cache[k] = 1 - strength * h / len(_hemi())
+                best = 0.
+                for sg in (1, -1):  # gebogen vlakken kunnen naar binnen wijzen: de vrije kant telt
+                    n = Vector(u[i, 3:6]).normalized() * sg; p = Vector(u[i, :3]) + n * .008; t = n.orthogonal().normalized(); b = n.cross(t); h = 0.
+                    for d in _hemi():
+                        r = bvh.ray_cast(p, t * d[0] + b * d[1] + n * d[2], maxd)
+                        if r[0] is not None: h += 1 - (r[3] / maxd) ** 1.5
+                    best = max(best, 1 - strength * h / len(_hemi()))
+                    if best > .8: break
+                ao[i] = cache[k] = best
         out.append(dict(name=name, v=u, i=inv, ao=ao, loc=loc))
     return out
 def export(path, models):

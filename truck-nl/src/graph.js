@@ -50,7 +50,7 @@ export class Graph {
   }
   laneW(e) { return this.link[e] && this.cls[e] < 2 ? 3.6 : LANE_W[this.cls[e]]; }
   half(e) { return this.lanes[e] * this.laneW(e) / 2; }                       // halve breedte van de rijstroken
-  shoulder(e) { return this.link[e] ? (this.cls[e] < 2 ? 2.2 : .6) : SH[this.cls[e]]; }
+  shoulder(e) { return this.link[e] ? (this.cls[e] < 2 ? 2.2 : 1) : this.cls[e] > 1 && this.ow[e] && this.lanes[e] < 2 ? 1 : SH[this.cls[e]]; }
   hw(e) { return this.half(e) + this.shoulder(e) + .3; }
   node(e, end) { return this.ab[2 * e + end]; }
   *at(n) { for (let k = this.adj0[n]; k < this.adj0[n + 1]; k++) yield this.adj[k]; }  // e*2+einde
@@ -114,7 +114,7 @@ export class Graph {
     for (const e of this.edgesIn(x - r, y - r, x + r, y + r)) {
       const L = this.line(e); let bd = r * r, bi = -1, bt = 0;
       for (let i = 0; i < L.n - 1; i++) { const ax = L.x[i], ay = L.y[i], dx = L.x[i + 1] - ax, dy = L.y[i + 1] - ay, l = dx * dx + dy * dy; if (!l) continue; const t = clamp(((x - ax) * dx + (y - ay) * dy) / l, 0, 1), ex = x - ax - dx * t, ey = y - ay - dy * t, d = ex * ex + ey * ey; if (d < bd) { bd = d; bi = i; bt = t; } }
-      if (bi < 0) continue; const s = L.s[bi] + (L.s[bi + 1] - L.s[bi]) * bt, p = this.pos(e, s, 0, {}); out.push({ e, s, lat: (x - p.x) * p.ty - (y - p.y) * p.tx, d: Math.sqrt(bd), z: p.z, tx: p.tx, ty: p.ty, slope: p.slope, f: p.f, k: p.k });
+      if (bi < 0) continue; const s = L.s[bi] + (L.s[bi + 1] - L.s[bi]) * bt, p = this.pos(e, s, 0, {}); const lat = (x - p.x) * p.ty - (y - p.y) * p.tx, o = s < .05 || s > this.len[e] - .05 ? Math.sqrt(Math.max(0, bd - lat * lat)) : 0; out.push({ e, s, lat, o, d: Math.sqrt(bd), z: p.z, tx: p.tx, ty: p.ty, slope: p.slope, f: p.f, k: p.k });
     }
     return out;
   }
@@ -170,7 +170,7 @@ const cm = chain(M, fwd, 620), ck = chain(K, fwd, 620), h = this.half(M), w = th
   joined(e, s, side) { const a = this.join.get(e); if (a) for (const q of a) if (q[2] === side && s >= q[0] && s <= q[1]) return true; return false; }
   /** wat er langs de rand staat: 0 niets, 1 vangrail, 2 muur of brugleuning (a, b: doorsneden als die al bekend zijn) */
   barrier(e, s, side, a, b) {
-    if (this.joined(e, s, side)) return 0; let h, f;
+    if (this.joined(e, s, side)) return 0; if (this.cls[e] > 1 && this.len[e] < 80 && this.degree(this.node(e, 0)) > 2 && this.degree(this.node(e, 1)) > 2) return 0; if (this.cls[e] > 0 || this.link[e]) for (let end = 0; end < 2; end++) { const d = end ? this.len[e] - s : s; if (d < 40 && this.degree(this.node(e, end)) > 2 && d < this.trimC(e, end) + 11) return 0; } let h, f;   // bij kruispunten is de berm open
     if (a) { if (a.h < .06 || b.h < .06) return 2; h = (a.h + b.h) / 2; f = a.f === b.f ? a.f : 0; } else { const p = this.pos(e, s, 0, this._q ||= {}); h = p.z - this.ground(p.x, p.y); f = p.f; if (h < .06) return 2; }
     if (f) return 2; if (h > 2.2) return 1; return side < 0 && this.ow[e] && !this.link[e] && this.cls[e] <= 1 && this.len[e] > 40 ? 1 : 0;
   }
@@ -180,7 +180,12 @@ const cm = chain(M, fwd, 620), ck = chain(K, fwd, 620), h = this.half(M), w = th
   /** aantal rijstroken in rijrichting d (1 = a->b) */
   nl(e, d = 1) { return this.ow[e] ? this.lanes[e] : Math.max(1, this.lanes[e] >> 1); }
   /** zijwaartse plek (rechts van a->b) van strook i (0 = rechterstrook, -1 = uitvoegstrook) voor rijrichting d */
-  laneLat(e, i, s, d = 1) { const w = this.laneW(e), r = this.halfAt(e, s); if (this.ow[e]) return r - (i + .5) * w + this.shiftAt(e, s); return d * (r - (i + .5) * w); }
+  laneLat(e, i, s, d = 1) { const w = this.laneW(e), r = this.halfAt(e, s); if (this.ow[e]) return r - (i + .5) * w + this.shiftAt(e, s) + this.mixAt(e, s); return d * (r - (i + .5) * w); }
+  /** eenrichtingsweg die overgaat in een tweerichtingsweg: de strook schuift naar de rechterweghelft */
+  mixAt(e, s) {
+    let m = (this._m ||= new Map()).get(e); if (m === undefined) { m = null; for (let end = 0; end < 2; end++) { const q = this.contC(e, end); if (q < 0) continue; const f = q >> 1; if (this.ow[f]) continue; const v = this.half(f) - this.laneW(f) / 2 - (this.half(e) - this.laneW(e) / 2); if (v > .2) (m ||= [0, 0])[end] = v; } this._m.set(e, m); }
+    if (!m) return 0; const L = this.len[e], T = Math.min(60, L * .6); let r = 0; for (let end = 0; end < 2; end++) { if (!m[end]) continue; const u = clamp((end ? L - s : s) / T, 0, 1); r += m[end] * (1 - u * u * (3 - 2 * u)); } return r;
+  }
   /** afstand vanaf de knoop waar het kruisingsvlak ophoudt */
   trim(e, end) {
     const n = this.node(e, end); if (this.degree(n) < 3) return 0; const [ax, ay] = this.outDir(e, end, 20), h = this.hw(e); let r = 0;

@@ -1,6 +1,6 @@
 // Kaartbeeld: navigatiescherm in de cabine, navigatie in beeld en de grote kaart van Nederland. Alles uit dezelfde wegenkaart.
 const { min, max, hypot, round, floor, cos, sin, PI, abs } = Math;
-export const NAVTHEME = { nacht: { bg: '#10161d', land: '#141c24', water: '#17324a', kas: '#0a0f14', w: ['#e8a33a', '#d9c26a', '#aebac4', '#73818d', '#4f5b66'], route: '#2f9bff', rkas: '#0b3c70', me: '#ffffff', txt: '#e9eef2' }, dag: { bg: '#eef0ea', land: '#e6ead9', water: '#a9cfe8', kas: '#8d948f', w: ['#f0913a', '#f7cf6b', '#ffffff', '#ffffff', '#ffffff'], route: '#1673e6', rkas: '#0b4390', me: '#12365f', txt: '#1b2126' } };
+export const NAVTHEME = { nacht: { bg: '#10161d', land: '#141c24', water: '#17324a', kas: '#0a0f14', w: ['#e8a33a', '#d9c26a', '#aebac4', '#73818d', '#4f5b66'], route: '#2f9bff', rkas: '#0b3c70', me: '#ffffff', txt: '#e9eef2' }, dag: { bg: '#d9ddd2', land: '#cfd6c0', water: '#a9cfe8', kas: '#8d948f', w: ['#f0913a', '#f7cf6b', '#ffffff', '#ffffff', '#ffffff'], route: '#1673e6', rkas: '#0b4390', me: '#12365f', txt: '#1b2126' } };
 const W = [13, 9, 7.5, 6, 4.5];
 /** o: {x, y, a (kijkrichting, rad) of null voor noord boven, mpp, route, theme, cx, cy, minCls} */
 export function drawMap(c, G, w, h, o) {

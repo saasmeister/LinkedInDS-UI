@@ -1,0 +1,72 @@
+// De eigen truck in beeld: cabine met draaiend stuur, levende schermen, spiegels, wissers en alle camera's.
+import * as T from 'three';
+import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+import { vehicleMat, glassMat, loadModel, inst, V, place, MATERIAL as M } from './models.js';
+import { Kit } from './kit.js';
+import { Cockpit } from './cockpit.js';
+import { U } from './materials.js';
+const { PI, sin, cos, min, max, abs, exp } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v, wrap = a => Math.atan2(sin(a), cos(a));
+const DZ = { daf_cf: -.01, daf_xf: -.01, daf_xgp: -.15, scania_r: .04, scania_s: .08, man_tgx: 0, volvo_fh: -.01, mb_actros: 0 };
+// voorruit: z = a*y + b, onderkant
+const RUIT = { daf_cf: [.144, -5.288, 1.96], daf_xf: [.181, -5.354, 1.96], daf_xgp: [.17, -5.298, 1.79], scania_r: [.139, -5.29, 2.01], scania_s: [.13, -5.277, 2.05], man_tgx: [.167, -5.331, 1.97], volvo_fh: [.202, -5.402, 1.96], mb_actros: [.17, -5.36, 1.97] };
+export const CAMS = ['cabine', 'achter', 'motorkap', 'wiel', 'langs'];
+const _a = new T.Matrix4(), _b = new T.Matrix4(), _v = new T.Vector3(), _q = new T.Quaternion(), _e = new T.Euler(0, 0, 0, 'YXZ'), _1 = new T.Vector3(1, 1, 1), _X = new T.Vector3(1, 0, 0);
+const VS = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
+
+export class Rig {
+  constructor(renderer, scene, world, base, fleet, glows, cabins, q) {
+    Object.assign(this, { r: renderer, scene, w: world, base, fleet, glows, cabins, q }); this.mat = vehicleMat(true); this.gm = glassMat(); this.g = []; this.tg = []; this.paint = [.02, .09, .22]; this.cam = 'cabine'; this.look = { y: 0, p: 0, ty: 0, tp: 0 }; this.orb = { y: 0, p: .24, d: 22 }; this.sw = 0; this.ca = null; this.M = new T.Matrix4(); this.Mt = new T.Matrix4(); this.wipT = 0; this.eye = new T.Vector3(); this.trk = null; this.dirt = 0; this.shake = 0; this.n = 0;
+    // spiegels: twee helften in één beeld, om en om getekend
+    const W = 384, H = 640; this.mw = W; this.mh = H; const d = new T.DepthTexture(W, H, T.UnsignedIntType); d.minFilter = d.magFilter = T.NearestFilter; this.mrt = new T.WebGLRenderTarget(W, H, { type: T.HalfFloatType, depthTexture: d }); this.mrt.texture.generateMipmaps = false; this.mout = new T.WebGLRenderTarget(W * 2, H, { type: T.HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter }); this.mout.texture.anisotropy = 4; V.uMir.value = this.mout.texture; this.mc = new T.PerspectiveCamera(36, W / H, .4, 420); this.mc.matrixAutoUpdate = false;
+    this.mq = new FullScreenQuad(new T.ShaderMaterial({ vertexShader: VS, fragmentShader: 'varying vec2 vUv; uniform sampler2D tC, tD; uniform vec4 uF; uniform vec2 uN; void main() { vec3 c = min(texture2D(tC, vUv).rgb, vec3(80.)); float d = texture2D(tD, vUv).r, z = uN.x * uN.y / (uN.y - d * (uN.y - uN.x)); if (d < .99999) c = mix(uF.rgb, c, exp(-max(0., z - 30.) * uF.a)); gl_FragColor = vec4(c, 1.); }', uniforms: { tC: { value: this.mrt.texture }, tD: { value: d }, uF: { value: new T.Vector4() }, uN: { value: new T.Vector2(.4, 420) } }, depthTest: false, depthWrite: false, toneMapped: false, blending: T.NoBlending }));
+    // wissers
+    const k = new Kit(); k.box([.72, .022, .020], [.52, 0, 0], 'BLACK').box([.72, .010, .030], [.52, 0, .012], 'RUBBER').box([.50, .016, .014], [.25, -.028, -.022], 'MATT').cyl(.026, .05, [0, 0, -.01], 'BLACK', { rot: [PI / 2, 0, 0] }); const p = k.part('wisser'); this.wip = [0, 1].map(() => this._add(p, this.mat, null)); for (const m of this.wip) m.visible = false;
+  }
+  _add(p, mat, list, idx) { const m = inst(p, mat, 1, idx); m.count = 1; m.iA.array.set([...this.paint, 0]); m.userData.p = p; this.scene.add(m); list?.push(m); return m; }
+  _clear(l) { for (const m of l) { this.scene.remove(m); m.dispose(); } l.length = 0; }
+  /** kiest een truck; laadt model en cockpit */
+  async truck(k, paint) {
+    const f = (await loadModel(this.base + 't_' + k)).full; this._clear(this.g); this.k = k; if (paint) this.paint = paint; const cf = this.cabins[k]; V.uD.value.set(...cf.D); V.uL.value.set(...cf.L); V.uS.value.set(...cf.S); this.ck?.gt.dispose(); this.ck?.nt.dispose(); this.ck = new Cockpit(cf, k); V.uGa.value = this.ck.gt; V.uNa.value = this.ck.nt; this.P = {};
+    for (const p of f) { const m = this._add(p, this.mat, this.g, p.glass ? p.body : p.idx); this.P[p.n] = m; if (p.n === 'int' || p.n === 'steer') m.castShadow = false; if (p.glass) { const q = this._add(p, this.gm, this.g, p.glass); q.castShadow = false; q.renderOrder = 60; this.P[p.n + 'G'] = q; } }
+    this.eye0 = new T.Vector3(-.62, 2.43 + (DZ[k] || 0), -3.48); this.ruit = RUIT[k]; for (const m of this.wip) m.visible = true; const h = this.P.body.userData.p.L.HEAD; this.hp = [0, h.length ? h.reduce((a, q) => a + q[1], 0) / h.length : .85, -5.1]; this._paint();
+  }
+  _paint() { for (const m of [...this.g, ...this.wip]) { m.iA.array.set([...this.paint, 0]); m.iA.needsUpdate = true; } }
+  color(c) { this.paint = c; this._paint(); }
+  trailer(k) { if (this.tk === k) return; this._clear(this.tg); this.tk = k; if (!k) return; for (const p of this.fleet.trailers[k]) { const m = this._add(p, this.mat, this.tg); m.iA.array.set([.35, .36, .38, .99]); } }
+  _st(m, o) { const b = m.iB.array, c = m.iC.array; b[0] = o.liv; b[1] = o.br; b[2] = o.ind; b[3] = o.li; c[0] = 0; c[1] = 0; c[2] = o.dirt; c[3] = 0; m.iB.needsUpdate = m.iC.needsUpdate = true; }
+  _put(m, M4, loc, rx = 0, ry = 0) { _a.makeTranslation(loc.x, loc.y, loc.z); if (rx || ry) { _e.set(rx, ry, 0, 'YXZ'); _a.multiply(_b.makeRotationFromEuler(_e)); } m.matrixWorld.multiplyMatrices(M4, _a); m.matrix.copy(m.matrixWorld); m.matrixWorldNeedsUpdate = false; m.setMatrixAt(0, _b.identity()); }
+  /** t: Truck, o: {li, ind, dirt, wis (periode of 0), liv, dirtT} */
+  update(dt, t, o) {
+    if (!this.P) return; const w = this.w, X = w.sx(t.x), Z = w.sz(t.y); place(this.M, X, t.z + .012 + t.heave, Z, t.a, t.pitch, t.roll); const M0 = this.Mr ||= new T.Matrix4(); place(M0, X, t.z + .012, Z, t.a, t.p0, 0); const st = { liv: 0, br: t.rev && t.on ? -1 : t.rem ? 1 : 0, ind: o.ind, li: o.li, dirt: o.dirt }; for (const m of this.g) this._st(m, st); this.sw += (t.st - this.sw) * min(1, dt * 14);
+    const P = this.P, O = this._o0 ||= new T.Vector3(); for (const n of ['body', 'bodyG', 'int', 'intG']) if (P[n]) this._put(P[n], this.M, O); this._put(P.steer, this.M, P.steer.userData.p.loc, .576, 0); _a.makeRotationY(-this.sw * 7.6); P.steer.matrixWorld.multiply(_a); P.steer.matrix.copy(P.steer.matrixWorld); const rol = -t.d / .505; for (const n of ['wFR', 'wFL', 'wRR', 'wRL']) if (P[n]) this._put(P[n], M0, P[n].userData.p.loc, rol, n[1] === 'F' ? t.del : 0);
+    // wissers: zelfde beweging als de druppels in de nabewerking
+    const T0 = U.uT.value, per = o.wis; let q = 0; if (per) { const ph = T0 % per; q = ph < .55 ? ph / .55 : ph < 1.1 ? 2 - ph / .55 : 0; this.wq = q; } else { this.wq = max(0, (this.wq || 0) - dt * 1.8); q = this.wq; } const [ga, gb, gy] = this.ruit, an = (.03 + .77 * q) * PI; [-.86, .10].forEach((px, i) => { const y0 = gy - .012; _a.makeTranslation(px, y0, ga * y0 + gb - .020); _b.makeRotationX(Math.atan(ga)); _a.multiply(_b); _b.makeRotationZ(an); _a.multiply(_b); const m = this.wip[i]; m.matrixWorld.multiplyMatrices(this.M, _a); m.matrix.copy(m.matrixWorld); this._st(m, st); });
+    // oplegger
+    if (t.tr) { this.trailer(t.tr.k); place(this.Mt, w.sx(t.tr.x), t.tr.z + .01, w.sz(t.tr.y), t.tr.a, t.tr.p, t.roll * 1.1); const s2 = { ...st, liv: o.liv ?? 0, dirt: o.dirtT ?? o.dirt }; for (const m of this.tg) { this._st(m, s2); const p = m.userData.p; this._put(m, this.Mt, p.loc, p.n.startsWith('ax') ? rol : 0); } } else this.trailer(null);
+    const f = this.fleet, B = P.body.userData.p.box; f.sh.add(this.M, 1.3, (B.z1 - B.z0) / 2 + .1, (B.z0 + B.z1) / 2, .7); if (t.tr) f.sh.add(this.Mt, 1.35, 6.9, 5.4, .7);
+    // koplampen voor de wereld
+    const e = this.M.elements; _v.set(...this.hp).applyMatrix4(this.M); U.uHP.value.copy(_v); U.uHD.value.set(-e[8], -e[9] - .012, -e[10]).normalize(); const k = o.li > 1 ? (o.li > 2 ? 1.55 : 1) : 0; U.uHC.value.set(5.2 * k, 5.0 * k, 4.6 * k, o.li > 2 ? 1 : 0);
+  }
+  /** plaatst de camera. mode uit CAMS */
+  camera(cam, dt, t, G) {
+    V.uIn.value = this.cam === 'cabine' ? 1 : 0;
+    const L = this.look, k = 1 - exp(-dt * 9); L.y += (L.ty - L.y) * k; L.p += (L.tp - L.p) * k; const w = this.w; if (this.cam === 'cabine') {
+      const lean = max(0, abs(L.y) - 1.0) * .22; this.eye.copy(this.eye0); this.eye.z += clamp(t.acc * .012, -.05, .05); this.eye.x += clamp(-t.latG * .10, -.05, .05) - Math.sign(L.y) * lean * (L.y > 0 ? 1 : -.4); _a.makeTranslation(this.eye.x, this.eye.y, this.eye.z); _e.set(L.p - .165, L.y, 0, 'YXZ'); _a.multiply(_b.makeRotationFromEuler(_e)); cam.matrixWorld.multiplyMatrices(this.M, _a); cam.fov = this.fov || 62; cam.near = .10; this.ca = null;
+    } else if (this.cam === 'motorkap') { _a.makeTranslation(0, 2.15, -5.35); _e.set(L.p - .06, L.y, 0, 'YXZ'); _a.multiply(_b.makeRotationFromEuler(_e)); cam.matrixWorld.multiplyMatrices(this.M, _a); cam.fov = 64; cam.near = .12; }
+    else if (this.cam === 'wiel') { _a.makeTranslation(-2.35, 1.25, 1.2); _e.set(-.09, -.12 + L.y, 0, 'YXZ'); _a.multiply(_b.makeRotationFromEuler(_e)); cam.matrixWorld.multiplyMatrices(this.M, _a); cam.fov = 58; cam.near = .15; }
+    else if (this.cam === 'langs') { // camera langs de weg die je voorbij ziet rijden
+      const c = this.lc; const dx = c ? c[0] - t.x : 1e9, dy = c ? c[1] - t.y : 0; if (!c || Math.hypot(dx, dy) > 75) { const f = 48, s = (this.lcs = -(this.lcs || 1)) * 8.5, x = t.x + cos(t.a) * f + sin(t.a) * s, y = t.y + sin(t.a) * f - cos(t.a) * s; this.lc = [x, y, max(G.ground(x, y), t.z + t.pitch * f) + 2.1]; } const [x, y, z] = this.lc; cam.position.set(w.sx(x), z, w.sz(y)); _v.set(w.sx(t.x), t.z + 2.2, w.sz(t.y)); cam.up.set(0, 1, 0); cam.lookAt(_v); cam.fov = clamp(2 * Math.atan(7.5 / Math.hypot(x - t.x, y - t.y)) * 57.3, 16, 62); cam.near = .2; cam.updateMatrix(); cam.matrixWorld.copy(cam.matrix);
+    } else { const o = this.orb, tgt = t.a; this.ca = this.ca === null ? tgt : wrap(this.ca + wrap(tgt - this.ca) * (1 - exp(-dt * 2.6))); const yaw = this.ca + L.y * 1.3 + o.y, p = clamp(o.p - L.p, .03, 1.3), d = o.d * (t.tr ? 1 : .72), back = t.tr ? 3.2 : 0, cx = t.x - cos(t.a) * back, cy = t.y - sin(t.a) * back, x = cx - cos(yaw) * d * cos(p), y = cy - sin(yaw) * d * cos(p); let z = t.z + 2.1 + d * sin(p); z = max(z, G.ground(x, y) + 1.1); cam.position.set(w.sx(x), z, w.sz(y)); _v.set(w.sx(cx), t.z + 2.4, w.sz(cy)); cam.up.set(0, 1, 0); cam.lookAt(_v); cam.fov = 52; cam.near = .3; cam.updateMatrix(); cam.matrixWorld.copy(cam.matrix); }
+    cam.matrixWorld.decompose(cam.position, cam.quaternion, cam.scale); cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); cam.updateProjectionMatrix();
+  }
+  /** druppels en wissers doorgeven aan de nabewerking */
+  glass(post, regen, wis) { const X = post.X, on = this.cam === 'cabine'; post.expK = on ? .80 : 1; X.uDrop.value.set(regen, on && (regen > .01 || this.wetG > .02) ? 1 : 0, 2.1, .012); if (!on) return; this.wetG = max(regen, (this.wetG || 0) * .995); X.uDrop.value.x = max(regen, this.wetG * .6); X.uCab.value.copy(this.M).invert().multiply(this._cm); X.uEye.value.copy(this.eye); const [a, b, y] = this.ruit; X.uGl.value.set(a * 2.4 + b, y, 1.25, 0); X.uWip.value.set(wis || 0, 0, 0, 0); }
+  /** spiegelbeeld: elke beurt één kant */
+  mirror(sky) {
+    this.n++; if (this.cam !== 'cabine' || (!this.q.spiegel && this.n % 3)) return; const s = this.ms = -(this.ms || 1), r = this.r, c = this.mc; _a.makeTranslation(s * 1.47, 2.46, -4.45); _e.set(-.055, PI + s * .108, 0, 'YXZ'); _a.multiply(_b.makeRotationFromEuler(_e)); c.matrixWorld.multiplyMatrices(this.M, _a); c.matrixWorldInverse.copy(c.matrixWorld).invert(); c.matrixWorldAutoUpdate = false; const au = r.shadowMap.autoUpdate, need = r.shadowMap.needsUpdate, old = r.getRenderTarget(); r.shadowMap.autoUpdate = false; r.shadowMap.needsUpdate = false; V.uIn.value = 0; r.setRenderTarget(this.mrt); r.clear(); r.render(this.scene, c); V.uIn.value = 1; r.shadowMap.autoUpdate = au; r.shadowMap.needsUpdate = need;
+    const F = this.mq.material.uniforms.uF.value, g = sky.eu.uGround.value; F.set(g.x * 7, g.y * 7.4, g.z * 10, 3.912 / sky.w.vis + (sky.w.mist > .3 ? .008 : 0)); const o = this.mout; o.viewport.set(s > 0 ? this.mw : 0, 0, this.mw, this.mh); o.scissor.copy(o.viewport); o.scissorTest = true; r.setRenderTarget(o); this.mq.render(r); r.setRenderTarget(old);
+  }
+  /** maakt de camera-matrix bekend voor de ruit */
+  sync(cam) { this._cm = cam.matrixWorld; }
+}
+export { abs, _X, _q, M };
