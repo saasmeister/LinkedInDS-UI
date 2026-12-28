@@ -31,9 +31,11 @@ void main() {
   gl_FragColor = vec4(s, T); }`;
 const COMP = BASE + VERTE + /* glsl */`uniform sampler2D tS, tF, tA; uniform vec4 uHz; uniform vec3 uHzC; uniform float uSSR, uVol, uAO, uTun, uMist; uniform vec2 uHp;
 vec4 up4(sampler2D t, vec2 u, float z) { vec4 s = vec4(0.); float w = 0.; for (int i = 0; i < 4; i++) { vec2 q = u + (vec2(i & 1, i >> 1) - .5) * uHp; float k = 1. / (.02 + abs(lz(q) - z) / z); s += texture2D(t, q) * k; w += k; } return s / w; }
+// spiegeling: 5x5 rond de plek, zodat het ruispatroon van het zoeken niet als stippels in felle lampen blijft staan
+vec4 up25(sampler2D t, vec2 u, float z) { vec4 s = vec4(0.); float w = 0.; for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) { vec2 q = u + vec2(x, y) * uHp; vec4 c = texture2D(t, q); float k = exp(-float(x * x + y * y) * .22) / (.02 + abs(lz(q) - z) / z); s += vec4(c.rgb * c.a, c.a) * k; w += k; } return vec4(s.a > 1e-4 ? s.rgb / s.a : vec3(0.), s.a / w); }
 void main() { vec4 c = texture2D(tC, vUv); float z = lz(vUv); vec3 p = vp(vUv, 1.); float len = length(p); vec3 wv = (uVi * vec4(p / len, 0.)).xyz; float d = z * len; bool sky = z > uNF.y * .985;
   if (uAO > .5 && !sky) { float a = up4(tA, vUv, z).r; c.rgb *= mix(1., a, .75); }
-  if (uSSR > .5 && c.a > .03) { vec4 s = up4(tS, vUv, z); vec3 r = vec3(wv.x, abs(wv.y), wv.z); float F = (.02 + .98 * pow(1. - r.y, 5.)) * c.a; c.rgb = max(c.rgb + F * s.a * (s.rgb - skyTex(r).rgb * (1. - uTun)), c.rgb * .25); }
+  if (uSSR > .5 && c.a > .03) { vec4 s = up25(tS, vUv, z); vec3 r = vec3(wv.x, abs(wv.y), wv.z); float F = (.02 + .98 * pow(1. - r.y, 5.)) * c.a; c.rgb = max(c.rgb + F * s.a * (s.rgb - skyTex(r).rgb * (1. - uTun)), c.rgb * .25); }
   if (!sky) { float e = exp(-max(0., d - uHz.y) * uHz.x) ; vec3 h = verte(wv); e = mix(e, 1., uTun); float cut = smoothstep(uHz.z, uHz.w, d); c.rgb = mix(mix(h, uHzC, .15), c.rgb, e * (1. - cut)); }
   else if (uMist > .01) { float e = exp(-uMist * 2.4 / (max(wv.y, 0.) + .10)); c.rgb = mix(mix(verte(wv), uHzC, .15) * (1. + .25 * max(wv.y, 0.)), c.rgb, mix(e, 1., uTun)); }
   if (uVol > .5) { vec4 f = up4(tF, vUv, z); c.rgb = c.rgb * f.a + f.rgb; }
