@@ -47,7 +47,7 @@ class App {
   // ---------- laden ----------
   async start() {
     const L = this._laadscherm(); try {
-      this.beeld = new Beeld(this.cv, this.inst.kwal);
+      this.beeld = new Beeld(this.cv, this.inst.kwal, this.inst.lager);
     } catch (e) { console.error(e); L.fout('Je browser kan dit 3D-beeld niet tonen', 'Gebruik een recente versie van Chrome, Edge, Firefox of Safari en zet hardwareversnelling aan.'); return; }
     try {
       const { beeld } = this, pj = fetch(this.base + 'partners.json').then(r => { if (!r.ok) throw new Error(`Bestand partners.json ontbreekt (${r.status})`); return r.json(); });
@@ -58,6 +58,7 @@ class App {
       this.demo = new Game({ poi: this.poi, partners, store: geheugen() }); this.demo.nieuw({ bedrijf: 'Truck NL', vest: max(0, this.poi.depots.findIndex(d => d.n === 'Utrecht')), truck: OPEN[0], kleur: KLEUR[0][1], polis: 'basis-wa' });
       const sim = this.sim = new Sim({ G: beeld.G, poi: this.poi, game: this.demo, cams: beeld.cams, traj: beeld.traj, cap: VERKEER[beeld.qn], names: NAMEN }); sim.eigenWeer = false; sim.obst = new Obstakels(beeld.G, sim.pk, () => beeld.w.ch.values()); beeld.koppel(sim);
       this.inv = this.invoer = new Invoer(this.cv, (a, m) => this.doe(a, m), () => this.vrij()); this.inv.cal = this.inst.cal; this.dlg = new Dialogen(this); this.hud = new Hud(this); this.hud.zie(false); this.kantoor = new Kantoor(this); this.menu = new Menu(this);
+      beeld.onTraag = () => { const K = Object.keys(KWAL), n = K.indexOf(beeld.qn); if (this.inst.kwal !== 'auto' || n < 1) return; this.inst.lager = beeld.advies = K[n - 1]; this.instellen('kwal'); this.hud.meld('info', `Beeldkwaliteit op ${KWAL[K[n - 1]].naam.toLowerCase()} gezet, zodat het soepel loopt`); };
       beeld.sky.thunder = d => this.geluid.speel('donder', clamp(1 - d / 6000, .08, 1)); beeld.onWeg = () => { this._veilig(); this._laadscherm().fout('Het beeld is gestopt', 'De videokaart gaf het op. Je spel is bewaard. Laad de pagina opnieuw om verder te rijden.'); };
       this.instellen(); L.stap(.8, 'Je truck klaarzetten'); await beeld.truck(OPEN[0], KLEUR[0][1], 'TR-00-NL'); this._demo(); L.stap(.84, 'De A2 opbouwen'); await this._klaarzetten(v => L.stap(.84 + v * .15, 'De A2 opbouwen'), 'halfbewolkt'); L.stap(1, 'Klaar'); this._luister(); this.stand = 'menu'; this.menu.toon(); requestAnimationFrame(this._lus); await slaap(60); L.weg();
     } catch (e) { console.error(e); L.fout('Het laden is niet gelukt', e.message || 'Onbekende fout'); }

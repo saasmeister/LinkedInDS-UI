@@ -23,9 +23,10 @@ export function raadKwaliteit(gl) {
 }
 
 export class Beeld {
-  constructor(cv, naam) {
+  /** naam: gekozen kwaliteit of 'auto', lager: stand die bij 'auto' eerder te zwaar bleek */
+  constructor(cv, naam, lager) {
     this.cv = cv; const r = this.r = new T.WebGLRenderer({ canvas: cv, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' }); r.setPixelRatio(1); r.toneMapping = T.NoToneMapping; r.outputColorSpace = T.LinearSRGBColorSpace; r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap; r.shadowMap.autoUpdate = false; r.info.autoReset = false;
-    [this.advies, this.kaart] = raadKwaliteit(r.getContext()); this.qn = KWAL[naam] ? naam : this.advies; this.q = { ...KWAL[this.qn] }; this.scene = new T.Scene(); this.cam = new T.PerspectiveCamera(60, 1, .12, 9000); this.wis = 0; this.tun = 0; this.fps = { n: 0, t: 0, s: 1, wacht: 0 }; this.nacht = null; this.water = true; this.wt = 0; this.gr = { y: 0, n: new T.Vector3(0, 1, 0) }; this.li = new T.Vector3();
+    [this.advies, this.kaart] = raadKwaliteit(r.getContext()); const K = Object.keys(KWAL); if (K.indexOf(lager) >= 0 && K.indexOf(lager) < K.indexOf(this.advies)) this.advies = lager; this.qn = KWAL[naam] ? naam : this.advies; this.q = { ...KWAL[this.qn] }; this.scene = new T.Scene(); this.cam = new T.PerspectiveCamera(60, 1, .12, 9000); this.wis = 0; this.tun = 0; this.fps = { n: 0, t: 0, s: 1, wacht: 0 }; this.nacht = null; this.water = true; this.wt = 0; this.gr = { y: 0, n: new T.Vector3(0, 1, 0) }; this.li = new T.Vector3();
     cv.addEventListener('webglcontextlost', e => { e.preventDefault(); this.weg = true; this.onWeg?.(); });
   }
   /** stap(deel 0-1, tekst) */
@@ -76,9 +77,9 @@ export class Beeld {
     const { rig, post, sky, cam, w } = this, P = sim.P, c2 = this.fc ||= new T.PerspectiveCamera(24, 1.5, .2, 2500), a = P.a, X = P.x + cos(a) * 21 + sin(a) * 5.4, Y = P.y + sin(a) * 21 - cos(a) * 5.4, oud = rig.cam, drup = post.X.uDrop.value.y, asp = cam.aspect; void sky; rig.cam = 'achter'; V.uIn.value = 0; post.X.uDrop.value.y = 0; c2.aspect = asp; c2.fov = 27; c2.position.set(w.sx(X), P.z + 2.9, w.sz(Y)); c2.lookAt(w.sx(P.x + cos(a) * 1.5), P.z + 1.9, w.sz(P.y + sin(a) * 1.5)); c2.updateProjectionMatrix(); c2.updateMatrixWorld(true); post.render(this.scene, c2, { dt: 0, ground: P.z, water: false });
     const k = f.canvas, x = k.getContext('2d'), W = k.width, H = k.height, s = max(W / this.W, H / this.H); x.filter = 'grayscale(1) contrast(1.25) brightness(1.12)'; x.drawImage(this.cv, (W - this.W * s) / 2, (H - this.H * s) / 2, this.W * s, this.H * s); x.filter = 'none'; rig.cam = oud; V.uIn.value = oud === 'cabine' ? 1 : 0; post.X.uDrop.value.y = drup; void dt;
   }
-  /** meet hoe soepel het loopt en past de scherpte aan */
+  /** meet hoe soepel het loopt en past de scherpte aan. Blijft het traag, dan vraagt onTraag om een lagere kwaliteit */
   meet(ms) {
-    const f = this.fps; if (ms > 400) return; f.t += ms; if (++f.n < 45) return; const m = f.t / f.n; this.ms = m; f.n = 0; f.t = 0; if (this.vast) return; if (f.wacht-- > 0) return; let s = this.post.scale; if (m > 23 && s > .55) { s = max(.55, s - (m > 34 ? .15 : .08)); f.wacht = 1; f.terug = 20; } else if (m < 14.5 && s < 1 && !((f.terug = (f.terug || 0) - 1) > 0)) { s = min(1, s + .05); f.wacht = 3; } else return; this.post.scale = s; this.post.resize(this.W, this.H);
+    const f = this.fps; if (ms > 400) return; f.t += ms; if (++f.n < 45) return; const m = f.t / f.n; this.ms = m; f.n = 0; f.t = 0; f.hz = min(f.hz || 99, m); if (this.vast) return; if (f.wacht-- > 0) return; let s = this.post.scale; const goed = max(14.5, min(17.6, f.hz * 1.05)); f.traag = m > 25 && s <= .55 ? (f.traag || 0) + 1 : 0; if (f.traag > 3) { f.traag = 0; this.onTraag?.(); return; } if (m > 23 && s > .55) { s = max(.55, s - (m > 34 ? .15 : .08)); f.wacht = 1; f.terug = 20; } else if (m < goed && s < 1 && !((f.terug = (f.terug || 0) - 1) > 0)) { s = min(1, s + .05); f.wacht = 3; } else return; this.post.scale = s; this.post.resize(this.W, this.H);
   }
 }
 export { V, U, loadModel };
