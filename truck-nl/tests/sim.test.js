@@ -34,5 +34,5 @@ test('overslaan telt een keer en zet je verderop', () => {
 });
 test('opslaan en later verder', () => {
   const a = spel(), { s, game } = a; let r = null; for (const o of game.aanbod()) if (CARGO[o.c].lv <= 1) { r = s.neem(o); if (typeof r !== 'string') break; } naar(a, 500); rijd(a, 150, () => s.akt.some(q => q.k === 'laden') && s.stil); s.laden(); naar(a, 2500); rijd(a, 6); s.bewaar();
-  const b = spel({ store: a.store, verder: true }); assert.ok(Math.hypot(b.s.P.x - s.P.x, b.s.P.y - s.P.y) < 2); assert.ok(b.s.P.tr, 'oplegger weg'); assert.equal(b.game.s.geld, game.s.geld); assert.equal(b.game.s.rit.b, game.s.rit.b); assert.ok(b.s.rt, 'geen route');
+  const b = spel({ store: a.store, verder: true }); assert.ok(Math.hypot(b.s.P.x - s.P.x, b.s.P.y - s.P.y) < 2); assert.ok(b.s.P.tr, 'oplegger weg'); assert.equal(b.game.s.geld, game.s.geld); assert.equal(b.game.s.rit.b, game.s.rit.b); assert.ok(b.s.rt, 'geen route'); const m = b.s.uit.find(m => m.t === 'liv'); assert.equal(m?.txt, poi.companies[game.s.rit.a].n, 'oplegger zonder naam van de klant'); assert.equal(b.s.P.tr.liv, m.i);
 });

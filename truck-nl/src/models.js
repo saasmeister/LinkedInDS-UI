@@ -55,7 +55,9 @@ else if (id == ${M.NAV}) { vec3 t = texture2D(uNa, vec2(vU.x, vU.y)).rgb; c = ve
 else if (id == ${M.MIRROR}) { c = vec3(0.); gMetal = 0.; gRough = .5; gEm = texture2D(uMir, vec2((vP.x > 0. ? .5 : 0.) + (1. - vU.x) * .5, vU.y)).rgb * .9; gAO = 0.; dirtOk = 0.; }
 if (uIn > .5 && !gl_FrontFacing && abs(vP.x) < 1.27 && (id == ${M.PAINT} || id == ${M.PAINT2})) { c = uD * 1.4; gRough = .7; gAO = .4; gMetal = 0.; dirtOk = 0.; }
 #endif
-{ float d = fC.z * dirtOk; if (d > .01) { float h = vP.y, a = texture2D(uNoise, vec2(vP.x + vP.z, h * 1.6) / 2.6).r, b = texture2D(uNoise, vec2(vP.z * 1.3 - vP.x, h * .35) / .9).g; float k = clamp(d * (1.25 * smoothstep(3.6, .2, h) + .25) * (.35 + .9 * a + .5 * (b - .5)), 0., .92); c = mix(c, vec3(.135, .115, .09), k); gRough = mix(gRough, .92, k); gMetal *= 1. - k; } }
+{ // vuil: spatwerk onderaan, strepen op de zijkant, een dun laagje hogerop en op liggende vlakken
+float d = fC.z * dirtOk; if (d > .01) { float h = vP.y, q = vP.x + vP.z, up = smoothstep(.5, .9, abs(normalize(vNo).y)); float vlek = texture2D(uNoise, vec2(q, h * 1.5) / 5.1).r, streep = texture2D(uNoise, vec2(q / 1.9, h * .07)).r, korrel = texture2D(uNoise, vec2(q, h + vP.x * .6) * 1.9).a, film = texture2D(uNoise, vP.xz / 6.3).r;
+float zij = smoothstep(1.15, .1, h) * (.62 + .55 * vlek) + (.12 + .34 * smoothstep(3.3, .5, h)) * (.55 + .7 * streep) * (.6 + .6 * vlek), k = clamp(d * mix(zij, .13 + .16 * film, up) * (.86 + .28 * korrel), 0., .9); c = mix(c, vec3(.135, .115, .09), k); gRough = mix(gRough, .92, min(1., k * 1.3)); gMetal *= 1. - k; } }
 if (uWx.x > 0. && dirtOk > .05) { gRough = mix(gRough, gRough * .55 + .03, uWx.x); c *= mix(1., .86, uWx.x); }
 diffuseColor.rgb = c;`;
 const G = /* glsl */`vec3 n = normalize(vNo); gN = n; gRough = .035; gMetal = 0.; gAO = 1.; float al = .20; vec3 c = vec3(.008, .013, .014); float d = fC.z; if (!gl_FrontFacing || uIn > .5) { al = .05; gRough = 1.; gAO = .0; }

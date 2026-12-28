@@ -315,7 +315,9 @@ export class Builder {
   // ---------- bomen, struiken, gras ----------
   plants(c) {
     const G = this.g, T = [], Gs = [], X0 = c.X0, Y0 = c.Y0, R = c.R, pa = c.pa, pb = c.pb, lod = c.lod; const y = (x, n) => this.gr(X0 + x, Y0 + n); const F = c.lod ? 1.7 : 1;
-    const tree = (x, n, k, h) => { if (x < 0 || n < 0 || x >= KM || n >= KM) return; T.push([x, y(x, n) - .1, -n, k, h, hash(x * 10, n * 10, 4) * .99 + (lod ? 10 : 0)]); }, ok = (x, n) => !c.occ(x, n);
+    // zichtlijnen: voor een bord langs de weg staat geen boom (ook niet voor een bord net over de rand van dit stuk)
+    const zicht = c.out.signs.map(q => [q.x, -q.z, Math.cos(q.a), Math.sin(q.a), q.w / 2, q.k === 'lim' ? 50 : 120]); if (!lod) for (const g of this.exits()) { const u = g.x - X0, v = g.y - Y0; if (g.k !== 'voor' || u < -120 || v < -120 || u > KM + 120 || v > KM + 120 || (u >= 0 && v >= 0 && u < KM && v < KM)) continue; const p = G.pos(g.e, g.s, 0, {}); G.section(g.e, g.s, p); const l = p.hi + 3.6; zicht.push([p.x + p.ty * l - X0, p.y - p.tx * l - Y0, p.tx, p.ty, 2.2, 120]); }
+    const tree = (x, n, k, h) => { if (x < 0 || n < 0 || x >= KM || n >= KM) return; for (const [bx, by, ca, sa, hw, D] of zicht) { const dx = x - bx, dy = n - by, voor = -dx * ca - dy * sa, op = dx * sa - dy * ca; if (voor > -4 && voor < D && op > -hw - 12 && op < hw + .8 + Math.min(5, h * .34)) return; } T.push([x, y(x, n) - .1, -n, k, h, hash(x * 10, n * 10, 4) * .99 + (lod ? 10 : 0)]); }, ok = (x, n) => !c.occ(x, n);
     // bossen, struweel, boomgaarden
     const st = lod ? 17 : 8.5, m = Math.floor(KM / st); for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) { const h = hash(i + c.cx * 131, j + c.cy * 173, 1), h2 = hash(i + c.cx * 131, j + c.cy * 173, 2), x = (i + .15 + h * .7) * st, n = (j + .15 + h2 * .7) * st, k = c.at(x, n), id = pb[k + 1] >> 4; if (pb[k] > 90) continue;
       if (pa[k + 1] > 128) { if (ok(x, n)) tree(x, n, id === 1 ? (h2 < .72 ? 4 : 5) : h < .55 ? 0 : h < .8 ? 2 : 1 + (h2 > .5 ? -1 : 5), id === 1 ? 13 + h * 9 : 11 + h2 * 9); }
