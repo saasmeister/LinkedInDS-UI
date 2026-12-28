@@ -76,7 +76,7 @@ const G = /* glsl */`vec3 n = normalize(vNo); gN = n; gRough = .035; gMetal = 0.
   if (d > .02) { float a = texture2D(uNoise, vec2(vP.x + vP.z, vP.y) / 1.7).r, wipe = vP.z < -4.2 ? smoothstep(1.05, 1.25, length(vec2(abs(vP.x) - .45, vP.y - 1.75))) : 1.; float k = clamp(d * .42 * (.3 + a) * wipe, 0., .4); c = mix(c, vec3(.20, .18, .15), k * 1.5); al = min(1., al + k); gRough = mix(gRough, .9, k); }
   diffuseColor = vec4(c * al, al);`;
 
-export function vehicleMat(own) { const m = surface({ key: 'voertuig' + (own ? 'E' : ''), def: own ? { EIGEN: 1, LAKLAAG: 1 } : { LAKLAAG: 1 }, u: V, vh: VH, vn: VN, v: VB, fh: FH + KORREL, f: F }, { side: T.DoubleSide }); return m; }
+export function vehicleMat(own) { const m = surface({ key: 'voertuig' + (own ? 'E' : ''), def: own ? { EIGEN: 1, LAKLAAG: 1 } : { LAKLAAG: 1 }, randen: 1, u: V, vh: VH, vn: VN, v: VB, fh: FH + KORREL, f: F }, { side: T.DoubleSide }); return m; }
 /** ramen van de eigen truck: je kijkt erdoorheen, aan de buitenkant spiegelt de lucht */
 export function glassMat() { const m = glassy(surface({ key: 'ruit', u: V, vh: VH, vn: VN, v: VB, fh: FH, f: G, blend: true }, { side: T.DoubleSide })); m.blendSrc = T.OneFactor; return m; }
 

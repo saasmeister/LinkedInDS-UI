@@ -80,6 +80,8 @@ export function surface(o, params = {}) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${HEAD}\n${o.fh || ''}`).replace('#include <map_fragment>', o.f || '').replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = gMetal;')
       .replace('#include <normal_fragment_maps>', o.keepN ? '' : 'normal = normalize( ( viewMatrix * vec4( gN, 0. ) ).xyz ); nonPerturbedNormal = normal;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += gEm;').replace('#include <lights_fragment_begin>', LB + '\n' + BEAM).replace('#include <shadowmap_pars_fragment>', ZON)
       .replace('#include <aomap_fragment>', AO).replace('#include <opaque_fragment>', o.blend ? 'gl_FragColor = vec4( outgoingLight, diffuseColor.a );' : 'gl_FragColor = vec4( min( outgoingLight, vec3( 900. ) ), gRefl );');
+    // smalle randjes: waarden aflezen binnen het vlak zelf en niet ernaast, anders glinsteren naden en kieren
+    if (o.randen) { const vol = t => t.replace(/^[ \t]*#include +<([\w./]+)>/gm, (m, k) => T.ShaderChunk[k] === undefined ? m : vol(T.ShaderChunk[k])); for (const k of ['vertexShader', 'fragmentShader']) s[k] = vol(s[k]).replace(/\bvarying\s+/g, 'centroid varying '); }
   };
   m.customProgramCacheKey = () => o.key; return m;
 }
