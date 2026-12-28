@@ -1,0 +1,82 @@
+// Alles wat je ziet: wereld, lucht, verkeer, je eigen truck, regen en de nabewerking. Tekent wat de simulatie uitrekent.
+import * as T from 'three';
+import { loadGraph } from './graph.js';
+import { World } from './world.js';
+import { Sky } from './sky.js';
+import { Post, KWAL } from './post.js';
+import { loadTextures, U } from './materials.js';
+import { Fleet, Glows, Liveries, V, loadModel } from './models.js';
+import { Rig } from './rig.js';
+import { View } from './view.js';
+import { Rain } from './rain.js';
+import { dagVan, uurVan, lin } from './econ.js';
+import { slaap } from './dom.js';
+const { min, max, abs, cos, sin, hypot, tan, PI, round } = Math;
+const PR = { laag: 1, middel: 1, hoog: 1.5, ultra: 2 };
+export { KWAL };
+
+/** kwaliteit die waarschijnlijk soepel draait op deze videokaart */
+export function raadKwaliteit(gl) {
+  let n = ''; try { const e = gl.getExtension('WEBGL_debug_renderer_info'); n = gl.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || ''; } catch { /* browser geeft de naam niet */ }
+  if (/swiftshader|llvmpipe|software|basic render|softpipe/i.test(n)) return ['laag', n]; if (/mali|adreno [1-6]\d\d|powervr|intel.*(hd|uhd) /i.test(n)) return ['laag', n]; if (/intel|iris|vega \d\b|radeon\(tm\) graphics|adreno/i.test(n)) return ['middel', n]; return ['hoog', n];
+}
+
+export class Beeld {
+  constructor(cv, naam) {
+    this.cv = cv; const r = this.r = new T.WebGLRenderer({ canvas: cv, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' }); r.setPixelRatio(1); r.toneMapping = T.NoToneMapping; r.outputColorSpace = T.LinearSRGBColorSpace; r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap; r.shadowMap.autoUpdate = false; r.info.autoReset = false;
+    [this.advies, this.kaart] = raadKwaliteit(r.getContext()); this.qn = KWAL[naam] ? naam : this.advies; this.q = { ...KWAL[this.qn] }; this.scene = new T.Scene(); this.cam = new T.PerspectiveCamera(60, 1, .12, 9000); this.wis = 0; this.tun = 0; this.fps = { n: 0, t: 0, s: 1, wacht: 0 }; this.nacht = null; this.water = true; this.wt = 0; this.gr = { y: 0, n: new T.Vector3(0, 1, 0) }; this.li = new T.Vector3();
+    cv.addEventListener('webglcontextlost', e => { e.preventDefault(); this.weg = true; this.onWeg?.(); });
+  }
+  /** stap(deel 0-1, tekst) */
+  async laad(base, firma, stap) {
+    this.base = base; const { r, scene, q } = this, json = async f => { const a = await fetch(base + f); if (!a.ok) throw new Error(`Bestand ${f} ontbreekt (${a.status})`); return a.json(); };
+    const deel = { kaart: 0, beeld: 0, wereld: 0, wagens: 0 }, G_ = { kaart: .25, beeld: .3, wereld: .2, wagens: .25 }, zet = (k, v, t) => { deel[k] = max(deel[k], v); stap?.(Object.keys(deel).reduce((n, d) => n + deel[d] * G_[d], 0), t); };
+    zet('kaart', .05, 'Wegenkaart laden'); const fonts = Promise.all(['500 20px Overpass', '700 20px Overpass', '800 20px Overpass', '900 20px Overpass', '500 14px "Overpass Mono"'].map(f => document.fonts.load(f).catch(() => null)));
+    let nt = 0; const [G, ov, poi, cab] = await Promise.all([loadGraph(base + 'map/').then(g => (zet('kaart', .8, 'Bedrijven en tankstations laden'), g)), json('map/overview.json'), json('map/poi.json'), json('assets/cabins.json'), loadTextures(base + 'assets/', r, () => zet('beeld', min(.8, ++nt / 24), 'Asfalt, gras en bakstenen laden')), fonts]);
+    Object.assign(this, { G, ov, poi }); zet('kaart', 1); zet('beeld', .8, 'Lucht en wolken maken'); await slaap(0);
+    const sky = this.sky = new Sky(r, scene, { w: q.lucht[0], h: q.lucht[1], steps: q.lucht[2] }); this._schaduw(); const post = this.post = new Post(r, sky, q); this.maat(); zet('beeld', 1, 'Wereldbouwers starten'); await slaap(0);
+    let C = [], J = []; const w = this.w = new World({ renderer: r, scene, base: base + 'map/', q, firm: firma, graph: G, overview: ov, onCams: (c, t) => { C = c; J = t || c.traj || []; } }); this.glows = new Glows(scene); this.fleet = new Fleet(scene, base + 'assets/', this.glows, q);
+    await Promise.all([w.ready.then(() => zet('wereld', 1, 'Auto’s en opleggers klaarzetten')), this.fleet.load().then(() => zet('wagens', 1))]); this.cams = C; this.traj = J; this.liv = new Liveries(); this.rain = new Rain(scene, q); this.rig = new Rig(r, scene, w, base + 'assets/', this.fleet, this.glows, cab, q); void post; return this;
+  }
+  _schaduw() { const s = this.sky.sun.shadow, q = this.q; s.mapSize.set(q.sh, q.sh); s.camera.far = q.shD; s.normalBias = .04; s.bias = -.0004; s.map?.dispose(); s.map = null; }
+  /** koppelt de simulatie aan het beeld */
+  koppel(sim) { this.view = new View(this.scene, this.w, this.G, sim.T, this.fleet, this.glows); this.w.onChunk = (c, on) => { this.glows.chunk(c, on); this.view.chunk(c, on); sim.obst?.fris(); }; this.w.onShift(() => this.view.shift()); }
+  async truck(k, kleur, kt) { if (kt) this.liv.plate(31, kt); if (this.rig.k === k) { this.rig.color(lin(kleur)); return; } await this.rig.truck(k, lin(kleur)); }
+  maat() { const p = min(devicePixelRatio || 1, PR[this.qn] || 1), W = max(64, round(innerWidth * p)), H = max(64, round(innerHeight * p)); if (this.W !== W || this.H !== H) { this.W = W; this.H = H; this.r.setSize(W, H, false); this.cam.aspect = W / H; } this.post?.resize(W, H); }
+  kwaliteit(naam) { if (!KWAL[naam]) return; this.qn = naam; this.q = { ...KWAL[naam] }; this.post.scale = 1; this.fps = { n: 0, t: 0, s: 1, wacht: 0 }; this.post.setQuality(this.q); this.rig.q = this.fleet.q = this.q; this._schaduw(); this.w.setQuality(this.q); this.maat(); }
+  /** de wereld rond een plek klaarzetten na een sprong */
+  async haal(x, y, z, stap) {
+    const w = this.w, c = new T.Vector3(); w.recenter(x, y, true); let n = 0, top = 1; do { c.set(w.sx(x), z + 3, w.sz(y)); w.update(x, y, 0, 0, c, true); await slaap(16); const b = w.busy(); top = max(top, b); stap?.(1 - b / top); } while ((w.busy() || n < 4) && ++n < 2400); this.cam.position.copy(c); this.rig.ca = null; this.rig.lc = null;
+  }
+  /** weer en tijd zonder overgang zetten */
+  hemel(g, kind) { const s = this.sky, w = this.w, k = kind || g.weer(); s.uur = uurVan(g.s.t); s.dag = dagVan(g.s.t); s.setWeather(k, true); s.off.set(w.o.x, -w.o.y); s.cam.set(this.cam.position.x, this.cam.position.z); U.uLamp.value = 0; s.rebuild(); U.uLamp.value = s.lampOn ? 1 : 0; this.post.lumK = 1; this.nacht = null; this.w.trees.last.x = 1e9; }
+  /** wat de simulatie over het weer moet weten */
+  weerNaar(sim) { const s = this.sky, w = sim.wx; w.nat = s.nat; w.regen = s.w.regen; w.vis = s.w.vis; w.nacht = s.real.y < -.02; w.schemer = abs(s.real.y) < .14; }
+  /** snelheid van de ruitenwissers bij deze regen; wisselt alleen als ze stilliggen */
+  _wis(regen, tun) { const r = regen * (1 - tun), wil = r < .03 ? 0 : r < .3 ? 4.6 : r < .7 ? 2.3 : 1.25, p = this.wis, t = U.uT.value; if (wil !== p && (!p || t % p > 1.12) && (!wil || t % wil > 1.12)) this.wis = wil; return this.wis; }
+  /** één beeld tekenen. o: {kijk: functie(cam) na de camera, stil: geen tijd} */
+  teken(dt, sim, o = {}) {
+    if (this.weg) return; const { w, sky, post, cam, fleet, glows, rig, rain, r, G } = this, P = sim.P, g = sim.game, me = sim.me, t = g.truck; U.uT.value += dt; r.info.reset();
+    const vx = P.v * cos(P.a), vy = P.v * sin(P.a); w.update(P.x, P.y, vx, vy, cam.position); sky.uur = uurVan(g.s.t); sky.dag = dagVan(g.s.t); const kind = o.weer || g.weer(); if (kind !== sky.kind) sky.setWeather(kind); sky.update(dt, cam.position, { x: w.o.x, z: -w.o.y });
+    this.tun += ((me?.f === 2 ? 1 : 0) - this.tun) * (1 - Math.exp(-dt * 2.4)); post.tun = this.tun < .01 ? 0 : this.tun; const licht = sky.night > .3 ? .13 : sky.real.y < .2 ? 1.6 : 4.2; V.uScr.value += (licht * (1 - .85 * this.tun) - V.uScr.value) * min(1, dt * 2 + (dt ? 0 : 1)); V.uCab.value = max(sky.night, this.tun * .5) * .05; const n = U.uLamp.value > .3; if (n !== this.nacht) { this.nacht = n; glows.night(n); } glows.u.uK.value = 1;
+    const regen = sky.w.regen, wis = this._wis(regen, this.tun), st = { li: sim.li, ind: sim.ind, dirt: t.vuil, dirtT: t.vuil * .8, liv: P.tr?.liv ?? 0, wis };
+    fleet.begin(cam.position, sky.night); glows.begin(); this.view.draw(dt, cam.position, V.uScr.value, sim.los); rig.update(dt, P, st); rig.camera(cam, dt, P, G); o.kijk?.(cam); rig.sync(cam); rig.glass(post, regen * (1 - this.tun), wis);
+    this._regen(dt, sim, regen, vx, vy); fleet.end(); glows.end(2 * tan(cam.fov * PI / 360) / post.H); sky.cam.set(cam.position.x, cam.position.z); if ((this.wt -= dt) <= 0) { this.wt = .6; this.water = false; for (const c of w.ch.values()) if (!c.lod && c.o.water && hypot(max(c.ox - cam.position.x, 0, cam.position.x - c.ox - 1000), max(c.oz - 1000 - cam.position.z, 0, cam.position.z - c.oz)) < 420) { this.water = true; break; } }
+    r.shadowMap.needsUpdate = true; if (o.foto) this._foto(o.foto, sim, dt); rig.mirror(sky); post.render(this.scene, cam, { dt, ground: P.z, water: this.water });
+  }
+  _regen(dt, sim, regen, vx, vy) {
+    const { rain, sky, cam, w, rig } = this, P = sim.P, c = cos(P.a), s = sin(P.a), h = tan(P.p0 || P.pitch), L = this.li.set(1.5, 1.9, 2.5).multiplyScalar(max(.0022, min(1, max(0, sky.real.y + .06) * 2.4)) * (1 - .72 * sky.over)); const g = this.gr, X = cam.position.x - w.sx(P.x), Z = cam.position.z - w.sz(P.y); g.n.set(-c * h, 1, s * h).normalize(); g.y = P.z + h * (X * c - Z * s);
+    const mee = rig.cam === 'langs' ? 0 : 1; rain.update(dt, cam.position, vx * mee, -vy * mee, regen, U.uWind.value, L, g, rig.cam === 'cabine' ? 2.3 : 0, this.tun); rain.begin(sky.nat * (1 - this.tun), cam.position);
+    if (sky.nat > .35) { for (const v of sim.T.V) if (v.v > 9 && v.k !== 'fiets') { const a = v.art ? v.ta : v.h, C = cos(a), S = sin(a), b = v.art ? 7.9 + 0 : v.b, x = v.art ? v.x + cos(v.h) * v.KP - C * 12 : v.x - C * b, y = v.art ? v.y + sin(v.h) * v.KP - S * 12 : v.y - S * b; rain.spray(w.sx(x), v.z, w.sz(y), C, -S, v.v, v.w * 2, v.art ? 1.6 : v.big ? 1.3 : .7, v.seed || .3); } if (P.v > 9) { const q = P.tr, a = q ? q.a : P.a, d = q ? 12 : 1; rain.spray(w.sx((q ? q.x : P.x) - cos(a) * d), P.z, w.sz((q ? q.y : P.y) - sin(a) * d), cos(a), -sin(a), P.v, 2.5, 1.6, .5); } } rain.end();
+  }
+  /** foto van de flitspaal: schuin van voren, in grijstinten */
+  _foto(f, sim, dt) {
+    const { rig, post, sky, cam, w } = this, P = sim.P, c2 = this.fc ||= new T.PerspectiveCamera(24, 1.5, .2, 2500), a = P.a, X = P.x + cos(a) * 21 + sin(a) * 5.4, Y = P.y + sin(a) * 21 - cos(a) * 5.4, oud = rig.cam, drup = post.X.uDrop.value.y, asp = cam.aspect; void sky; rig.cam = 'achter'; V.uIn.value = 0; post.X.uDrop.value.y = 0; c2.aspect = asp; c2.fov = 27; c2.position.set(w.sx(X), P.z + 2.9, w.sz(Y)); c2.lookAt(w.sx(P.x + cos(a) * 1.5), P.z + 1.9, w.sz(P.y + sin(a) * 1.5)); c2.updateProjectionMatrix(); c2.updateMatrixWorld(true); post.render(this.scene, c2, { dt: 0, ground: P.z, water: false });
+    const k = f.canvas, x = k.getContext('2d'), W = k.width, H = k.height, s = max(W / this.W, H / this.H); x.filter = 'grayscale(1) contrast(1.25) brightness(1.12)'; x.drawImage(this.cv, (W - this.W * s) / 2, (H - this.H * s) / 2, this.W * s, this.H * s); x.filter = 'none'; rig.cam = oud; V.uIn.value = oud === 'cabine' ? 1 : 0; post.X.uDrop.value.y = drup; void dt;
+  }
+  /** meet hoe soepel het loopt en past de scherpte aan */
+  meet(ms) {
+    const f = this.fps; if (ms > 400) return; f.t += ms; if (++f.n < 45) return; const m = f.t / f.n; this.ms = m; f.n = 0; f.t = 0; if (this.vast) return; if (f.wacht-- > 0) return; let s = this.post.scale; if (m > 23 && s > .55) { s = max(.55, s - (m > 34 ? .15 : .08)); f.wacht = 1; f.terug = 20; } else if (m < 14.5 && s < 1 && !((f.terug = (f.terug || 0) - 1) > 0)) { s = min(1, s + .05); f.wacht = 3; } else return; this.post.scale = s; this.post.resize(this.W, this.H);
+  }
+}
+export { V, U, loadModel };

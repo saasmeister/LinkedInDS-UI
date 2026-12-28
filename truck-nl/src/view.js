@@ -2,7 +2,7 @@
 import * as T from 'three';
 import { Kit } from './kit.js';
 import { U } from './materials.js';
-const { cos, sin, hypot, abs, max, min, PI, tan } = Math;
+const { cos, sin, hypot, abs, max, min, PI, tan, floor } = Math;
 
 // ---------- losse voorwerpen ----------
 const ROOD = [.55, .02, .015], WIT = [.72, .72, .70], ORJ = [.80, .13, .01], HOUT = [.34, .22, .11], GEEL = [.80, .52, .02], ZW = [.015, .015, .017];
@@ -50,8 +50,15 @@ export class View {
     for (let q = 0; q < 6 && L < D; q++) { const X = T0.dicht.get(ee), Z = T0.zones.get(ee); if (X) for (const x of X) { const a = L + x.s0 - ss; if (x.s1 > ss && a < 700) { if (x.lanes.includes(i)) return a < 160 ? 6 : x.dir > 0 ? 7 : 8; k = max(k, a < 330 ? 20 : 10); } } if (Z) for (const z of Z) { if (z.d < 0 || z.s1 < ss) continue; const a = L + z.s0 - ss, v = z.v * 3.6; if (a < 0) k = max(k, z.golf ? 30 : 20); else if (a < 500) k = max(k, z.golf ? 25 : 20); else if (a < 1100) k = max(k, v < 60 ? 20 : 10); } L += G.len[ee] - ss; const c = G.cont(ee, 1, true); if (c < 0 || c & 1) break; ee = c >> 1; ss = 0; } return k >= 25 ? 1 : k >= 20 ? 2 : k >= 10 ? 4 : 0;
   }
   _matrix() { const w = this.w; let n = 0; const Pp = this.mP.array, K = this.mK.array; for (const c of w.ch.values()) for (const g of c.o.gantries || []) for (let i = 0; i < g.p.length && n < this.cap; i++) { const k = this._bord(g.e, g.s, i, g.p.length); if (!k) continue; const p = g.p[i]; Pp.set([p[0] + c.ox, p[1], p[2] + c.oz, g.a], n * 4); K[n++] = k; } this.mm.geometry.instanceCount = n; this.mm.visible = n > 0; this.mP.needsUpdate = this.mK.needsUpdate = true; }
+  /** opleggers aan het dok, showtrucks bij de dealer en losse opleggers van de speler */
+  _park(cam, los) {
+    const w = this.w, f = this.f, C = [[.62, .64, .63], [.02, .05, .16], [.30, .02, .02], [.02, .10, .06], [.05, .05, .055]];
+    for (const c of w.ch.values()) { const L = c.o.park; if (c.lod || !L?.length) continue; if (hypot(max(c.ox - cam.x, 0, cam.x - c.ox - 1000), max(c.oz - 1000 - cam.z, 0, cam.z - c.oz)) > 420) continue; for (const q of L) { const x = q.x + c.ox, z = q.z + c.oz; if (hypot(x - cam.x, z - cam.z) > 480) continue; const tr = q.m.startsWith('t:'), u = tr ? -2.05 : 5.39, n = floor(q.c * 997); f.add({ k: tr ? q.m.slice(2) : q.m, x: x + cos(q.a) * u, y: q.y + .02, z: z - sin(q.a) * u, a: q.a, c: C[n % 5], seed: tr ? 0 : (1 + n % 30) / 31.99, liv: 1 + n % 21, li: 0 }); } }
+    for (const l of los || []) f.add({ k: l.k, x: l.x - w.o.x, y: l.z + .01, z: w.o.y - l.y, a: l.a, p: l.p, c: [.35, .36, .38], seed: l.seed ?? .9, liv: l.liv ?? 0, li: 0 });
+  }
   /** alles toevoegen voor dit beeld; tussen fleet.begin() en fleet.end() aanroepen */
-  draw(dt, cam, licht) {
+  draw(dt, cam, licht, los) {
+    this._park(cam, los);
     const w = this.w, f = this.f, g = this.g, t = this.T, sx = x => x - w.o.x, sz = y => w.o.y - y;
     for (const v of t.V) { const bl = v.zw === 1 ? 1 : v.zw === 2 ? -1 : 0, tow = v.tk && !v.art; f.add({ k: v.k, x: sx(v.x), y: v.z, z: sz(v.y), a: v.h, p: v.p, c: v.c, seed: v.seed, liv: v.liv, br: v.br, ind: v.ind, li: v.li, d: v.dd, st: v.st, dirt: v.dirt, bl }); if (v.art) f.add({ k: v.tk, x: sx(v.x + cos(v.h) * v.KP), y: v.z + tan(v.p) * v.KP, z: sz(v.y + sin(v.h) * v.KP), a: v.ta, p: v.tp, c: v.c, seed: v.tseed, liv: v.liv, br: v.br, ind: v.ind, li: v.li, d: v.dd, dirt: v.dirt }); else if (tow) f.add({ k: v.tk, x: sx(v.ax), y: v.z, z: sz(v.ay), a: v.ta, p: v.tp, br: v.br, ind: v.ind, li: v.li, d: v.dd, seed: v.seed }); }
     const E = t.E; if (E) for (const p of E.props) { if (p.weg) continue; f.add({ k: p.k, x: sx(p.x), y: p.z, z: sz(p.y), a: p.a, r: p.om || 0, li: p.k === 'pijlwagen' ? 1 : 0, bl: p.k === 'pijlwagen' ? -1 : 0 }); if (p.k === 'pijlwagen' && (U.uT.value * 1.3) % 1 < .62) { const m = p.dir === 2 ? 1 : -1, c = cos(p.a), s = sin(p.a), B = licht * 3.2; for (const [u, h] of PIJL) { const lat = -m * u * -1, X = p.x - c * .97 + s * lat, Y = p.y - s * .97 - c * lat; g.add(sx(X), p.z + 2.32 + h, sz(Y), .075, B * 1.5, B * .72, B * .04, 1); } } }
