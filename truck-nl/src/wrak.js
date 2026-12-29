@@ -3,6 +3,7 @@
 // Staat los van het beeld, zodat het ook zonder 3D te testen is. Plaats in RD-meters; eigen assen: f vooruit, l naar links.
 import { TRAILER, KP, LT, LB, DIM, wrap } from './drive.js';
 import { TYPE } from './traffic.js';
+import { WAGENS } from './wagens.js';
 const { sin, cos, abs, min, max, hypot, sign, atan, atan2, exp, sqrt, ceil, floor, PI } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v, g = 9.81;
 export const STAP = 1 / 240;
 
@@ -22,6 +23,7 @@ const VORM = {
   hatch: [1350, 1.48, .54, .76, 'auto'], estate: [1560, 1.50, .55, .78, 'auto'], ev: [1980, 1.52, .50, .80, 'auto'], suv: [1950, 1.70, .68, .80, 'auto'], mini: [1080, 1.50, .55, .70, 'auto'], van: [2500, 2.0, .86, .82, 'auto'], bigvan: [3000, 2.7, 1.02, .85, 'auto'],
   politie: [1900, 1.55, .55, .78, 'auto'], rws: [2500, 2.1, .86, .82, 'auto'], ambulance: [4200, 2.8, 1.1, .85, 'auto'], bus: [14000, 3.1, 1.2, 1.02, 'bus'], moto: [260, 1.45, .62, .16, 'licht'], fiets: [95, 1.7, .95, .10, 'licht'], agri: [7500, 2.8, 1.1, .85, 'bus'], rigid: [13500, 3.7, 1.45, .98, 'trekker'], caravan: [1300, 2.5, .95, .85, 'licht'],
 };
+for (const k in WAGENS) { const W = WAGENS[k], H = W.H; VORM[k] = [W.kg, H, H * (H < 1.55 ? .365 : H < 1.78 ? .385 : .43), W.w / 2 * .85, 'auto']; }
 let nr = 1;
 /** vaste naam van een stuk vangrail */
 export const sleutel = (x0, y0, x1) => Math.round(x0 * 10) + '_' + Math.round(y0 * 10) + '_' + Math.round(x1 * 10);
