@@ -3,6 +3,7 @@
 // Alles met geometry instancing: één boom in het geheugen, duizenden in beeld.
 import * as T from 'three';
 import { surface, U, LAYER } from './materials.js';
+import { spiegelt } from './omring.js';
 import { BOMEN, NV } from './bomendata.js';
 
 export const NB = BOMEN.length, KOL = 16, RIJ = Math.ceil(NB * 8 / KOL), uCamP = { value: new T.Vector3() }, uR = { value: new T.Vector4(45, 160, 60, 0) }; // einde van de hele boom, begin van het plaatje
@@ -86,7 +87,7 @@ export class Trees {
     for (let l = 0; l < 2; l++) for (let v = 0; v < NB; v++) {
       const n = l ? 1500 : 260, g = vorm(v, l), P = dyn(n, 4), R = dyn(n, 1), m = new T.Mesh(g, M[l]), e = { l, v, n, P, R, g, m, n0: 0, n1: 0 }; g.setAttribute('iP', P); g.setAttribute('iR', R); g.instanceCount = 0; m.frustumCulled = false; m.receiveShadow = true; m.castShadow = l > 0; m.visible = false;
       // schaduw komt altijd van de eenvoudige boom, ook onder de hele bomen dichtbij: die staan achteraan in de lijst en doen alleen mee voor de schaduw
-      if (l) { m.customDepthMaterial = diep; m.onBeforeShadow = () => { g.instanceCount = e.n1; }; m.onAfterShadow = () => { g.instanceCount = e.n0; }; } scene.add(m); this.sets.push(e);
+      if (l) { m.customDepthMaterial = diep; m.onBeforeShadow = () => { g.instanceCount = e.n1; }; m.onAfterShadow = () => { g.instanceCount = e.n0; }; } scene.add(spiegelt(m)); this.sets.push(e);
     }
     this.last = new T.Vector3(1e9, 0, 0); this.setQuality(q);
   }

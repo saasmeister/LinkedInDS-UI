@@ -58,7 +58,7 @@ if (id == ${K.RIBBEL}) { float u = vU.y / .0031, fw = max(length(vec2(dFdx(u), d
 vec3 N2 = normalize(N0 - nd); ${stuur ? 'N2 = normalize(mat3(uSM) * N2);' : ''} float dun; { vec3 u = dFdx(N2), v = dFdy(N2); float k = .5 * (dot(u, u) + dot(v, v)); dun = smoothstep(.03, .5, k); k = min(k, .22); float q = ru * ru; ru = pow(min(1., q * q + k), .25); } mat3 KM = mat3(uKM); gN = normalize(KM * N2);
 if (id == ${K.ICOON}) { vec4 t = texture2D(uIco, vU); vec3 k = t.rgb * vK * vK; c = mix(c, k * .72, t.a); em += k * t.a * (uWx.w * .055 + .004); }
 else if (id == ${K.KLOK}) em += texture2D(uKlo, vU).rgb * uScr; else if (id == ${K.SCHERM}) em += texture2D(uSch, vU).rgb * uScr; else if (id == ${K.BEELD}) em += texture2D(uBee, vU).rgb * uScr;
-else if (id == ${K.SPIEGEL}) em += texture2D(uMir, vec2((vP.x > 0. ? .5 : 0.) + (1. - vU.x) * .5, vU.y)).rgb * .9 * smoothstep(.0035, .006, abs(vU.y - .42));
+else if (id == ${K.SPIEGEL}) em += texture2D(uMir, vec2((vP.x > 0. ? .5 : 0.) + (1. - vU.x) * .5, vU.y)).rgb * .66 * smoothstep(.0035, .006, abs(vU.y - .42));
 gRough = ru; gAO = 0.;
 { // licht van buiten via de ramen, met alle kaatsingen binnen
   vec3 op = vec3(0., 1., 0.), vo = -KM[2], re = KM[0], og = omg(uKM[3].xyz), kr = mix(vec3(1.), vec3(.34, .40, .31), min(1., og.x)), la = LAMP * og.y * uLamp * .16;

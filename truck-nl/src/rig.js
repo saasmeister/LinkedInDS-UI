@@ -91,7 +91,7 @@ export class Rig {
     cam.matrixWorld.decompose(cam.position, cam.quaternion, cam.scale); cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); cam.updateProjectionMatrix();
   }
   /** druppels en wissers doorgeven aan de nabewerking */
-  glass(post, regen, wis) { const X = post.X, on = this.cam === 'cabine'; post.expK = on ? .80 : 1; post.cabine = on; X.uDrop.value.set(regen, on && (regen > .01 || this.wetG > .02) ? 1 : 0, 2.1, .012); if (!on) return; this.wetG = max(regen, (this.wetG || 0) * .995); X.uDrop.value.x = max(regen, this.wetG * .6); X.uCab.value.copy(this.M).invert().multiply(this._cm); X.uEye.value.copy(this.eye); const [a, b, y] = this.cf.ruit; X.uGl.value.set(a * 2.4 + b, y, this.cf.breed + .06, 0); X.uWip.value.set(wis || 0, 0, 0, 0); }
+  glass(post, regen, wis) { const X = post.X, on = this.cam === 'cabine'; post.expK = on ? .60 : 1; post.cabine = on; X.uDrop.value.set(regen, on && (regen > .01 || this.wetG > .02) ? 1 : 0, 2.1, .26); if (!on) return; this.wetG = max(regen, (this.wetG || 0) * .995); X.uDrop.value.x = max(regen, this.wetG * .6); X.uCab.value.copy(this.M).invert().multiply(this._cm); X.uEye.value.copy(this.eye); const [a, b, y] = this.cf.ruit; X.uGl.value.set(a * 2.4 + b, y, this.cf.breed + .06, 0); X.uWip.value.set(wis || 0, 0, 0, 0); }
   /** spiegelbeeld: elke beurt één kant. Bij camera's in plaats van spiegels: bovenin het hoofdbeeld, om de beurt ook de groothoek eronder */
   mirror(sky) {
     this.n++; if (this.cam !== 'cabine' || (!this.q.spiegel && this.n % 3)) return; const s = this.ms = -(this.ms || 1), W = this.mw, H = this.mh, k = this.cf.spiegelcam;

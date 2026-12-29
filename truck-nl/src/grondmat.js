@@ -28,7 +28,9 @@ Mat los(float l, vec2 p, float t) { vec4 q = texture2D(uNoise, p / 11.); Mat a =
 /** basis van elk asfalt; ondergrond en rijstrooklaag gebruiken dezelfde functie, dus je ziet geen rand */
 Mat asfalt(vec2 p, float z) {
   vec4 N0 = texture2D(uNoise, p / 50.), N1 = texture2D(uNoise, p / 12.5); Mat m = haal(z > .5 ? ${S.zoab} : ${S.asfalt}, p / 2.5), k = haal(z > .5 ? ${S.zoab} : ${S.asfalt}, p.yx / 3.125 + .41); m = meng(m, k, smoothstep(.3, .7, N1.a));
-  float g = dot(m.c, vec3(.30, .59, .11)); m.c = mix(vec3(g), m.c, .22) * (z > .5 ? vec3(.81, .80, .79) : vec3(.78, .775, .77)); m.c *= .91 + .18 * N0.r; m.c *= 1. - .07 * smoothstep(.55, .80, N1.r) - .06 * smoothstep(.55, .85, N0.g); m.r = clamp(m.r * .8 + .24, .4, 1.); return m;
+  // de scans zijn van droog, uitgebleekt asfalt en overbelicht: terug naar gemeten waarden (8 tot 11 % weerkaatsing) met rustigere steentjes; elke streek heeft een andere leeftijd
+  float g = dot(m.c, vec3(.30, .59, .11)), gm = z > .5 ? .181 : .198, oud = texture2D(uNoise, p / 780. + .17).g; m.c = mix(vec3(g), m.c, .22) / max(g, 1e-3) * mix(gm, g, .58) * (z > .5 ? vec3(.424, .424, .430) : vec3(.470, .465, .460)) * mix(.80, 1.26, smoothstep(.25, .75, oud));
+  m.c *= .89 + .22 * N0.r; m.c *= 1. - .09 * smoothstep(.55, .80, N1.r) - .08 * smoothstep(.55, .85, N0.g); m.r = clamp(m.r * .8 + .24, .4, 1.); return m;
 }
 /** berm en gazon: gras op drie schalen, met kale en dorre plekken */
 Mat gazon(vec2 p, float af, float droog, float ruig) {
