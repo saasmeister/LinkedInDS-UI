@@ -1,5 +1,5 @@
 """Exporteert alle voertuigen naar public/assets, met meerdere processen tegelijk.
-python export_all.py trucks [daf_xf ...] | trailers | cars | maten"""
+python export_all.py trucks [daf_xf ...] | autos [enyaq ...] | trailers | cars | maten"""
 from lib import *
 import lib, sys, json, pickle, subprocess, tempfile
 from concurrent.futures import ThreadPoolExecutor
@@ -37,6 +37,8 @@ def deel(what, k, d):
         Q.fijn = 1 if d == 'dicht' else 0; ob = trekker(k, False); spin(ob)
         if d == '1': lod(ob, .11, .07)
         return merge(bake(ob, maxd=1.))
+    if what == 'autos':   # 2 = dichtbij, 1 = op enige afstand, 0 = ver weg: elk niveau opnieuw opgebouwd, zodat naden en lampen op hun plek blijven
+        from huid import Q; import autos; Q.fijn = int(d); ob = autos.ALL[k](); spin(ob); return merge(bake(ob, maxd=.8))
     import trailers, cars
     ob = ({**trailers.ALL, **trailers.LOS} if what == 'trailers' else cars.ALL)[k](); spin(ob)
     if what == 'trailers':
@@ -52,8 +54,9 @@ def go(what, names):
         from trekker import maten
         p = f'{ASSETS}/cabins.json'; c = json.load(open(p)); [c[k].update(maten(k)) for k in TRUCKS]; json.dump(c, open(p, 'w'), separators=(',', ':')); print({k: c[k]['ruit'] for k in TRUCKS}); return
     if what == 'trucks': K = names or TRUCKS
+    elif what == 'autos': import autos; K = names or list(autos.ALL)
     else: import trailers, cars; K = names or list((trailers if what == 'trailers' else cars).ALL)
-    J = [(k, d) for k in K for d in (['0', '1'] if what == 'cars' or k == 'berg' else ['full', '0', '1'] + (['dicht'] if what == 'trucks' else []))]; tmp = tempfile.mkdtemp()
+    J = [(k, d) for k in K for d in (['2', '1', '0'] if what == 'autos' else ['0', '1'] if what == 'cars' or k == 'berg' else ['full', '0', '1'] + (['dicht'] if what == 'trucks' else []))]; tmp = tempfile.mkdtemp()
     def een(j):
         f = f'{tmp}/{j[0]}_{j[1]}'; r = subprocess.run([sys.executable, __file__, '_deel', what, *j, f], capture_output=True, text=True)
         if r.returncode: raise RuntimeError(f'{j}: {r.stderr[-1500:]}')
@@ -61,6 +64,8 @@ def go(what, names):
     with ThreadPoolExecutor(int(os.environ.get('N', '4'))) as ex: R = dict(zip(J, ex.map(een, J)))
     if what == 'trucks':
         for k in K: export(f'{ASSETS}/t_{k}', {'full': R[k, 'full'], 'npc': R[k, 'dicht'], 'npc0': R[k, '0'], 'npc1': R[k, '1']})
+    elif what == 'autos':   # het fijne model in een eigen bestand: dat wordt pas tijdens het spelen opgehaald
+        for k in K: export(f'{ASSETS}/auto/{k}', {'mid': R[k, '1'], 'ver': R[k, '0']}); export(f'{ASSETS}/auto/{k}_f', {'dicht': R[k, '2']})
     else: export(f'{ASSETS}/{what}' + ('_' + names[0] if names else ''), {k + ('' if d == 'full' else '_' + d): v for (k, d), v in R.items()})
 if __name__ == '__main__':
     if sys.argv[1] == '_deel': r = deel(*sys.argv[2:5]); pickle.dump(r, open(sys.argv[5], 'wb'))

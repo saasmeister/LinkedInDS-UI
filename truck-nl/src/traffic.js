@@ -2,13 +2,14 @@
 // Rekent in wegcoördinaten (weg, meters, strook). Staat los van het beeld en is zonder 3D te testen.
 import { pairs, turnAngle, laneRange, bend, startS, isRound, strokenplan, boog } from './lanes.js';
 import { brandOf } from './poi.js';
+import { WAGENS, kies, POLITIE } from './wagens.js';
 const { min, max, abs, hypot, atan2, sin, cos, PI, floor, sqrt, sign, exp } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v, wrap = a => atan2(sin(a), cos(a)), KM = 1 / 3.6;
 export const limit = (G, e, uur) => uur < 6 || uur >= 19 ? G.limN[e] : G.lim[e];
 
 // f/b = voor- en achterkant vanaf het model-nulpunt, w = breedte
 export const TYPE = {
   hatch: { f: 2.2, b: 2.12, w: 1.8, a: 1.7 }, estate: { f: 2.34, b: 2.48, w: 1.85, a: 1.7 }, ev: { f: 2.29, b: 2.43, w: 1.88, a: 2.6 }, suv: { f: 2.26, b: 2.29, w: 1.9, a: 1.8 }, mini: { f: 1.9, b: 1.74, w: 1.66, a: 1.5 }, van: { f: 2.47, b: 2.57, w: 1.95, a: 1.4 }, bigvan: { f: 2.85, b: 3.09, w: 2.05, a: 1.2 },
-  politie: { f: 2.34, b: 2.48, w: 1.85, a: 3.2 }, rws: { f: 2.47, b: 2.57, w: 1.95, a: 1.3 }, ambulance: { f: 2.85, b: 3.09, w: 2.05, a: 2.2 }, bus: { f: 6.17, b: 6.02, w: 2.55, a: 1 }, moto: { f: 1.04, b: 1.04, w: .8, a: 3.4 }, fiets: { f: .95, b: .95, w: .62, a: .8 }, agri: { f: 2.12, b: 2.21, w: 2.3, a: .6 }, rigid: { f: 5.1, b: 3.76, w: 2.55, a: .9 }, truck: { f: 5.05, b: 11.65, w: 2.55, a: .62 },
+  politie: { f: 2.34, b: 2.48, w: 1.85, a: 3.2 }, rws: { f: 2.47, b: 2.57, w: 1.95, a: 1.3 }, ambulance: { f: 2.85, b: 3.09, w: 2.05, a: 2.2 }, bus: { f: 6.17, b: 6.02, w: 2.55, a: 1 }, moto: { f: 1.04, b: 1.04, w: .8, a: 3.4 }, fiets: { f: .95, b: .95, w: .62, a: .8 }, agri: { f: 2.12, b: 2.21, w: 2.3, a: .6 }, rigid: { f: 5.1, b: 3.76, w: 2.55, a: .9 }, truck: { f: 5.05, b: 11.65, w: 2.55, a: .62 }, ...WAGENS,
 };
 const PAINT = [[.62, .63, .64, 16], [.012, .012, .014, 18], [.09, .095, .10, 20], [.28, .29, .30, 15], [.02, .05, .16, 9], [.30, .012, .014, 7], [.05, .14, .22, 4], [.42, .40, .34, 3], [.03, .09, .05, 2], [.50, .22, .01, 2], [.55, .40, .02, 1]];
 const TRK = ['daf_xf'], TRL = ['curtain', 'curtain', 'curtain', 'reefer', 'reefer', 'container', 'container', 'tanker', 'tipper', 'steel', 'bricks', 'low'];

@@ -1,0 +1,78 @@
+"""Auto uit opgemeten lijnen. maten/<naam>.json bevat de vorm (K, voor koets.py) en lijnen als 3D-punten op de carrosserie, alleen rechts (x >= 0).
+Vaste lijnen: kap (rand motorkap, van midden voor naar de voorruit), dlo (zijruiten rondom: onderlangs naar achter, bovenlangs terug), dv/dm/da (deurnaden, van boven naar beneden; da begint op dlo),
+dorp (onderkant deuren), bv (naad scherm/bumper), ruit (voorruit: midden onder -> zij -> midden boven), kapa (achterrand motorkap), dakr (van dlo over de achterrand van het dak naar het midden), bump (bovenrand achterbumper, midden -> wielkuip)."""
+from auto import *
+from huid import _om
+import json
+def lees(n): return json.load(open(f'{HIER}/maten/{n}.json'))
+class Wagen(Auto):
+    def __init__(s, naam, wb, rw, onder=.20, boog=None, **k):
+        J = lees(naam); super().__init__(Koets(**J['K']), wb, rw, **k); s.L = {n: np.array(P, float) for n, P in J['L'].items()}; s.ax, s.onder, s.boog = wb / 2, onder, boog or rw + .055
+    # ----- lijnen en vormen
+    def l(s, n): return s.L[n] if isinstance(n, str) else np.atleast_2d(np.asarray(n, float))
+    def yz(s, n): return [tuple(p) for p in s.l(n)[:, 1:]]
+    def op(s, q):
+        """punten langs de loodlijn op de carrosserie leggen"""
+        e = 1e-3; g = np.stack([s.K.F(q + np.eye(3)[h] * e) - s.K.F(q - np.eye(3)[h] * e) for h in range(3)], 1); g[:, 0] *= np.abs(q[:, 0]) > 1e-6; d = norm(g); o = q - d * .10; return o + d * s.K.tref(o, d)[:, None]
+    def dicht(s, *n, stap=.03):
+        """lijnen achter elkaar, met tussenpunten die op de carrosserie liggen"""
+        P = np.concatenate([s.l(q) for q in n]); P = P[np.r_[True, np.abs(np.diff(P, axis=0)).sum(1) > 1e-6]]; uit = [P[:1]]
+        for a, b in zip(P, P[1:]):
+            m = max(1, math.ceil(np.linalg.norm(b - a) / stap)); q = a + (b - a) * (np.arange(1, m + 1) / m)[:, None]
+            if m > 1: q[:-1] = s.op(q[:-1])
+            uit.append(q)
+        return np.concatenate(uit)
+    def p(s, S, *n, r=0., stap=.03):
+        """vorm op vlak S uit een of meer lijnen (samen rond); r = afgeronde hoeken"""
+        g = S.vorm(s.dicht(*n, stap=stap)); g = g if g.geom_type == 'Polygon' else max(stuk(g), key=lambda q: q.area); g = heel(g) if g.bounds[0] < 1e-3 else g; return rond(g, r) if r else g
+    def voorbij(s, S, n, achter=False):
+        """alles voor (of achter) een naad, op de rechterhelft"""
+        q = S.uv(s.dicht(n)); q = q if q[0, 1] > q[-1, 1] else q[::-1]; vol = achter == (S.kant < 0); ver = 9. if vol else 0.; return vh([(ver, 4.), (q[0, 0], 4.), *map(tuple, q), (q[-1, 0], -4.), (ver, -4.)])
+    def onderlangs(s, S, n, boven=False):
+        """alles onder (of boven) een lijn langs de zijkant"""
+        q = S.uv(s.dicht(n)); q = q[np.argsort(q[:, 0], kind='stable')]; z = 4. if boven else -4.; return vh([(0., z), (0., q[0, 1]), *map(tuple, q), (9., q[-1, 1]), (9., z)])
+    # ----- zones: zijkant met voorkant (V), bovenkant (T), achterkant (B)
+    def zones(s):
+        D, da, ta, K = s.l('dlo'), s.l('da'), s.l('dakr'), s.K; j = int(np.argmin(np.linalg.norm(D - da[0], axis=1))); i = j + int(np.argmin(np.linalg.norm(D[j:] - ta[0], axis=1))); s.j, s.i = j, i; z = s.onder
+        nv = float(K.neus(np.array([z]))[0]) - .38; na = float(K.kont(np.array([z]))[0]) + .30; ov = np.concatenate([K.zijde([(da[-1, 1], z), (nv, z)], .03), K.vooraan([(float(K.X(np.array([nv]), np.array([z]))[0]) * .93, z), (0, z)], .03)]); oa = np.concatenate([K.achteraan([(0, z), (float(K.X(np.array([na]), np.array([z]))[0]) * .9, z)], .03), K.zijde([(na, z), (da[-1, 1], z)], .03)])
+        V = s.V.vorm(np.concatenate([s.dicht('kap', D[::-1][:len(D) - j], da), ov])); B = s.A.vorm(np.concatenate([s.dicht(da[::-1], D[j:i + 1], ta), oa])); T = s.T.vorm(s.dicht('kap', D[::-1][:len(D) - i], ta)); return V, T, B
+    def boogvorm(s, y, r=None): r = r or s.boog; return cirkel(y, s.rw, r).union(sbox(y - r, 0, y + r, s.rw))
+    def delen(s, S, L):
+        """L: (naam, vorm, materiaal, opties): vulling van gaten; materiaal None = alleen het gat"""
+        for n, P, m, k in L:
+            if m is not None: k = dict(k); f = k.pop('fijn', 0); Q.fijn >= f and s.bij(S, s.q[n], m, **k)
+    def zijkant(s, zone, voor=(), flens=None, dorpel=None, bek=None, vouw=(), IN=None, stijlen=(), chroom=.013, sier=CHROME, grepen=(), greepmat=PAINT, naad=.004, dlo=None):
+        """voor: delen op de neus en de flanken (zie delen()); bek: (lijn, materiaal, opties) = beplating onderlangs; vouw: reliëfs (functie, lijnen) op de zijkant; grepen: (y0, y1, z, hoogte)"""
+        V, ax = s.V, s.ax; zy = lambda P: s.om(V, 'z', P); kv, ka = s.boogvorm(ax), s.boogvorm(-ax).intersection(sbox(-9, 0, 0, 2)); dv, dm = s.voorbij(V, 'dv'), s.voorbij(V, 'dm'); dl = vh(s.yz('dlo')); s.dl = dl
+        D = [('kv', zy(kv)), ('ka', zy(ka)), ('dlo', zy(dl)), *[(n, P) for n, P, *_ in voor]]
+        if bek: onder = s.onderlangs(V, bek[0]).intersection(s.voorbij(V, bek[3]).symmetric_difference(vh([(0, -4), (0, 4), (9, 4), (9, -4)])) if len(bek) > 3 else vh([(0, -4), (0, 4), (9, 4), (9, -4)])); D += [('bekv', onder.intersection(dv)), ('bekm', onder.intersection(dm).difference(dv)), ('beka', onder.difference(dm))]
+        bmp = s.voorbij(V, 'bv'); D += [('dorpel', s.onderlangs(V, 'dorp').difference(bmp)), ('deurv', dm.difference(dv)), ('deura', s.voorbij(V, 'dm', achter=True)), ('scherm', dv.difference(bmp))]
+        s.q = q = s.verdeel(V, zone, D, naad, open_=[zy(kv), zy(ka)]); fl = lambda S, y: [boogrug(s, y, s.rw, *flens)(S)] if flens else []; s.flens = fl; g = [s.greep(V, *a, mat=greepmat) for a in grepen]; vw = list(vouw)
+        s.verf(V, q[''], stap=(.07, .07), o=Relief(*vw), diep=.03); s.verf(V, q['scherm'], o=Relief(*fl(V, ax), *vw), stap=(.09, .08), diep=.03); s.verf(V, q['deurv'], o=Relief(*g[:1], *vw), stap=(.12, .08), diep=.03); s.verf(V, q['deura'], o=Relief(*g[1:], *fl(V, -ax), *vw), stap=(.12, .08), diep=.03)
+        m, k = dorpel or (PAINT, {}); (s.verf if m == PAINT else lambda S, P, **k: s.bij(S, P, m, **k))(V, q['dorpel'], **{**dict(stap=(.16, .06), diep=.04), **k})
+        if bek: [s.bij(V, q[n], bek[1], **{**dict(stap=(.14, .06), rnd=.003), **bek[2]}) for n in ('bekv', 'bekm', 'beka')]
+        s.delen(V, voor); s.ramen(s.yz('dlo'), stijlen, chroom, sier, IN)
+    def boven(s, zone, IN, dak=None, ribben=(), ruitrand=.030, wissers=(), kapmat=PAINT, dakmat=PAINT, extra=()):
+        """motorkap, voorruit, paravan en dak; dak = [(x, y)] zijrand van het dakpaneel"""
+        T = s.T; ka, ru = s.l('kapa'), s.l('ruit'); n = int(np.argmax(ru[:, 0] + (ru[:, 1] > ru[:, 1].mean()) * .3)); kap = s.p(T, 'kap', ka[::-1]); ruit = s.p(T, 'ruit', r=.02); cowl = s.p(T, ka, ru[:n + 1][::-1]); D = [('kap', kap), ('ruit', ruit), ('cowl', cowl), *[(m, P) for m, P, *_ in extra]]
+        if dak: D.append(('dak', s.om(T, 'b', dak)))
+        s.q = q = s.verdeel(T, zone, D); s.verf(T, q['kap'], o=Relief(*ribben), stap=(.10, .10), diep=.03, mat=kapmat); s.bij(T, q['cowl'], BLACK, o=-.010, stap=(.2, .1)); s.verf(T, q[''], stap=(fijn(.022, .045, .09), .09))
+        if dak: s.verf(T, q['dak'], stap=(.16, .18), mat=dakmat)
+        r_ = krimp(q['ruit'], ruitrand); s.bij(T, q['ruit'].difference(r_), GLANS, o=-.002, stap=(.1, .1)); s.glas(T, r_, None, IN, o=-.002, stap=(.12, .12)); s.delen(T, extra)
+        if Q.fijn == 2: [s.wisser(a, b) for a, b in wissers]
+    def achterkant(s, zone, delen_, IN, ruit='ruita', rand_=.022, diep=.0, klep='klep', bump='bump', vouw=(), klepvouw=(), kleprnd=.004, glasmat=GLANS, onder=None):
+        """delen_: lampen, balken, reflectoren enz. (gaan voor de klep); ruit = achterruit met zwarte rand"""
+        B, ax = s.A, s.ax; za = lambda P: s.om(B, 'z', P); ka = s.boogvorm(-ax); K = s.K; z = s.onder; D = [('ka', za(ka)), ('dlo', za(s.dl)), *[(n, P) for n, P, *_ in delen_]]
+        if ruit: D.append(('ruita', s.p(B, ruit, r=.012)))
+        if klep: D.append(('klep', s.p(B, klep, r=.012)))
+        if bump: b = s.l(bump); na = float(K.kont(np.array([z]))[0]) + .30; D.append(('bump', B.vorm(np.concatenate([s.dicht(b), K.zijde([(b[-1, 1], b[-1, 2]), (b[-1, 1], z), (na, z)], .03), K.achteraan([(float(K.X(np.array([na]), np.array([z]))[0]) * .9, z), (0, z)], .03)])).buffer(0)))
+        s.q = q = s.verdeel(B, zone, D, open_=[za(ka)], achter=.055); fl = s.flens(B, -ax); s.verf(B, q[''], o=Relief(*fl, *vouw), stap=(.08, .08), diep=.03)
+        if klep: s.verf(B, q['klep'], o=Relief(*klepvouw), stap=(.08, .06), rnd=kleprnd, diep=.03)
+        if bump: s.verf(B, q['bump'], o=Relief(*fl, *vouw), stap=(.06, .06), rnd=.004, diep=.03)
+        s.delen(B, delen_)
+        if ruit: r_ = krimp(q['ruita'], rand_); s.bij(B, q['ruita'].difference(r_), glasmat, o=-diep, stap=(.08, .08), diep=.03); s.glas(B, r_, None, IN, o=-diep - .001, stap=(.10, .10))
+    def bodem(s, z=.23, x=.70): K = s.K; q = np.array([z + .03]); super().bodem(z, float(K.kont(q)[0]) + .12, float(K.neus(q)[0]) - .14, x)
+    def licht(s, S, n, mat, o=.002, col=None, in_=None, r=0., fijn_=0, **k):
+        """lampdeel zonder dikte; in_ = binnen deze vorm houden"""
+        if Q.fijn < fijn_: return
+        P = n if hasattr(n, 'geom_type') else s.p(S, *(n if isinstance(n, tuple) else (n,)), r=r); P = P.intersection(in_) if in_ is not None else P; s.bij(S, P, mat, **{**dict(o=o, wanden=False, stap=(.12, .10), col=col), **k})

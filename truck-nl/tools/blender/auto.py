@@ -140,8 +140,8 @@ class Auto:
         z = s.rw if z is None else z; n = fijn(14, 9, 5); a0 = -math.asin(min(.95, (z - .20) / r)); t = np.linspace(a0, math.pi - a0, n + 1); P = np.column_stack([y + r * np.cos(t), z + r * np.sin(t)]); xb = s.K.zijde(np.column_stack([P[:, 0], np.maximum(P[:, 1], .2)]), None)[:, 0] - .012
         for g in (1, -1): s.m.grid([[(g * x_in, p[0], p[1]) for p in P], [(g * b, p[0], p[1]) for p, b in zip(P, xb)]], mat, flip=g < 0); s.m.poly([(g * x_in, *p) for p in P][::g], mat)
     def bodem(s, z=.23, y0=None, y1=None, x=.70):
-        a = s.rw + .09; h = s.wb / 2; s.m.box((x * 2, 2 * h - 2 * a, .06), (0, 0, z + .03), CHASSIS); y0 = y0 or -h - .75; y1 = y1 or h + .62; s.m.box((1.04, 2 * a, .30), (0, h, z + .20), CHASSIS); s.m.box((1.04, 2 * a, .30), (0, -h, z + .20), CHASSIS); s.m.box((1.30, y1 - h - a + .02, .05), (0, (y1 + h + a) / 2, z + .045), CHASSIS); s.m.box((1.30, -h - a - y0 + .02, .05), (0, (y0 - h - a) / 2, z + .06), CHASSIS)
-    def zwaailicht(s, y, z, b=1.24, d=.27, h=.075, mat=BLUE, midden=(.30, TAIL, (.75, .6, .6))):
+        a = s.rw + .09; h = s.wb / 2; s.m.box((x * 2, 2 * h - 2 * a, .06), (0, 0, z + .03), CHASSIS); y0 = y0 or -h - .75; y1 = y1 or h + .62; s.m.box((1.04, 2 * a, .30), (0, h, z + .20), CHASSIS); s.m.box((1.04, 2 * a, .30), (0, -h, z + .20), CHASSIS); [s.m.box((min(1.30, x * 1.86), l, .05), (0, c, z + e), CHASSIS) for l, c, e in ((y1 - h - a + .02, (y1 + h + a) / 2, .045), (-h - a - y0 + .02, (y0 - h - a) / 2, .06)) if l > .05]
+    def zwaailicht(s, y, z, b=1.24, d=.27, h=.075, mat=BLUE, midden=(.30, PAINT2, (.72, .035, .025))):
         """lichtbalk: heldere kappen met de lampen erin, met een rood middendeel"""
         s.m.box((b * .86, d * .72, .030), (0, y, z - .012), CHASSIS); s.m.box((b, d, .018), (0, y, z + .012), BLACK, bevel=.006); w = (b - midden[0]) / 2
         for g in (1, -1): s.m.box((w - .004, d, h - .02), (g * (midden[0] + w) / 2, y, z + .02 + h / 2 - .01), LENS, bevel=.016, seg=2, col=(.80, .82, .86)); [s.m.box((w * .80, .012, h * .34), (g * (midden[0] + w) / 2, y + q * (d / 2 + .001), z + .045), mat, bevel=.002, col=(.2, .2, .2)) for q in (1, -1)]; s.m.box((.012, d * .7, h * .34), (g * (b / 2 + .001), y, z + .045), mat, bevel=.002, col=(.2, .2, .2))
@@ -165,7 +165,7 @@ class Auto:
     def wisser(s, a, b, S=None, r=.007):
         """wisserblad van a naar b (bovenaanzicht) op de voorruit"""
         n = 7; P = [(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n) for i in range(n + 1)]; q = s.K.bovenop(P, None); N = np.array([0, .45, .89]); s.m.tube([tuple(p + N * .009) for p in q], r, BLACK, 4)
-    def wiel(s, y, x, w, velg, spaken, dis=None, op=(), mat=ALU, naaf=.034, schijf=.165, band=None, kleur=None, achter=BLACK, lip=.010, logo=None, dik=.032, rond_=0.):
+    def wiel(s, y, x, w, velg, spaken, dis=None, op=(), mat=ALU, naaf=.034, schijf=.165, band=None, kleur=None, achter=BLACK, lip=.010, naafmat=None, logo=None, dik=.032, rond_=0.):
         """x: buitenkant band, w: bandbreedte, velg: straal van de velg, spaken: vorm met straal 1 = velg, dis(r): hoe diep de velg ligt op relatieve straal r"""
         r = s.rw; dis = dis or (lambda q: .012 + .030 * (1 - q) ** 1.5); sg = fijn(40, 24, 14)
         for zij_ in (1, -1):
@@ -174,7 +174,7 @@ class Auto:
             m.lathe([(velg + .003, W * .86), (velg - .004, W * .90), (velg - lip, W - .010 - dis(1.)), (velg - lip - .004, W * .30), (velg - .03, -W * .5), (.05, -W * .55)], (0, 0, 0), [mat, mat, mat, achter, achter], sg, 'X', cap=False)
             if Q.fijn:
                 if schijf: m.lathe([(schijf, W * .02), (schijf, W * .10), (.075, W * .10), (.07, W * .30), (.001, W * .30)], (0, 0, 0), METAL, sg // 2, 'X', cap=False)
-                P = affinity.scale(spaken, velg - lip * .6, velg - lip * .6, origin=(0, 0)).buffer(0).simplify(fijn(.0008, .002, .01)); plaat(n, S, P, mat, diep=dik, stap=(.13, .13), col=kleur); plaat(n, S, Point(0, 0).buffer(naaf, 4), GLANS if mat != GLANS else ALU, o=.002, diep=.012, stap=(.2, .2))
+                P = affinity.scale(spaken, velg - lip * .6, velg - lip * .6, origin=(0, 0)).buffer(0).simplify(fijn(.0008, .002, .01)); plaat(n, S, P, mat, diep=dik, stap=(.13, .13), col=kleur); plaat(n, S, Point(0, 0).buffer(naaf, 4), naafmat or (GLANS if mat != GLANS else ALU), o=.002, diep=.012, stap=(.2, .2))
                 for g_, m_, o_ in op: plaat(n, S, affinity.scale(g_, velg - lip * .6, velg - lip * .6, origin=(0, 0)).buffer(0).simplify(fijn(.0008, .002, .01)), m_, o=o_, diep=.012, stap=(.13, .13), wanden=Q.fijn == 2)
                 if logo is not None and Q.fijn == 2: plaat(n, S, affinity.scale(logo, naaf * 1.5, naaf * 1.5, origin=(0, 0)), CHROME, o=.0035, diep=.001, stap=(.05, .05))
             else: m.lathe([(velg - lip, W - .012), (.001, W - .030)], (0, 0, 0), mat, sg, 'X', cap=False, col=(.55, .55, .56))
