@@ -74,7 +74,7 @@ Alle partners staan in `public/partners.json`: verzekering, banden, truckwash en
 - `status: "demo"` laat overal in het spel het label "Conceptvoorbeeld" zien. Zet hem op `"actief"` als er een overeenkomst is.
 - `aan: false` haalt een partner uit het spel. Er komt dan een neutrale aanbieder voor in de plaats.
 
-Er is nog met geen enkele partner een overeenkomst. Regel vóór een openbare lancering toestemming voor de merknamen, de logo's en de bedrijfsnamen.
+Er is nog met geen enkele partner een overeenkomst. Regel vóór een openbare lancering toestemming voor de merknamen, de logo's en de bedrijfsnamen. Dat geldt ook voor de automerken in het verkeer en voor de huisstijl van de politie.
 
 ## Wat is echt en wat niet
 
@@ -83,6 +83,15 @@ Er is nog met geen enkele partner een overeenkomst. Regel vóór een openbare la
 - Verzonnen: vrachtprijzen, polissen, voorwaarden en het rijgedrag van het verkeer.
 
 Van de trucks is nu de nieuwe DAF XF klaar. Andere merken volgen.
+
+Deze voertuigen in het verkeer zijn opgemeten uit foto's van het echte model:
+
+- Auto's: Kia Picanto, Toyota Yaris, Toyota Yaris Cross, Toyota Corolla Touring Sports, Škoda Enyaq
+- Bestelbus: Toyota Proace
+- Motor: BMW R 1250 RT
+- Politie: Škoda Enyaq en BMW R 1250 RT-P
+
+De grote bestelwagen, de bakwagen, de ambulance, de wagen van Rijkswaterstaat en de bus zijn nog algemene modellen zonder merk. Hoe vaak een model voorbijkomt, volgt de aantallen op kenteken uit de open data van de [RDW](https://opendata.rdw.nl/).
 
 ## Tests
 
@@ -114,5 +123,5 @@ De luchtfoto's van PDOK zijn alleen gebruikt om de wegen te controleren. Ze zitt
 Beeld:
 
 - Luchten, asfalt, gras, stenen, leer en andere materialen: scans en foto's van [ambientCG](https://ambientcg.com/) en [Poly Haven](https://polyhaven.com/), vrij te gebruiken onder [CC0 1.0](https://docs.ambientcg.com/license/)
-- Het interieur van de DAF XF is zelf gemodelleerd en opgemeten uit persfoto's van DAF. De foto's zelf zitten niet in het spel.
+- De DAF XF, de auto's en de motoren zijn zelf gemodelleerd en opgemeten uit foto's van de fabrikanten en uit nieuwsfoto's. De foto's zelf zitten niet in het spel.
 - Lettertypen: Overpass, Overpass Mono en Michroma, onder de SIL Open Font License

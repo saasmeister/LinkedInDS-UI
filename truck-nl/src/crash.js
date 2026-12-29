@@ -1,14 +1,14 @@
 // Aanrijdingen: met verkeer, met voorwerpen op de weg, met rails en gebouwen. Bepaalt schade en wie er schuld heeft.
 // Een zachte tik handelt dit bestand zelf af. Bij een echte klap neemt wrak.js het over en volgt het verslag als alles stilstaat.
 import { overlap } from './traffic.js';
-import { WAGENS, isPol } from './wagens.js';
+import { WAGENS, isPol, isMoto } from './wagens.js';
 const { cos, sin, abs, hypot, min, max, sqrt } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const MASSA = { moto: 260, fiets: 95, van: 2600, bakwagen: 7000, rigid: 13000, bus: 14000, agri: 7500, ambulance: 4200, politie: 1900, suv: 2100 };
 const NAAM = { moto: 'een motorrijder', fiets: 'een fietser', van: 'een bestelbus', bigvan: 'een bestelbus', rigid: 'een vrachtwagen', bus: 'een bus', agri: 'een trekker', ambulance: 'een ambulance', politie: 'een politieauto', rws: 'een wagen van Rijkswaterstaat' };
 const VAST = { gebouw: 'een gebouw', boom: 'een boom', oplegger: 'een geparkeerde oplegger', paal: 'een lantaarnpaal', bord: 'een verkeersbord', portaal: 'een portaal boven de weg', licht: 'een verkeerslicht', flits: 'een flitspaal', hecto: 'een bermpaaltje', hek: 'een hek', wagen: 'een geparkeerde auto' }, HERSTELT = { hecto: 90, boom: 950, paal: 2600, bord: 480, portaal: 24000, licht: 7200, flits: 42000, hek: 400, wagen: 6500, oplegger: 9000 };
 /** vanaf dit snelheidsverschil (m/s) neemt de natuurkunde het over */
 export const HARD = 3.4;
-const naam = v => v.art ? 'een vrachtwagen' : isPol(v.k) ? 'een politieauto' : WAGENS[v.k] ? 'een ' + WAGENS[v.k].naam : NAAM[v.k] || 'een auto', groot = s => s[0].toUpperCase() + s.slice(1), som = L => L.length < 2 ? L[0] || '' : `${L.slice(0, -1).join(', ')} en ${L[L.length - 1]}`;
+const naam = v => v.art ? 'een vrachtwagen' : isPol(v.k) ? (isMoto(v.k) ? 'een motoragent' : 'een politieauto') : isMoto(v.k) ? NAAM.moto : WAGENS[v.k] ? 'een ' + WAGENS[v.k].naam : NAAM[v.k] || 'een auto', groot = s => s[0].toUpperCase() + s.slice(1), som = L => L.length < 2 ? L[0] || '' : `${L.slice(0, -1).join(', ')} en ${L[L.length - 1]}`;
 export class Botsing {
   /** T: verkeer, W: wrakken */
   constructor(T, W = null) { this.T = T; this.W = W; this.u = []; this.open = null; this.t = 0; this.k = null; }
@@ -19,7 +19,7 @@ export class Botsing {
       const nx = cos(b.a), ny = sin(b.a), dv = cos(v.h), ev = sin(v.h), M2 = v.art ? 32000 : WAGENS[v.k]?.kg || MASSA[v.k] || 1450, rel = (fx * P.v - dv * v.v) * nx + (fy * P.v - ev * v.v) * ny, nf = nx * fx + ny * fy, snij = T.t - (v.wis ?? -99) < 2.6, achter = nf < -.4 || bi === 1 && rel > 0 && (dv * nx + ev * ny) * v.v < -1 && abs(P.v) < v.v, schuld = !(achter || snij || v.d && v.brutaal && v.v > abs(P.v) + 3);
       if (W && rel > HARD) { W.neemTruck(); W.neem(v); W.vers = true; this._noteer(P, v, rel, schuld); T.E?.raak(v); break; }
       const vast = v.stat || v.wr ? 0 : 1, sh = clamp(M1 / (M1 + M2), .1, .95) * vast; if (bi === 0) { P.x -= nx * b.d * (1 - sh); P.y -= ny * b.d * (1 - sh); } if (vast) { const al = nx * dv + ny * ev, la = nx * ev - ny * dv; v.s = clamp(v.s + v.d * al * b.d * sh, .1, T.G.len[v.e] - .1); v.off = clamp((v.off || 0) + la * b.d * sh, -3.5, 3.5); if (rel > 0) v.v = max(0, v.v + rel * al * sh * 1.1); }
-      if (rel > 0) P.v -= clamp(rel * nf * (1 - M1 / (M1 + M2)) * 1.1, -abs(P.v), abs(P.v)); if (v.raakT !== undefined && T.t - v.raakT < 4) { v.raakT = T.t; continue; } v.raakT = T.t; if (rel < .9 || v.wr) continue; const q = rel * sqrt(M2 / (M2 + 8000)), sev = clamp((q - .5) / 15, 0, 1) ** 1.15; v.crash = T.t + 18 + sev * 30; v.hz ||= () => {}; v.vx = 0; v.ind = 3; T.E?.raak(v); const klein = v.k === 'fiets' || v.k === 'moto';
+      if (rel > 0) P.v -= clamp(rel * nf * (1 - M1 / (M1 + M2)) * 1.1, -abs(P.v), abs(P.v)); if (v.raakT !== undefined && T.t - v.raakT < 4) { v.raakT = T.t; continue; } v.raakT = T.t; if (rel < .9 || v.wr) continue; const q = rel * sqrt(M2 / (M2 + 8000)), sev = clamp((q - .5) / 15, 0, 1) ** 1.15; v.crash = T.t + 18 + sev * 30; v.hz ||= () => {}; v.vx = 0; v.ind = 3; T.E?.raak(v); const klein = v.k === 'fiets' || isMoto(v.k);
       u.push({ t: 'verkeer', v, dv: rel, sev, schuld, klein, naam: naam(v), derden: schuld ? min(48000, 280 + rel * rel * (M2 > 5000 ? 85 : 42) * (klein ? 2.4 : 1)) : 0, schade: { cabine: bi || nf < .3 ? sev * .3 : sev * .85, chassis: sev * .45, motor: nf > .5 && sev > .35 ? (sev - .35) * .6 : 0, lading: sev * (bi ? .6 : .35), wond: sev > .5 ? sev : 0 } }); if (rel > 2.2) this.open = { x: P.x, y: P.y, stil: 0, v, t: 0, schuld }; }
     // voorwerpen
     const E = T.E; if (E) for (const p of E.props) { if (p.weg || p.bord && p.plat || abs(p.x - P.x) > 22 || abs(p.y - P.y) > 22 || abs(p.z - P.z) > 2.5) continue; const R = p.k === 'pijlwagen' ? .95 : p.k === 'kegel' ? .16 : p.dier ? .4 : .42; for (const [i, [cx, cy, a, f0, f1, w]] of OB.entries()) { const dx = p.x - cx, dy = p.y - cy, c = cos(a), s = sin(a), U = dx * c + dy * s, W = -dx * s + dy * c; if (U < f0 - R || U > f1 + R || abs(W) > w + R) continue; const dv = abs(P.v); if (dv < .4) break; if (p.k === 'pijlwagen') { const nog = T.t - (p.raakT ?? -99) < 5; p.raakT = T.t; if (nog) { P.v *= .8; break; } }
@@ -30,7 +30,7 @@ export class Botsing {
   }
   // ---------- zware klap: eerst laten uitrazen, dan het verslag ----------
   _begin(P) { return this.k ||= { t: 0, na: 0, V: new Map(), vast: [], rail: 0, muur: 0, schaar: 0, door: 0, dv: 0 }; }
-  _noteer(P, v, rel, schuld) { const k = this._begin(P); if (!k.V.has(v)) k.V.set(v, { rel, schuld, klein: v.k === 'fiets' || v.k === 'moto' }); k.dv = max(k.dv, rel); }
+  _noteer(P, v, rel, schuld) { const k = this._begin(P); if (!k.V.has(v)) k.V.set(v, { rel, schuld, klein: v.k === 'fiets' || isMoto(v.k) }); k.dv = max(k.dv, rel); }
   /** na W.step: gebeurtenissen verzamelen; geeft het verslag zodra alles stilstaat */
   zwaar(dt, P) {
     const W = this.W; for (const e of W.ev) { if (e.t === 'erbij' && e.l.speler) { this._noteer(P, e.v, hypot(cos(e.v.h) * e.v.v - e.l.vx, sin(e.v.h) * e.v.v - e.l.vy), abs(P.v) > e.v.v); this.T.E?.raak(e.v); } if (!(e.A?.speler || e.B?.speler)) continue; const k = W.eigen?.gemeld ? null : this._begin(P); if (!k) continue; const o = e.A.speler ? e.B : e.A; if (e.t === 'raak') { k.dv = max(k.dv, e.v); if (o?.vast) { if (!o.breek) k.vast.push(o.b.k); } else if (o?.v && !k.V.has(o.v)) this._noteer(P, o.v, e.v, true); } else if (e.t === 'rail') { k.dv = max(k.dv, e.v); if (e.b === 2) k.muur = max(k.muur, e.v); else k.rail = max(k.rail, e.v); } else if (e.t === 'omver') k.vast.push(e.k); else if (e.t === 'schaar') k.schaar = 1; else if (e.t === 'doorbraak') k.door = 1; }

@@ -6,12 +6,12 @@ from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree
 from huid import Q
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'); ASSETS = os.path.join(ROOT, 'public', 'assets')
-NAMES = ('PAINT PAINT2 GLASS BLACK RUBBER CHROME ALU HEAD TAIL IND_L IND_R DRL PLATE INT_D INT_L CHASSIS GAUGE NAV TARP LIVERY BLUE ORANGE REFL MIRROR VCOL WHITE METAL LEATHER GRILLE REVERSE LOGO MATT GLANS LENS').split()
+NAMES = ('PAINT PAINT2 GLASS BLACK RUBBER CHROME ALU HEAD TAIL IND_L IND_R DRL PLATE INT_D INT_L CHASSIS GAUGE NAV TARP LIVERY BLUE ORANGE REFL MIRROR VCOL WHITE METAL LEATHER GRILLE REVERSE LOGO MATT GLANS LENS STOF PLAATM').split()
 for i, n in enumerate(NAMES): globals()[n] = i
 PREVIEW = {PAINT: ((.02, .11, .32), .22, .2), PAINT2: ((.75, .75, .72), .3, 0), GLASS: ((.015, .02, .025), .03, .3), BLACK: ((.018, .018, .02), .55, 0), RUBBER: ((.012, .012, .012), .85, 0), CHROME: ((.85, .86, .88), .08, 1), ALU: ((.62, .63, .65), .3, 1),
   HEAD: ((.9, .92, .95), .05, .1), TAIL: ((.45, .01, .01), .15, 0), IND_L: ((.8, .25, .01), .2, 0), IND_R: ((.8, .25, .01), .2, 0), DRL: ((.95, .97, 1), .1, 0), PLATE: ((.9, .62, .02), .5, 0), INT_D: ((.03, .03, .034), .7, 0), INT_L: ((.24, .22, .2), .8, 0),
   CHASSIS: ((.035, .037, .04), .5, .3), GAUGE: ((.01, .02, .03), .2, 0), NAV: ((.02, .04, .06), .15, 0), TARP: ((.72, .72, .7), .5, 0), LIVERY: ((.85, .85, .86), .3, 0), BLUE: ((.01, .06, .6), .1, 0), ORANGE: ((.9, .3, .01), .15, 0), REFL: ((.85, .8, .3), .3, 0), MIRROR: ((.9, .9, .9), .02, 1),
-  VCOL: ((.5, .5, .5), .7, 0), WHITE: ((.8, .8, .8), .4, 0), METAL: ((.3, .31, .33), .4, .9), LEATHER: ((.09, .035, .015), .5, 0), GRILLE: ((.012, .012, .014), .3, .3), REVERSE: ((.8, .8, .8), .2, 0), LOGO: ((.8, .8, .82), .1, 1), MATT: ((.08, .08, .085), .9, 0), GLANS: ((.010, .011, .013), .07, 0), LENS: ((.80, .82, .85), .10, .55)}
+  VCOL: ((.5, .5, .5), .7, 0), WHITE: ((.8, .8, .8), .4, 0), METAL: ((.3, .31, .33), .4, .9), LEATHER: ((.09, .035, .015), .5, 0), GRILLE: ((.012, .012, .014), .3, .3), REVERSE: ((.8, .8, .8), .2, 0), LOGO: ((.8, .8, .82), .1, 1), MATT: ((.08, .08, .085), .9, 0), GLANS: ((.010, .011, .013), .07, 0), LENS: ((.80, .82, .85), .10, .55), STOF: ((.5, .5, .5), .9, 0), PLAATM: ((.9, .62, .02), .5, 0)}
 
 class M:
     """Mesh in opbouw."""

@@ -3,7 +3,7 @@
 // Staat los van het beeld, zodat het ook zonder 3D te testen is. Plaats in RD-meters; eigen assen: f vooruit, l naar links.
 import { TRAILER, KP, LT, LB, DIM, wrap } from './drive.js';
 import { TYPE } from './traffic.js';
-import { WAGENS } from './wagens.js';
+import { WAGENS, isMoto } from './wagens.js';
 const { sin, cos, abs, min, max, hypot, sign, atan, atan2, exp, sqrt, ceil, floor, PI } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v, g = 9.81;
 export const STAP = 1 / 240;
 
@@ -23,7 +23,7 @@ const VORM = {
   hatch: [1350, 1.48, .54, .76, 'auto'], estate: [1560, 1.50, .55, .78, 'auto'], ev: [1980, 1.52, .50, .80, 'auto'], suv: [1950, 1.70, .68, .80, 'auto'], mini: [1080, 1.50, .55, .70, 'auto'], van: [2500, 2.0, .86, .82, 'auto'], bigvan: [3000, 2.7, 1.02, .85, 'auto'],
   politie: [1900, 1.55, .55, .78, 'auto'], rws: [2500, 2.1, .86, .82, 'auto'], ambulance: [4200, 2.8, 1.1, .85, 'auto'], bus: [14000, 3.1, 1.2, 1.02, 'bus'], moto: [260, 1.45, .62, .16, 'licht'], fiets: [95, 1.7, .95, .10, 'licht'], agri: [7500, 2.8, 1.1, .85, 'bus'], rigid: [13500, 3.7, 1.45, .98, 'trekker'], caravan: [1300, 2.5, .95, .85, 'licht'],
 };
-for (const k in WAGENS) { const W = WAGENS[k], H = W.H; VORM[k] = [W.kg, H, H * (H < 1.55 ? .365 : H < 1.78 ? .385 : .43), W.w / 2 * .85, 'auto']; }
+for (const k in WAGENS) { const W = WAGENS[k], H = W.H; VORM[k] = W.moto ? [W.kg, 1.45, .60, .16, 'licht'] : [W.kg, H, H * (H < 1.55 ? .365 : H < 1.78 ? .385 : .43), W.w / 2 * .85, 'auto']; }
 let nr = 1;
 /** vaste naam van een stuk vangrail */
 export const sleutel = (x0, y0, x1) => Math.round(x0 * 10) + '_' + Math.round(y0 * 10) + '_' + Math.round(x1 * 10);
@@ -94,7 +94,7 @@ export class Wrak {
   }
   /** weggebruiker losmaken van zijn rijstrook */
   neem(v) {
-    if (v.wr) return v.wr; const T = v.art ? TYPE.truck : TYPE[v.k] || TYPE.hatch, V = VORM[v.k] || VORM.hatch, vx = v.v; let A, B = null; if (v.art) { A = new Lijf({ k: v.k, m: 7900, cg: 2.35, r0: -.95, r1: v.f, hb: 1.27, H: 3.9, hc: 1.0, bt: 1.0, onder: .32, zone: ZONE.trekker, assen: [[LB, .45, 1], [0, .55, 0]] }); const mo = 6900 + (4000 + ((v.id * 7919) % 97) / 97 * 18000); B = new Lijf({ ...hoog(v.tk), k: v.tk, m: mo, cg: -6, r0: v.tk === 'berg' ? -5.2 : -12.2, r1: 1.42, hb: 1.28, H: 4, hc: 1.65, bt: .97, onder: .45, zone: ZONE.bak, assen: [[-LT, .72, 0]] }); A.druk = mo * .28; } else { const tow = v.tk ? 6.1 : 0; A = new Lijf({ k: v.k, m: V[0], cg: V[4] === 'auto' ? .08 : 0, r0: -v.b + tow, r1: v.f, hb: v.w / 2, H: V[1], hc: V[2], bt: V[3], onder: v.k === 'moto' || v.k === 'fiets' ? .1 : .26, zone: ZONE[V[4]] }); if (v.tk) B = new Lijf({ k: v.tk, m: 1300, cg: 0, r0: -2.5, r1: 2.6, hb: 1.12, H: 2.5, hc: .95, bt: .9, zone: ZONE.licht, assen: [[0, 1, 0]] }); }
+    if (v.wr) return v.wr; const T = v.art ? TYPE.truck : TYPE[v.k] || TYPE.hatch, V = VORM[v.k] || VORM.hatch, vx = v.v; let A, B = null; if (v.art) { A = new Lijf({ k: v.k, m: 7900, cg: 2.35, r0: -.95, r1: v.f, hb: 1.27, H: 3.9, hc: 1.0, bt: 1.0, onder: .32, zone: ZONE.trekker, assen: [[LB, .45, 1], [0, .55, 0]] }); const mo = 6900 + (4000 + ((v.id * 7919) % 97) / 97 * 18000); B = new Lijf({ ...hoog(v.tk), k: v.tk, m: mo, cg: -6, r0: v.tk === 'berg' ? -5.2 : -12.2, r1: 1.42, hb: 1.28, H: 4, hc: 1.65, bt: .97, onder: .45, zone: ZONE.bak, assen: [[-LT, .72, 0]] }); A.druk = mo * .28; } else { const tow = v.tk ? 6.1 : 0; A = new Lijf({ k: v.k, m: V[0], cg: V[4] === 'auto' ? .08 : 0, r0: -v.b + tow, r1: v.f, hb: v.w / 2, H: V[1], hc: V[2], bt: V[3], onder: isMoto(v.k) || v.k === 'fiets' ? .1 : .26, zone: ZONE[V[4]] }); if (v.tk) B = new Lijf({ k: v.tk, m: 1300, cg: 0, r0: -2.5, r1: 2.6, hb: 1.12, H: 2.5, hc: .95, bt: .9, zone: ZONE.licht, assen: [[0, 1, 0]] }); }
     A.v = v; A.zet(v.x, v.y, v.h, vx, 0); A.z = v.z; A.hel = v.p || 0; A.st = 0; this.L.push(A); if (B) { B.v = v; B.deel = 2; B.zet(v.art ? v.x + cos(v.h) * v.KP : v.ax, v.art ? v.y + sin(v.h) * v.KP : v.ay, v.ta, vx * cos(wrap(v.h - v.ta)), 0); B.z = v.z; B.hel = v.tp || 0; this.L.push(B); this.S.push({ A, fa: v.KP, B, fb: v.art ? 0 : v.LT, max: v.art ? 1.82 : 1.2, T: v.art ? 9e5 : 4e4 }); }
     v.wr = A; v.wr2 = B; v.keep0 = v.keep; v.keep = true; v.hz = null; v.tlane = undefined; v.rem = 0; v.wT = this.t; return A;
   }
