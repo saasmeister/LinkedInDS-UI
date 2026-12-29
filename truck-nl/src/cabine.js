@@ -67,6 +67,8 @@ gRough = ru; gAO = 0.;
   gEm = c * (1. - gMetal) * E + sp + em; }
 diffuseColor.rgb = c;`;
 
+/** de donkere binnenschil achteraan zetten, zodat hij van buitenaf niet getekend hoeft te worden, en stukken buiten de cabine weglaten */
+function schik(I, q, g) { if (!q.huid) return I; const n = I.length / 3, s = new Uint8Array(n), o = new Uint32Array(I.length); let k = 0; for (const [L, v] of [[q.huid, 1], [q.weg, 2]]) for (let i = 0; i < L.length; i += 2) s.fill(v, L[i], L[i] + L[i + 1]); for (const v of [0, 1]) { for (let i = 0; i < n; i++) if (s[i] === v) { o[k++] = I[i * 3]; o[k++] = I[i * 3 + 1]; o[k++] = I[i * 3 + 2]; } if (!v) g.userData.buiten = k; } g.userData.binnen = k; return o.subarray(0, k); }
 const cache = new Map();
 const haal = (u, soort) => fetch(u).then(r => { if (!r.ok) throw Error(u); return r[soort](); });
 /** laadt het interieur één keer en bewaart het */
@@ -74,7 +76,7 @@ function laad(base, naam) {
   if (cache.has(naam)) return cache.get(naam); const D = base + 'int/', p = (async () => {
     const plaat = f => haal(D + f, 'blob').then(b => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })), letter = new FontFace('Michroma', `url(${D}michroma.woff2)`).load().then(f => (self.document?.fonts ?? self.fonts).add(f)).catch(() => {});
     const [h, b, ico, kor] = await Promise.all([haal(D + naam + '.json', 'json'), haal(D + naam + '.bin', 'arrayBuffer'), plaat('iconen.png'), plaat('korrel.webp'), letter]);
-    const A = (a, n, nm) => new T.BufferAttribute(a, n, !!nm), deel = q => { const g = new T.BufferGeometry(), n = q.n, u8 = o => A(new Uint8Array(b, o, n * 4), 4, true); g.setAttribute('position', A(new Float32Array(b, q.p, n * 3), 3)); g.setAttribute('normal', A(new Int16Array(b, q.nr, n * 4), 4, true)); const uv = new Int16Array(b, q.uv, n * 2), U_ = new Float32Array(n * 2); for (let i = 0; i < n * 2; i++) U_[i] = uv[i] / 8191; g.setAttribute('aU', A(U_, 2)); g.setAttribute('aC', u8(q.c)); g.setAttribute('aS', u8(q.s)); q.l.forEach((o, i) => g.setAttribute('l' + i, u8(o))); q.r.forEach((o, i) => g.setAttribute('r' + i, A(new Int8Array(b, o, n * 4), 4, true))); g.setIndex(A(new Uint32Array(b, q.ix, q.t), 1)); return g; };
+    const A = (a, n, nm) => new T.BufferAttribute(a, n, !!nm), deel = q => { const g = new T.BufferGeometry(), n = q.n, u8 = o => A(new Uint8Array(b, o, n * 4), 4, true); g.setAttribute('position', A(new Float32Array(b, q.p, n * 3), 3)); g.setAttribute('normal', A(new Int16Array(b, q.nr, n * 4), 4, true)); const uv = new Int16Array(b, q.uv, n * 2), U_ = new Float32Array(n * 2); for (let i = 0; i < n * 2; i++) U_[i] = uv[i] / 8191; g.setAttribute('aU', A(U_, 2)); g.setAttribute('aC', u8(q.c)); g.setAttribute('aS', u8(q.s)); q.l.forEach((o, i) => g.setAttribute('l' + i, u8(o))); q.r.forEach((o, i) => g.setAttribute('r' + i, A(new Int8Array(b, o, n * 4), 4, true))); g.setIndex(A(schik(new Uint32Array(b, q.ix, q.t), q, g), 1)); return g; };
     const N = h.kubus.n, vl = N * N * 4, ku = new T.CubeTexture([0, 1, 2, 3, 4, 5].map(i => new T.DataTexture(new Uint8Array(b, h.kubus.o + i * vl, vl), N, N))); Object.assign(ku, { generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, needsUpdate: true });
     const L = 512, n = kor.height / L, cv = new OffscreenCanvas(L, L * n), x = cv.getContext('2d', { willReadFrequently: true }); x.globalCompositeOperation = 'copy'; x.drawImage(kor, 0, 0); const kt = new T.DataArrayTexture(new Uint8Array(x.getImageData(0, 0, L, L * n).data.buffer), L, L, n); Object.assign(kt, { format: T.RGBAFormat, wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, generateMipmaps: true, anisotropy: 4, needsUpdate: true });
     const it = new T.Texture(ico); Object.assign(it, { flipY: false, premultiplyAlpha: false, colorSpace: T.SRGBColorSpace, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, anisotropy: 8, needsUpdate: true }); const sch = (h.schaduw || []).map(q => { const g = new T.BufferGeometry(); g.setAttribute('position', A(new Float32Array(b, q.p, q.n * 3), 3)); g.setIndex(A(new Uint32Array(b, q.ix, q.t), 1)); return g; }); return { h, cabine: deel(h.cabine), stuur: deel(h.stuur), sch, ku, kt, it };
@@ -91,6 +93,7 @@ export class Cabine {
   }
   /** M: cabine in de wereld, draai: stand van het stuur in radialen */
   zet(M, draai, lak) {
+    const D_ = this.cab.geometry.userData; if (D_.buiten) this.cab.geometry.setDrawRange(0, V.uIn.value > .5 ? D_.binnen : D_.buiten); // de binnenschil steekt van buiten gezien door het dak
     const u = this.u; u.uKM.value.copy(M); u.uLak.value.setRGB(...lak); _a.makeRotationX(this.hoek).multiply(_b.makeRotationY(draai)).setPosition(this.plek); u.uSM.value.copy(_a); const f = ((draai / (PI / 2)) % 4 + 4) % 4, i = floor(f) % 4, t = f - floor(f), w = [0, 0, 0, 0]; w[i] = 1 - t; w[(i + 1) % 4] += t; u.uSt.value.set(...w);
     _b.multiplyMatrices(M, _a); for (const [m, X] of [[this.cab, M], [this.st, _b], [this.sch[0], M], [this.sch[1], _b]]) { if (!m) continue; m.matrix.copy(X); m.matrixWorld.copy(X); }
   }

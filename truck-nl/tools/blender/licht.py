@@ -174,4 +174,5 @@ def main():
     for g, cel, krimp, romp in ((G2, .042, .020, hp), (S, .010, .004, None)):
         P3, F3 = schaduwnet(g, cel, krimp, romp); a = np.column_stack([P3[:, 0], P3[:, 2], -P3[:, 1]]).astype('<f4').tobytes(); b = F3.astype('<u4').tobytes(); H['schaduw'].append(dict(n=len(P3), t=int(F3.size), p=len(B), ix=len(B) + len(a))); B.extend(a); B.extend(b); print('schaduwnet', len(F3), 'driehoeken', flush=True)
     H['kubus'] = dict(n=M.shape[1], o=len(B), hart=[round(float(x), 3) for x in (HART[0], HART[2], -HART[1])]); MK = np.sqrt(np.clip(M, 0, 1)); MK[..., 3] = np.clip(M[..., 3], 0, 1); B.extend(np.round(MK * 255).astype('u1').tobytes()); H['mat'] = D.NAMEN; open(UIT + '.bin', 'wb').write(bytes(B)); json.dump(H, open(UIT + '.json', 'w'), separators=(',', ':')); print('klaar', round(time.time() - t0, 1), 's', round(len(B) / 1e6, 2), 'MB; gemiddeld licht', E.mean(0).round(4), 'max', E.max(0).round(3), flush=True)
-if __name__ == '__main__': main()
+if __name__ == '__main__':
+    main(); from schil import schil_zoeken; schil_zoeken(UIT)
