@@ -4,7 +4,9 @@
 import * as T from 'three';
 import { surface } from './materials.js';
 import { V } from './models.js';
+import { DU, DEUK, schuif } from './deuk.js';
 import { Schermen } from './daf.js';
+import { Airbag, leesBag } from './airbag.js';
 const { PI, floor } = Math;
 
 // per materiaal: kleur + ruwheid, en metaal, laag van de korrel, herhalingen per meter, diepte van de korrel
@@ -14,16 +16,17 @@ const LAGEN = { leernerf: 0, leer: 1, kunststof: 2, stof: 3, rubber: 4, weefsel:
   ['STOF', .036, .036, .038, .97, 0, 'weefsel', 26, .55], ['GORDIJN', .285, .255, .220, .97, 0, 'stof', 24, .45], ['RUBBER', .022, .022, .023, .82, 0, 'rubber', 11, .8], ['MAT', .026, .026, .027, .90, 0, 'kunststof', 18, .6], ['INZET', .155, .155, .158, .50, 0, 'kunststof', 20, .3],
   ['KNOP', .024, .024, .025, .48, 0, 'kunststof', 24, .25], ['ICOON', .024, .024, .025, .48, 0, 'kunststof', 24, .25], ['KLOK', .002, .002, .003, .11, 0, '', 0, 0], ['SCHERM', .002, .002, .003, .13, 0, '', 0, 0], ['SPIEGEL', .002, .002, .003, .13, 0, '', 0, 0], ['BEELD', .002, .002, .002, .16, 0, '', 0, 0],
   ['ROOD', .55, .02, .015, .33, 0, '', 0, 0], ['STAAL', .50, .50, .51, .28, 1, '', 0, 0], ['STIK', .40, .33, .25, .85, 0, '', 0, 0], ['BIES', .42, .34, .26, .58, 0, 'leer', 9, .6], ['GORDEL', .028, .028, .029, .84, 0, 'weefsel', 40, .6], ['LAMP', .70, .70, .68, .40, 0, '', 0, 0], ['DONKER', .003, .003, .003, .85, 0, '', 0, 0],
-  ['MATRAS', .30, .275, .245, .97, 0, 'weefsel', 20, .5], ['TAFEL', .225, .175, .135, .58, 0, 'leernerf', 15, .60], ['LAK', .5, .5, .5, .28, 0, '', 0, 0], ['RIBBEL', .245, .200, .165, .60, 0, 'kunststof', 22, .25]];
+  ['MATRAS', .30, .275, .245, .97, 0, 'weefsel', 20, .5], ['TAFEL', .225, .175, .135, .58, 0, 'leernerf', 15, .60], ['LAK', .5, .5, .5, .28, 0, '', 0, 0], ['RIBBEL', .245, .200, .165, .60, 0, 'kunststof', 22, .25],
+  ['AIRBAG', .66, .645, .60, .94, 0, 'weefsel', 52, .40]];
 const g1 = v => Number(v).toFixed(5), K = Object.fromEntries(S.map((s, i) => [s[0], i]));
 
 const VHC = stuur => /* glsl */`
 attribute vec4 aC, l0, r0, aS; attribute vec2 aU;
-${stuur ? 'attribute vec4 l1, l2, l3, r1, r2, r3; uniform vec4 uSt; uniform mat4 uSM;' : ''}
-varying vec3 vK; flat varying float vM; varying vec2 vU; varying vec3 vP, vO, vN1, vN0, vR; varying vec4 vL; varying vec2 vS;
+${stuur === 2 ? 'uniform mat4 uSM;' : stuur ? 'attribute vec4 l1, l2, l3, r1, r2, r3; uniform vec4 uSt; uniform mat4 uSM;' : DEUK}
+uniform vec2 uDe; varying vec3 vK; flat varying float vM; varying vec2 vU; varying vec3 vP, vO, vN1, vN0, vR; varying vec4 vL; varying vec2 vS;
 `;
 const VBC = stuur => /* glsl */`vK = aC.rgb; vM = aC.a * 255.; vU = aU; vO = position; vN0 = objectNormal; vS = aS.rg;
-${stuur ? 'vP = (uSM * vec4(position, 1.)).xyz; vN1 = mat3(uSM) * objectNormal; vL = l0 * uSt.x + l1 * uSt.y + l2 * uSt.z + l3 * uSt.w; vR = r0.xyz * uSt.x + r1.xyz * uSt.y + r2.xyz * uSt.z + r3.xyz * uSt.w;' : 'vP = position; vN1 = objectNormal; vL = l0; vR = r0.xyz;'}`;
+${stuur === 2 ? 'vP = (uSM * vec4(position, 1.)).xyz; vN1 = mat3(uSM) * objectNormal; vL = l0; vR = r0.xyz;' : stuur ? 'vP = (uSM * vec4(position, 1.)).xyz; vN1 = mat3(uSM) * objectNormal; vL = l0 * uSt.x + l1 * uSt.y + l2 * uSt.z + l3 * uSt.w; vR = r0.xyz * uSt.x + r1.xyz * uSt.y + r2.xyz * uSt.z + r3.xyz * uSt.w;' : 'vP = position; vN1 = objectNormal; vL = l0; vR = r0.xyz; if (uDe.x > .5) { vec3 d_; transformed = deuk(transformed, uDe.x, uDe.y, d_); }'}`;
 const FHC = stuur => /* glsl */`
 uniform mat4 uKM; uniform highp sampler2DArray uKor; uniform samplerCube uKub; uniform sampler2D uIco, uKlo, uSch, uBee, uMir; uniform vec3 uLak; uniform float uScr, uCab; uniform vec4 uGloed;
 ${stuur ? 'uniform mat4 uSM;' : ''}
@@ -75,28 +78,30 @@ const haal = (u, soort) => fetch(u).then(r => { if (!r.ok) throw Error(u); retur
 function laad(base, naam) {
   if (cache.has(naam)) return cache.get(naam); const D = base + 'int/', p = (async () => {
     const plaat = f => haal(D + f, 'blob').then(b => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })), letter = new FontFace('Michroma', `url(${D}michroma.woff2)`).load().then(f => (self.document?.fonts ?? self.fonts).add(f)).catch(() => {});
-    const [h, b, ico, kor] = await Promise.all([haal(D + naam + '.json', 'json'), haal(D + naam + '.bin', 'arrayBuffer'), plaat('iconen.png'), plaat('korrel.webp'), letter]);
+    const [h, b, ico, kor] = await Promise.all([haal(D + naam + '.json', 'json'), haal(D + naam + '.bin', 'arrayBuffer'), plaat('iconen.png'), plaat('korrel.webp'), letter]), bag = leesBag(await haal(D + 'airbag.bin', 'arrayBuffer').catch(() => null));
     const A = (a, n, nm) => new T.BufferAttribute(a, n, !!nm), deel = q => { const g = new T.BufferGeometry(), n = q.n, u8 = o => A(new Uint8Array(b, o, n * 4), 4, true); g.setAttribute('position', A(new Float32Array(b, q.p, n * 3), 3)); g.setAttribute('normal', A(new Int16Array(b, q.nr, n * 4), 4, true)); const uv = new Int16Array(b, q.uv, n * 2), U_ = new Float32Array(n * 2); for (let i = 0; i < n * 2; i++) U_[i] = uv[i] / 8191; g.setAttribute('aU', A(U_, 2)); g.setAttribute('aC', u8(q.c)); g.setAttribute('aS', u8(q.s)); q.l.forEach((o, i) => g.setAttribute('l' + i, u8(o))); q.r.forEach((o, i) => g.setAttribute('r' + i, A(new Int8Array(b, o, n * 4), 4, true))); g.setIndex(A(schik(new Uint32Array(b, q.ix, q.t), q, g), 1)); return g; };
     const N = h.kubus.n, vl = N * N * 4, ku = new T.CubeTexture([0, 1, 2, 3, 4, 5].map(i => new T.DataTexture(new Uint8Array(b, h.kubus.o + i * vl, vl), N, N))); Object.assign(ku, { generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, needsUpdate: true });
     const L = 512, n = kor.height / L, cv = new OffscreenCanvas(L, L * n), x = cv.getContext('2d', { willReadFrequently: true }); x.globalCompositeOperation = 'copy'; x.drawImage(kor, 0, 0); const kt = new T.DataArrayTexture(new Uint8Array(x.getImageData(0, 0, L, L * n).data.buffer), L, L, n); Object.assign(kt, { format: T.RGBAFormat, wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, generateMipmaps: true, anisotropy: 4, needsUpdate: true });
-    const it = new T.Texture(ico); Object.assign(it, { flipY: false, premultiplyAlpha: false, colorSpace: T.SRGBColorSpace, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, anisotropy: 8, needsUpdate: true }); const sch = (h.schaduw || []).map(q => { const g = new T.BufferGeometry(); g.setAttribute('position', A(new Float32Array(b, q.p, q.n * 3), 3)); g.setIndex(A(new Uint32Array(b, q.ix, q.t), 1)); return g; }); return { h, cabine: deel(h.cabine), stuur: deel(h.stuur), sch, ku, kt, it };
+    const it = new T.Texture(ico); Object.assign(it, { flipY: false, premultiplyAlpha: false, colorSpace: T.SRGBColorSpace, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, anisotropy: 8, needsUpdate: true }); const sch = (h.schaduw || []).map(q => { const g = new T.BufferGeometry(); g.setAttribute('position', A(new Float32Array(b, q.p, q.n * 3), 3)); g.setIndex(A(new Uint32Array(b, q.ix, q.t), 1)); return g; }); return { h, bag, cabine: deel(h.cabine), stuur: deel(h.stuur), sch, ku, kt, it };
   })(); cache.set(naam, p); p.catch(() => cache.delete(naam)); return p;
 }
 const _a = new T.Matrix4(), _b = new T.Matrix4();
 export class Cabine {
   static async maak(scene, base, naam) { return new Cabine(scene, await laad(base, naam)); }
   constructor(scene, d) {
-    this.scene = scene; this.d = d; this.ck = new Schermen(T); const v = x => ({ value: x }); this.u = { uKM: v(new T.Matrix4()), uSM: v(new T.Matrix4()), uSt: v(new T.Vector4(1, 0, 0, 0)), uKor: v(d.kt), uKub: v(d.ku), uIco: v(d.it), uKlo: v(this.ck.gt), uSch: v(this.ck.nt), uBee: v(this.ck.kt), uLak: v(new T.Color(.02, .09, .22)), uGloed: v(new T.Vector4(.05, .085, .14, 0)), uScr: V.uScr, uCab: V.uCab, uMir: V.uMir };
-    const mat = s => surface({ key: 'cabine' + (s ? 'S' : ''), randen: 1, u: this.u, vh: VHC(s), v: VBC(s), fh: FHC(s), f: FC(s) }, { side: T.DoubleSide }), mk = (g, m) => { const q = new T.Mesh(g, m); q.matrixAutoUpdate = q.matrixWorldAutoUpdate = false; q.frustumCulled = false; q.castShadow = false; q.receiveShadow = true; scene.add(q); return q; };
+    this.scene = scene; this.d = d; this.ck = new Schermen(T); const v = x => ({ value: x }); this.u = { uKM: v(new T.Matrix4()), uSM: v(new T.Matrix4()), uSt: v(new T.Vector4(1, 0, 0, 0)), uKor: v(d.kt), uKub: v(d.ku), uIco: v(d.it), uKlo: v(this.ck.gt), uSch: v(this.ck.nt), uBee: v(this.ck.kt), uLak: v(new T.Color(.02, .09, .22)), uDk: DU.uDk, uDe: v(new T.Vector2()), uGloed: v(new T.Vector4(.05, .085, .14, 0)), uScr: V.uScr, uCab: V.uCab, uMir: V.uMir };
+    const mat = this.mat = s => surface({ key: 'cabine' + ['', 'S', 'B'][+s], randen: 1, u: this.u, vh: VHC(s), v: VBC(s), fh: FHC(s), f: FC(s) }, { side: T.DoubleSide }), mk = (g, m) => { const q = new T.Mesh(g, m); q.matrixAutoUpdate = q.matrixWorldAutoUpdate = false; q.frustumCulled = false; q.castShadow = false; q.receiveShadow = true; scene.add(q); return q; };
     this.cab = mk(d.cabine, mat(false)); this.st = mk(d.stuur, mat(true)); this.st.renderOrder = -2; this.cab.renderOrder = -1; // grove dubbelganger die alleen schaduw geeft, anders schijnt de zon dwars door het dashboard
     const sm = this.sm = new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: T.DoubleSide }); this.sch = d.sch.map(g => { const q = new T.Mesh(g, sm); q.matrixAutoUpdate = q.matrixWorldAutoUpdate = false; q.frustumCulled = false; q.castShadow = true; q.renderOrder = -3; scene.add(q); return q; }); this.plek = new T.Vector3(...d.h.stuur.plek); this.hoek = d.h.stuur.hoek;
   }
   /** M: cabine in de wereld, draai: stand van het stuur in radialen */
-  zet(M, draai, lak) {
+  zet(M, draai, lak, dr = 0, ds = 1, D = null) {
     const D_ = this.cab.geometry.userData; if (D_.buiten) this.cab.geometry.setDrawRange(0, V.uIn.value > .5 ? D_.binnen : D_.buiten); // de binnenschil steekt van buiten gezien door het dak
-    const u = this.u; u.uKM.value.copy(M); u.uLak.value.setRGB(...lak); _a.makeRotationX(this.hoek).multiply(_b.makeRotationY(draai)).setPosition(this.plek); u.uSM.value.copy(_a); const f = ((draai / (PI / 2)) % 4 + 4) % 4, i = floor(f) % 4, t = f - floor(f), w = [0, 0, 0, 0]; w[i] = 1 - t; w[(i + 1) % 4] += t; u.uSt.value.set(...w);
+    const u = this.u; u.uKM.value.copy(M); u.uLak.value.setRGB(...lak); _a.makeRotationX(this.hoek).multiply(_b.makeRotationY(draai)).setPosition(this.plek); u.uSM.value.copy(_a); u.uDe.value.set(dr, ds); if (D) { const p = this.plek, [dx, dz] = schuif(D, p.x, p.y, p.z, ds); _a.elements[12] += dx; _a.elements[14] += dz; } for (const m of this.sch) if (m) m.castShadow = !dr || ds < 1; const f = ((draai / (PI / 2)) % 4 + 4) % 4, i = floor(f) % 4, t = f - floor(f), w = [0, 0, 0, 0]; w[i] = 1 - t; w[(i + 1) % 4] += t; u.uSt.value.set(...w);
     _b.multiplyMatrices(M, _a); for (const [m, X] of [[this.cab, M], [this.st, _b], [this.sch[0], M], [this.sch[1], _b]]) { if (!m) continue; m.matrix.copy(X); m.matrixWorld.copy(X); }
   }
+  /** airbag uit het stuur (nu: op dit moment) of weer weg */
+  airbag(aan, nu) { if (!aan) { this.bag?.weg(); this.bag = null; return; } if (!this.d.bag) return; if (!this.bag) { const m = this.mb ||= this.mat(2); m.userData.stof = K.AIRBAG; this.bag = new Airbag(this.d.bag, m); this.scene.add(this.bag.m); } if (nu) this.bag.klap(); }
   zicht(aan) { this.cab.visible = this.st.visible = aan; }
-  weg() { for (const m of [this.cab, this.st, ...this.sch]) { this.scene.remove(m); m.material.dispose(); } this.ck.weg(); }
+  weg() { this.airbag(false); this.mb?.dispose(); for (const m of [this.cab, this.st, ...this.sch]) { this.scene.remove(m); m.material.dispose(); } this.ck.weg(); }
 }

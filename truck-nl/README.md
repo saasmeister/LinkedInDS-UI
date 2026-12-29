@@ -43,6 +43,12 @@ Een gamepad of racestuur werkt ook. Alle toetsen staan in het spel onder Kantoor
 
 Je spel wordt vanzelf bewaard in de browser. Onder Instellingen kun je het ook als bestand opslaan en op een andere computer openen.
 
+## Een ongeluk gehad?
+
+Bij een harde klap zie je de botsing eerst vertraagd. Daarna krijg je een schadeformulier. Kan de truck niet meer rijden, bel dan met E eerst 112 en laat hem bergen. In de werkplaats betaal je het herstel, of je verzekering doet dat. Heb je te weinig geld, dan kan het op rekening.
+
+Het vertraagde beeld zet je uit bij Instellingen.
+
 ## Loopt het niet soepel?
 
 - Zet in de browser hardwareversnelling aan. Zonder videokaart is het spel erg traag, en het menu waarschuwt dan.
@@ -84,7 +90,7 @@ Van de trucks is nu de nieuwe DAF XF klaar. Andere merken volgen.
 npm test
 ```
 
-Dit controleert het wegennet, het rijgedrag van de truck, de bedrijfsvoering en een hele rit zonder beeld.
+Dit controleert het wegennet, het rijgedrag van de truck, botsingen, de bedrijfsvoering en een hele rit zonder beeld.
 
 ## Mappen
 

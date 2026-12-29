@@ -156,7 +156,7 @@ class Relief:
         f, l = q if isinstance(q, tuple) else (q, []); s.f.append(f); s.l += l if isinstance(l, list) else [l]; return s
     def __call__(s, u, v):
         o = s.basis(u, v) if callable(s.basis) else np.full(np.shape(u), float(s.basis))
-        for f in s.f: o = o + f(u, v)
+        for f in s.f if Q.fijn else (): o = o + f(u, v)   # op afstand is het reliëf te klein voor de driehoeken
         return o
 
 # ---------- panelen ----------

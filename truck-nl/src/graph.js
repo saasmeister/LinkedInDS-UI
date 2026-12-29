@@ -2,6 +2,7 @@
 // zodat het asfalt dat je ziet precies het asfalt is waarop gereden wordt.
 // Coördinaten: RD (EPSG:28992) in meters. x = oost, y = noord, z = hoogte (NAP). Gemaakt door tools/wegen.
 // Een weg heeft een vast aantal stroken per richting; dwarsmaten zijn meters rechts van de lijn (gezien van a naar b).
+import { Zoek } from './zoek.js';
 
 export async function gunzip(buf) {
   const u = new Uint8Array(buf);
@@ -185,23 +186,7 @@ export class Graph {
   // --- routeplanning (A*, op reistijd voor een vrachtwagen) ---
   speed(e) { const v = this.lim[e]; return (this.cls[e] === 0 && !this.link[e] ? min(v, 84) : this.link[e] ? min(v, 62) : min(v * .86, 78)) / 3.6; }
   mag(e, d, f, df) { const k = this.node(e, d > 0 ? 1 : 0); return !this.bn[k] || !this.ban.has((2 * e + (d > 0 ? 1 : 0)) * BAN + 2 * f + (df > 0 ? 1 : 0)); }
-  /** van {e,s,d} naar {e,s,d}: lijst {e,d,s0,s1} of null. d = 0: beide richtingen toegestaan.
-      Zoekt over weg plus rijrichting, zodat een combinatie liever even omrijdt dan op een smalle weg te keren. */
-  route(A, B) {
-    const N = 2 * this.E, INF = 1e12, G = this._g ||= new Float64Array(N), prev = this._p ||= new Int32Array(N), seen = this._s ||= new Uint32Array(N), run = this._run = (this._run || 0) + 1, b = this.pos(B.e, B.s, 0, {}), gx = b.x, gy = b.y, hq = [];
-    const push = (f, n) => { let i = hq.length; hq.push([f, n]); while (i) { const p = i - 1 >> 1; if (hq[p][0] <= hq[i][0]) break; [hq[p], hq[i]] = [hq[i], hq[p]]; i = p; } }, pop = () => { const t = hq[0], l = hq.pop(); if (hq.length) { hq[0] = l; let i = 0; for (;;) { let c = 2 * i + 1; if (c >= hq.length) break; if (c + 1 < hq.length && hq[c + 1][0] < hq[c][0]) c++; if (hq[i][0] <= hq[c][0]) break; [hq[c], hq[i]] = [hq[i], hq[c]]; i = c; } } return t; };
-    if (A.e === B.e && (A.d >= 0 && B.s > A.s + 5 && B.d >= 0 || A.d <= 0 && !this.ow[A.e] && B.s < A.s - 5 && B.d <= 0)) { const d = B.s > A.s ? 1 : -1, r = [{ e: A.e, d, s0: A.s, s1: B.s }]; r.time = abs(B.s - A.s) / this.speed(A.e); return r; }
-    // toestand k = 2 * weg + 1 als je van a naar b rijdt; G[k] = tijd tot het einde van die weg
-    const H = k => { const e = k >> 1, i = k & 1 ? this.first[e + 1] - 1 : this.first[e]; return hypot(this.X[i] - gx, this.Y[i] - gy) / 24.5; }, add = (k, g, p) => { if (seen[k] !== run) { seen[k] = run; G[k] = INF; } if (g < G[k]) { G[k] = g; prev[k] = p; push(g + H(k), k); } };
-    const bocht = (e0, i0, e1, i1) => { const [ax, ay] = this.outDir(e0, i0), [bx, by] = this.outDir(e1, i1), t = ax * bx + ay * by; return t > .5 ? t > .85 ? 420 : 60 : t > -.5 ? 6 : 0; }, duur = (e, m) => m / this.speed(e) * (this.hgv[e] ? 4 : 1);   // wegen waar vrachtverkeer niet mag alleen als het echt niet anders kan
-    if (A.d >= 0) add(A.e * 2 + 1, duur(A.e, this.len[A.e] - A.s), -1); if (A.d <= 0 && !this.ow[A.e]) add(A.e * 2, duur(A.e, A.s), -1);
-    const ends = []; if (B.d >= 0) ends.push([this.node(B.e, 0), B.s, 1, 0]); if (B.d <= 0 && !this.ow[B.e]) ends.push([this.node(B.e, 1), this.len[B.e] - B.s, -1, 1]); let T = INF, last = -1, dE = 1;
-    while (hq.length) {
-      const [f, k] = pop(); if (f >= T) break; const g = G[k]; if (f > g + H(k) + 1e-6) continue; const e = k >> 1, i = k & 1, n = this.node(e, i), dood = this.degree(n) === 1, v = this.bn[n], twee = this.degree(n) === 2;
-      for (const [m, r, d, j] of ends) { if (m !== n || e === B.e && j === i && !dood || v && this.ban.has(k * BAN + 2 * B.e + (j ? 0 : 1))) continue; const t = g + duur(B.e, r) + bocht(e, i, B.e, j); if (t < T) { T = t; last = k; dE = d; } }
-      for (let c = this.adj0[n]; c < this.adj0[n + 1]; c++) { const q = this.adj[c], w = q >> 1, j = q & 1; if (j && this.ow[w] || w === e && j === i && !dood || v && this.ban.has(k * BAN + 2 * w + (j ? 0 : 1))) continue; add(w * 2 + (j ? 0 : 1), g + duur(w, this.len[w]) + (twee ? 0 : (this.cls[w] > 1 ? 1.5 : .3) + bocht(e, i, w, j)), k); }
-    }
-    if (last < 0) return null; const r = [{ e: B.e, d: dE, s0: dE > 0 ? 0 : this.len[B.e], s1: B.s }]; for (let k = last; k >= 0; k = prev[k]) { const e = k >> 1, d = k & 1 ? 1 : -1, eerst = prev[k] < 0; r.push({ e, d, s0: eerst ? A.s : d > 0 ? 0 : this.len[e], s1: d > 0 ? this.len[e] : 0 }); } r.reverse(); r.time = T; return r;
-  }
+  /** van {e,s,d} naar {e,s,d}: lijst {e,d,s0,s1} of null. d = 0: beide richtingen toegestaan. marge: zie Zoek */
+  route(A, B, marge = -1) { const z = new Zoek(this, A, B, marge); z.stap(); return z.uit(); }
 }
 export const routeLen = r => r ? r.reduce((a, q) => a + abs(q.s1 - q.s0), 0) : 0;

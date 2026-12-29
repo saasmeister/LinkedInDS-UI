@@ -25,7 +25,7 @@ import { OPEN } from './drive.js';
 import { KLEUR } from './econ.js';
 const { min, max, abs, ceil, exp, round } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 
-const INST0 = { hulp: 1, makkelijk: true, noodrem: true, licht: true, raar: true, kwal: 'auto', fov: 62, mini: false, geluid: true, stem: true, vol: .8, tips: true, cam: 'cabine', cal: null, veeg: !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches, diep: true };
+const INST0 = { hulp: 1, makkelijk: true, noodrem: true, licht: true, raar: true, kwal: 'auto', fov: 62, mini: false, geluid: true, stem: true, vol: .8, tips: true, cam: 'cabine', cal: null, veeg: !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches, diep: true, klap: !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches };
 const VERKEER = { laag: 60, middel: 90, hoog: 110, ultra: 130 }, HULP = ['uit', 'strook houden', 'automatisch rijden'], CAMNAAM = { cabine: 'Cabine', achter: 'Achter de truck', motorkap: 'Voor op de truck', wiel: 'Bij het wiel', langs: 'Langs de weg' };
 /** opleggers van het verkeer: laag 1 tot en met 21 */
 const NAMEN = [null, 'PostNL', 'Albert Heijn', 'Jumbo', 'DHL', 'Lidl', 'bol', 'Action', 'Coolblue', 'IKEA', 'HEMA', 'Heineken', 'Grolsch', 'FrieslandCampina', 'Royal FloraHolland', 'McCain', 'Sligro', 'Wehkamp', 'Zalando', 'PLUS', 'Aldi', 'Nutricia'];
@@ -90,11 +90,41 @@ class App {
   vrij() { return this.stand === 'rijden' && !this.dlg?.open && !this.bezig; }
   beeldje(dt, ms = 0) {
     const { sim, beeld, inv, geluid, rig = this.beeld.rig } = this; if (this.bezig || document.hidden || beeld.weg) return; const vrij = this.vrij(), in_ = inv.lees(dt); if (this.stilNu !== !vrij) { this.stilNu = !vrij; geluid.stil(!vrij); }
-    if (vrij) { beeld.weerNaar(sim); this._stap(dt, in_); if (!this.vrij()) { this._teken(dt); return; } this._kijk(dt); this._teken(dt); if (ms) beeld.meet(ms); this.hud.update(dt, sim, { spring: this._spr(dt), mini: this.inst.mini || rig.cam !== 'cabine' }); geluid.update(dt, sim, { binnen: rig.cam === 'cabine', wind: beeld.sky.w.wind, regen: beeld.sky.w.regen * (1 - beeld.tun), nat: beeld.sky.nat, ut: U.uT.value }); return; }
+    if (vrij) { const f = this._traag(dt), dg = dt * f; beeld.weerNaar(sim); this._stap(dg, in_); this._naKlap(dt); if (!this.vrij()) { this._teken(dg); return; } this._kijk(dt); this._teken(dg); if (ms) beeld.meet(ms); this.hud.update(dt, sim, { spring: this._spr(dt), mini: this.inst.mini || rig.cam !== 'cabine' }); geluid.update(dt, sim, { binnen: rig.cam === 'cabine', wind: beeld.sky.w.wind, regen: beeld.sky.w.regen * (1 - beeld.tun), nat: beeld.sky.nat, ut: U.uT.value }); return; }
     if (this.stand === 'menu' || this.stand === 'nieuw') { if (this.toonkamer) { this._draai(dt); this._teken(dt, 'halfbewolkt', cam => this._opzij(cam)); } else if (this.menu.stap !== 1 || !this.menu.o) { beeld.weerNaar(sim); this._stap(dt, STIL); this._shot(dt); this._teken(dt, 'halfbewolkt'); } if (ms) beeld.meet(ms); return; }
     if (this.nodig) this._teken(0); inv.muis();
   }
   _stap(dt, in_) { const { sim } = this, n = max(1, ceil(dt * 60 - .2)); if (this.inv.in.has('toeter')) sim.horn = max(sim.horn, .12); for (let i = 0; i < n; i++) { sim.step(dt / n, in_); if (sim.uit.length) { for (const m of sim.uit.splice(0)) this._bericht(m); if (this.dlg.open) break; } } if (this.al && !sim.L.pol) { this.al = false; this.hud.alarmeer(); } }
+  // ---------- een harde klap ----------
+  /** vertraagd en van buiten laten zien, daarna terug naar de eigen camera. m: {v snelheidsverschil, x, y, wat} */
+  _inslag(m) {
+    const { sim, beeld: { rig, G } } = this, P = sim.P, K = this.inslag, v = m.v * (m.wat === 'rail' ? 1.35 : 1); this._airbag(m); if (!this.inst.klap || v < 8 || this.stand !== 'rijden') return; if (K) { if (v > K.v * .8 && K.t > 1.2 && K.n < 3) { K.t = .6; K.n++; } return; } if (sim.t - (this.inslagT ?? -99) < 9) return; this.inslagT = sim.t;
+    const c = Math.cos(P.a), s = Math.sin(P.a), kant = -(m.x - P.x) * s + (m.y - P.y) * c, L = m.wat === 'rail' ? [[17, 3.6, 1.1], [13, 5, 1.4], [21, 4.5, 1.3]] : [[10.5, 7.5, 1.5], [5.5, 9.5, 1.7], [14, 6.5, 1.5], [1, 9, 1.9], [8, 13, 2.2], [-4, 9, 2.4]]; let best = null; for (const z of m.wat === 'rail' ? [Math.sign(kant) || -1] : [1, -1]) for (const [f, l, h] of L) { const x = P.x + c * f - s * l * z, y = P.y + s * f + c * l * z, q = this._zicht(x, y, h, m) + (m.wat !== 'rail' && z * kant > .3 ? .4 : 0) - abs(f - 8) * .03; if (!best || q > best.q) best = { x, y, h, q, mee: m.wat === 'rail' ? .55 : .62, fov: m.wat === 'rail' ? 46 : 52 }; }
+    this.inslag = { t: 0, v, n: 0, cam: rig.cam === 'klap' ? 'cabine' : rig.cam }; rig.inslag(best, m, P, G); this.hud.zie(false);
+  }
+  /** hoe vrij is het zicht vanaf deze plek op de klap? hoger is beter */
+  _zicht(x, y, h_, m) {
+    const { sim, beeld: { w, G } } = this, P = sim.P, D = Math.hypot(m.x - x, m.y - y); let q = 0; const in_ = (b, px, py, r) => { const dx = px - b.x, dy = py - b.y, c = Math.cos(b.a), s = Math.sin(b.a); return abs(dx * c + dy * s) < b.hl + r && abs(-dx * s + dy * c) < b.hw + r; }, gewicht = k => k === 'boom' ? .8 : k === 'gebouw' || k === 'oplegger' ? 4 : .25;
+    for (const [fx, fy, r] of [[0, 0, 1.2], [P.v * .5, 0, 1], [P.v, 0, 1]]) { const px = x + Math.cos(P.a) * fx * .62, py = y + Math.sin(P.a) * fx * .62; for (const b of sim.obst?.boxes(px, py) || []) if (in_(b, px, py, r)) q -= gewicht(b.k) * (fx ? 1 : 2.5); void fy; }
+    for (let d = 1; d < D - 2.6; d += 1) { const px = x + (m.x - x) * d / D, py = y + (m.y - y) * d / D; for (const b of sim.obst?.boxes(px, py) || []) if (in_(b, px, py, .15)) q -= gewicht(b.k) * .6; for (const v of sim.T.V) if (!v.wr && abs(v.x - px) < 9 && abs(v.y - py) < 9 && in_({ x: v.x, y: v.y, a: v.h, hl: v.art ? 6 : v.f, hw: v.w / 2 }, px, py, .5)) q -= d < 3 ? 2 : .8; }
+    const g = w.grond(x, y) ?? G.ground(x, y), dz = g - P.z; q -= max(0, abs(dz) - .8) * 1.1; if (dz < -2.5) q -= 2; void h_; return q;
+  }
+  /** hoe snel de speltijd loopt: 1 is gewoon */
+  _traag(dt) { const K = this.inslag; if (!K) return 1; K.t += dt; const t = K.t; if (t > 5.4) { this._inslagUit(); return 1; } const u = clamp((t - 2.1) / 1.5, 0, 1); return .15 + .85 * u * u * (3 - 2 * u); }
+  _inslagUit() { const K = this.inslag; if (!K) return; this.inslag = null; const rig = this.beeld.rig; if (rig.cam === 'klap') { rig.cam = K.cam; rig.ca = rig.lc = null; } if (this.stand === 'rijden') this.hud.zie(true); }
+  /** de airbag gaat af bij een flinke klap van voren */
+  _airbag(m) { const P = this.sim.P, t = this.game.truck; if (t.bag || m.v < 7 || m.wat === 'rail' || (m.x - P.x) * Math.cos(P.a) + (m.y - P.y) * Math.sin(P.a) < 3.2) return; t.bag = 1; this.beeld.rig.airbag(true, true); this.geluid.speel('airbag'); }
+  /** schade pas laten zien als alles stilstaat */
+  _naKlap(dt) {
+    const m = this.klapM; if (!m || this.inslag || this.dlg.open) return; const { sim } = this; m.w = (m.w || 0) + dt; if (!sim.stil || sim.W.mee && m.w < 14) { if (m.w > 90 || Math.hypot(sim.P.x - m.x, sim.P.y - m.y) > 300) this.klapM = null; return; } if ((m.r = (m.r || 0) + dt) < .7) return; this.klapM = null; this._veilig(); this.dlg.schade(m);
+  }
+  /** 112: hulpdiensten komen erbij. Kan de truck niet verder, dan staat er ook een berger */
+  async hulp() {
+    const { sim, beeld: { rig }, hud, geluid } = this; if (this.bezig) return; let u = null; this._inslagUit(); await this.gordijn('Hulpdiensten onderweg', () => { u = sim.hulp(); Object.assign(rig.orb, { y: 2.45, p: .30, d: 27 }); rig.cam = 'achter'; rig.ca = null; }); if (!u) return; geluid.speel('sirene'); if (u.berg) hud.meld('politie', 'De politie zet de weg af en de berger staat klaar', { s: 9 }); else { hud.meld('politie', 'De politie heeft je verklaring opgenomen. Je kunt voorzichtig verder rijden', { s: 9 }); rig.cam = this.inst.cam; }
+  }
+  /** truck laten meenemen en op de vestiging de schade afhandelen */
+  async bergen() { const { sim, beeld, game: g } = this; if (this.bezig) return; let r = null; await this.gordijn('De berger brengt je truck naar huis', async () => { r = sim.berging(); const t = g.truck; await beeld.truck(t.k, t.kleur, t.kt); beeld.rig.cam = this.inst.cam; beeld.rig.ca = null; Object.assign(beeld.rig.orb, { y: 2.5, p: .16, d: 17 }); beeld.rig.cam = 'achter'; }); this.klapM = null; if (r) this.dlg.berging(r); }
+
   _teken(dt, weer, kijk) { const o = { weer, kijk }, f = this.foto; if (f) { this.foto = null; o.foto = f; } this.beeld.teken(dt, this.sim, o); this.nodig = false; if (f) f.klaar(); }
   _spr(dt) { if ((this.sprT -= dt) <= 0) { this.sprT = .25; this.spr = this.sim.kanSpringen(); } return this.spr; }
   /** rondkijken met muis, toetsen of de rechterstick */
@@ -111,11 +141,13 @@ class App {
 
   // ---------- meldingen uit de simulatie ----------
   _bericht(m) {
-    const { hud, geluid, dlg, beeld } = this; if (m.t === 'liv') { beeld.liv.set(m.i, m.txt); return; } if (this.stand !== 'rijden') return;
+    const { hud, geluid, dlg, beeld, sim } = this; if (m.t === 'liv') { beeld.liv.set(m.i, m.txt); return; } if (this.stand !== 'rijden') return;
     switch (m.t) {
       case 'snd': geluid.speel(m.txt); break;
       case 'boete': if (m.flits) { hud.flitsen(); geluid.speel('flits'); const c = h('canvas', { width: 360, height: 240, role: 'img', 'aria-label': 'Foto van de flitspaal' }); this.foto = { canvas: c, klaar: () => hud.boete(m.b, c) }; } else { geluid.speel('papier'); hud.boete(m.b); } break;
-      case 'schade': geluid.speel('klap', m.sev || .05); if (m.sev >= .1) { this._veilig(); dlg.schade(m); } else hud.meld('schade', m.txt); break;
+      case 'inslag': this._inslag(m); break; case 'omver': break;
+      case 'dreun': { const P = sim.P, dx = m.x - P.x, dy = m.y - P.y; geluid.klap(m, beeld.rig.cam === 'cabine', !!this.inslag, m.mee ? 0 : (dx * Math.sin(P.a) - dy * Math.cos(P.a)) / 14); break; }
+      case 'schade': if (m.wat !== 'zwaar') geluid.klap({ k: clamp((m.sev || .02) * 1.6, .1, .8), wat: m.wat, mee: 1 }, beeld.rig.cam === 'cabine'); if (m.sev >= .1) { if (!this.klapM || m.sev >= this.klapM.sev) this.klapM = { ...m, x: sim.P.x, y: sim.P.y }; if (!sim.stil) hud.meld('schade', `${m.txt}. Zet je truck stil`); } else hud.meld('schade', m.txt); break;
       case 'politie': this.al = true; geluid.speel('waarsch'); hud.alarmeer('Volgen, politie', 'Zet je truck veilig aan de kant en stop'); break;
       case 'controle': this.al = false; hud.alarmeer(); dlg.controle(m); break;
       case 'niveau': geluid.speel('niveau'); dlg.niveau(m); break;
@@ -139,7 +171,7 @@ class App {
       case 'spring': this.spring(); break; case 'hulp': this.inst.hulp = (this.inst.hulp + 1) % 3; this.instellen('hulp'); this.hud.meld('info', `Rijhulp: ${HULP[this.inst.hulp]}`, { ik: 'regel' }); break; case 'pauze': this.pauze(); break; default: return false;
     } return true;
   }
-  camera(k) { if (!CAMS.includes(k)) return; const rig = this.beeld.rig; if (rig.cam !== k) this.hud.meld('info', CAMNAAM[k], { s: 1.2 }); rig.cam = k; rig.lc = null; this.kijkY = this.kijkP = 0; if (k === 'langs') return; this.inst.cam = k; this.instBewaar(); }
+  camera(k) { if (!CAMS.includes(k)) return; this._inslagUit(); const rig = this.beeld.rig; if (rig.cam !== k) this.hud.meld('info', CAMNAAM[k], { s: 1.2 }); rig.cam = k; rig.lc = null; this.kijkY = this.kijkP = 0; if (k === 'langs') return; this.inst.cam = k; this.instBewaar(); }
   /** E: het belangrijkste wat je hier kunt doen, of kiezen als er meer is */
   actie() {
     const { sim, dlg } = this, L = sim.akt; if (!L.length || sim.L.pol) return; if (!sim.stil) { this.hud.meld('info', 'Zet je truck eerst stil'); return; } if (L.length === 1) { this._actie(L[0]); return; }
@@ -148,6 +180,7 @@ class App {
   }
   async _actie(a) {
     const { sim, dlg } = this; let u = null; switch (a.k) {
+      case 'hulp': this.klapM = null; await this.hulp(); break; case 'berg': await this.bergen(); break; case 'herstel': dlg.berging({ nog: 1 }); break;
       case 'laden': await this.gordijn('Laden', () => { u = sim.laden(); }, { kort: true }); if (u) { this.geluid.speel('koppel'); dlg.vrachtbrief(u); } break;
       case 'lossen': await this.gordijn('Lossen', () => { u = sim.lossen(); }, { kort: true }); if (u) { this.geluid.speel('munt'); dlg.afrekening(u); } break;
       case 'tank': dlg.tanken(a.q); break; case 'rust': dlg.rusten(); break; case 'vest': dlg.vestiging(a.q, a.eigen); break; case 'was': dlg.wassen(); break; case 'band': dlg.banden({ band: true }); break; case 'dealer': dlg.dealer(a.q); break; case 'verz': dlg.verzekeraar(); break;

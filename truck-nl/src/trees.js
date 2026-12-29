@@ -29,15 +29,18 @@ const LEAF = 'vec4 leaf(vec2 u, float m) { if (m < 1.5) return texture2D(uLeaf, 
 const IGN = 'float ig(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); }\n';
 /** berkenbast: grijswit met donkere plekken en liggende streepjes, scherp genoeg afgelezen om op afstand te blijven staan */
 const BERK = `vec3 berk(vec2 u) { vec3 c = mix(vec3(.46, .44, .40), vec3(.27, .26, .22), smoothstep(.38, .72, texture2D(uNoise, u * vec2(.5, .13) + .71, -1.).r)); return mix(c, vec3(.055, .05, .045), max(smoothstep(.54, .66, texture2D(uNoise, u * vec2(.5, .35), -2.5).b), .8 * smoothstep(.54, .64, texture2D(uNoise, u * vec2(.25, 1.7) + .37, -2.5).g))); }\n`;
-function treeMat(kind) {
-  const S = SP[kind]; const m = surface({ key: 'tree' + (S.wit ? 'w' : '') , def: { THRU: 1, GEENKR: 1 }, vh: TV, vn: `{ float cr = cos(iR * 6.2832), sr = sin(iR * 6.2832); objectNormal = vec3(cr * normal.x + sr * normal.z, normal.y, -sr * normal.x + cr * normal.z); vNw = objectNormal; }`, v: TVB, u: { uCamP, uR, uFade: { value: null } }, fh: `uniform float uA2; uniform sampler2D uLeaf; uniform highp sampler2DArray uC, uN; uniform vec4 uR; varying vec3 vT, vNw; varying vec2 vU2; varying float vD, vRn; ${IGN}${LEAF}${S.wit ? BERK : ''}`, f: /* glsl */`
+function treeMat(kind, los) {
+  const S = SP[kind]; const m = surface({ key: 'tree' + (S.wit ? 'w' : '') + (los ? 'L' : ''), def: { THRU: 1, GEENKR: 1 }, vh: TV, vn: `{ float cr = cos(iR * 6.2832), sr = sin(iR * 6.2832); objectNormal = vec3(cr * normal.x + sr * normal.z, normal.y, -sr * normal.x + cr * normal.z); vNw = ${los ? 'mat3(modelMatrix) * ' : ''}objectNormal; }`, v: TVB, u: { uCamP: los ? LOS.uCamP : uCamP, uR: los ? LOS.uR : uR, uFade: { value: null } }, fh: `uniform float uA2; uniform sampler2D uLeaf; uniform highp sampler2DArray uC, uN; uniform vec4 uR; varying vec3 vT, vNw; varying vec2 vU2; varying float vD, vRn; ${IGN}${LEAF}${S.wit ? BERK : ''}`, f: /* glsl */`
     float g = ig(gl_FragCoord.xy); if (g < smoothstep(uR.y - 9., uR.y, vD)) discard; vec3 c; float al = 1.;
     if (vT.x > .5) { float dn = length(vViewPosition); if (dn < 6.5 && g > smoothstep(1.2, 6.5, dn)) discard; /* takken vlak voor de camera houden de truck niet uit beeld */ vec4 l = leaf(vU2, vT.x); al = clamp((l.a - .42) / max(fwidth(l.a), 1e-3) + .5, 0., 1.); if (al < uA2) discard; c = l.rgb / max(l.a, .35) * mix(vec3(.52, .60, .50), vec3(.80, .74, .62), vT.z); gRough = .62; gThru = .55; gSpec = .55; gAO = vT.y; c *= mix(1., .80, uWx.x); }
     else { ${S.wit ? 'c = berk(vU2);' : 'c = texture(uC, vec3(vU2, 8.)).rgb * .9;'} gRough = .95; gAO = vT.y${S.wit ? ' * .72' : ''}; c *= mix(1., .6, uWx.x); }
     gN = normalize(vNw); gRefl = al; diffuseColor.rgb = c;` }, { side: T.DoubleSide });
   return foliage(m);
 }
-const BLAD = [];
+const BLAD = [], LOS = { uCamP: { value: new T.Vector3() }, uR: { value: new T.Vector4(1e6, 2e6, 0, 0) } };
+const los_ = [];
+/** één boom die je kunt verplaatsen en kantelen, met de voet in het nulpunt */
+export function losseBoom(trees, kind, h, r) { const s = trees.geo[0][kind], g = new T.InstancedBufferGeometry(); for (const a of ['position', 'normal', 'uv', 'q']) g.setAttribute(a, s.attributes[a]); g.setIndex(s.index); g.setAttribute('iP', new T.InstancedBufferAttribute(new Float32Array([0, 0, 0, h]), 4)); g.setAttribute('iR', new T.InstancedBufferAttribute(new Float32Array([r % 1]), 1)); g.instanceCount = 1; const M = los_[kind] ||= [treeMat(kind, true), depthMat(TV, TVB, `uniform sampler2D uLeaf; varying vec3 vT; varying vec2 vU2; varying float vD; uniform vec4 uR; ${LEAF}`, 'if (vT.x > .5 && leaf(vU2, vT.x).a < .4) discard;', LOS, 'treeDL')], m = new T.Mesh(g, M[0]); m.customDepthMaterial = M[1]; m.matrixAutoUpdate = false; m.frustumCulled = false; m.castShadow = m.receiveShadow = true; return m; }
 /** blad en gras: zachte randen als het beeld meervoudig bemonsterd wordt, en nooit spiegelend (alfa in het beeld blijft 0) */
 export const foliage = m => { m.alphaToCoverage = U.uA2.value < .3; m.blending = T.CustomBlending; m.blendSrc = T.OneFactor; m.blendDst = T.ZeroFactor; m.blendSrcAlpha = T.ZeroFactor; m.blendDstAlpha = T.ZeroFactor; BLAD.push(m); return m; };
 /** bij het wisselen van beeldkwaliteit */

@@ -18,20 +18,33 @@ def merge(parts, name='all'):
     v = []; i = []; ao = []; n = 0
     for p in parts: v.append(p['v']); i.append(p['i'] + n); ao.append(p['ao']); n += len(p['v'])
     return [dict(name=name, v=np.concatenate(v), i=np.concatenate(i), ao=np.concatenate(ao), loc=np.zeros(3))]
+def snijd(obs, fijn=.22, grof=1.1):
+    """lange platen opdelen, zodat ze bij een botsing kunnen kreukelen: fijn bij de achterkant en de voorkant, grof ertussen"""
+    for o in obs:
+        if o.name.startswith(('w', 'ax')): continue
+        b = bmesh.new(); b.from_mesh(o.data); Y = [v.co.y for v in b.verts]; y0, y1 = min(Y), max(Y); ys = [y0 + fijn * i for i in range(1, 8)] + [y1 - fijn * 1.6 * i for i in range(1, 4)]; a, z = y0 + fijn * 7, y1 - fijn * 4.8; n = max(1, round((z - a) / grof)); ys += [a + (z - a) * i / n for i in range(1, n)]
+        for as_, L in ((1, ys), (2, [1.75, 2.35, 2.95, 3.5]), (0, [-.75, -.25, .25, .75])):
+            for q in L:
+                no = Vector((0, 0, 0)); no[as_] = 1; co = no * q; G = [f for f in b.faces if (lambda e: max(e) - min(e) > .5)([v.co[as_] for v in f.verts]) and min(v.co[as_] for v in f.verts) < q - .02 and max(v.co[as_] for v in f.verts) > q + .02]
+                if G: bmesh.ops.bisect_plane(b, geom=list({x for f in G for x in (*f.verts, *f.edges)}) + G, plane_co=co, plane_no=no, dist=1e-4)
+        b.to_mesh(o.data); b.free()
 def deel(what, k, d):
     """een model in een detailniveau: full, 0 (dichtbij) of 1 (ver)"""
     reset()
     if what == 'trucks':
         from huid import Q; from trekker import trekker
         if d == 'full': Q.fijn = 2; return bake(trekker(k, True, False))
-        Q.fijn = 0; ob = trekker(k, False); spin(ob)
+        Q.fijn = 1 if d == 'dicht' else 0; ob = trekker(k, False); spin(ob)
         if d == '1': lod(ob, .11, .07)
         return merge(bake(ob, maxd=1.))
     import trailers, cars
-    ob = (trailers if what == 'trailers' else cars).ALL[k](); spin(ob)
+    ob = ({**trailers.ALL, **trailers.LOS} if what == 'trailers' else cars.ALL)[k](); spin(ob)
     if what == 'trailers':
+        if d in ('full', '0') and k != 'berg': snijd(ob)
         if d == 'full': return bake(ob)
-        lod(ob, (.35 if k in ('tanker', 'low', 'container') else .5) if d == '0' else .10, .3 if d == '0' else .06); return merge(bake(ob, maxd=1.))
+        if d == '0': lod([o for o in ob if k == 'berg' or o.name.startswith(('w', 'ax'))], .7, .3)
+        else: lod(ob, .10, .06)
+        return merge(bake(ob, maxd=1.))
     if d == '1': lod(ob, .10 if k == 'rigid' else .16)
     return merge(bake(ob, maxd=.8))
 def go(what, names):
@@ -40,14 +53,14 @@ def go(what, names):
         p = f'{ASSETS}/cabins.json'; c = json.load(open(p)); [c[k].update(maten(k)) for k in TRUCKS]; json.dump(c, open(p, 'w'), separators=(',', ':')); print({k: c[k]['ruit'] for k in TRUCKS}); return
     if what == 'trucks': K = names or TRUCKS
     else: import trailers, cars; K = names or list((trailers if what == 'trailers' else cars).ALL)
-    J = [(k, d) for k in K for d in (['0', '1'] if what == 'cars' else ['full', '0', '1'])]; tmp = tempfile.mkdtemp()
+    J = [(k, d) for k in K for d in (['0', '1'] if what == 'cars' or k == 'berg' else ['full', '0', '1'] + (['dicht'] if what == 'trucks' else []))]; tmp = tempfile.mkdtemp()
     def een(j):
         f = f'{tmp}/{j[0]}_{j[1]}'; r = subprocess.run([sys.executable, __file__, '_deel', what, *j, f], capture_output=True, text=True)
         if r.returncode: raise RuntimeError(f'{j}: {r.stderr[-1500:]}')
         return pickle.load(open(f, 'rb'))
     with ThreadPoolExecutor(int(os.environ.get('N', '4'))) as ex: R = dict(zip(J, ex.map(een, J)))
     if what == 'trucks':
-        for k in K: export(f'{ASSETS}/t_{k}', {'full': R[k, 'full'], 'npc0': R[k, '0'], 'npc1': R[k, '1']})
+        for k in K: export(f'{ASSETS}/t_{k}', {'full': R[k, 'full'], 'npc': R[k, 'dicht'], 'npc0': R[k, '0'], 'npc1': R[k, '1']})
     else: export(f'{ASSETS}/{what}' + ('_' + names[0] if names else ''), {k + ('' if d == 'full' else '_' + d): v for (k, d), v in R.items()})
 if __name__ == '__main__':
     if sys.argv[1] == '_deel': r = deel(*sys.argv[2:5]); pickle.dump(r, open(sys.argv[5], 'wb'))
