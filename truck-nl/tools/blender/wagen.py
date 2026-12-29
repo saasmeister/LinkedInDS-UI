@@ -48,7 +48,7 @@ class Wagen(Auto):
         if bek: onder = s.onderlangs(V, bek[0]).intersection(s.voorbij(V, bek[3]).symmetric_difference(vh([(0, -4), (0, 4), (9, 4), (9, -4)])) if len(bek) > 3 else vh([(0, -4), (0, 4), (9, 4), (9, -4)])); D += [('bekv', onder.intersection(dv)), ('bekm', onder.intersection(dm).difference(dv)), ('beka', onder.difference(dm))]
         bmp = s.voorbij(V, 'bv'); D += [('dorpel', s.onderlangs(V, 'dorp').difference(bmp)), ('deurv', dm.difference(dv)), ('deura', s.voorbij(V, 'dm', achter=True)), ('scherm', dv.difference(bmp))]
         s.q = q = s.verdeel(V, zone, D, naad, open_=[zy(kv), zy(ka)]); fl = lambda S, y: [boogrug(s, y, s.rw, *flens)(S)] if flens else []; s.flens = fl; g = [s.greep(V, *a, mat=greepmat) for a in grepen]; vw = list(vouw)
-        s.verf(V, q[''], stap=(.07, .07), o=Relief(*vw), diep=.03); s.verf(V, q['scherm'], o=Relief(*fl(V, ax), *vw), stap=(.09, .08), diep=.03); s.verf(V, q['deurv'], o=Relief(*g[:1], *vw), stap=(.12, .08), diep=.03); s.verf(V, q['deura'], o=Relief(*g[1:], *fl(V, -ax), *vw), stap=(.12, .08), diep=.03)
+        s.verf(V, q[''], stap=(.07, .07), o=Relief(*vw), diep=.03); s.verf(V, q['scherm'], o=Relief(*fl(V, ax), *vw), stap=(.09, .08), diep=.03); s.verf(V, q['deurv'], o=Relief(*g[:1], *vw), stap=(.10, .08), diep=.03); s.verf(V, q['deura'], o=Relief(*g[1:], *fl(V, -ax), *vw), stap=(.10, .08), diep=.03)
         m, k = dorpel or (PAINT, {}); (s.verf if m == PAINT else lambda S, P, **k: s.bij(S, P, m, **k))(V, q['dorpel'], **{**dict(stap=(.16, .06), diep=.04), **k})
         if bek: [s.bij(V, q[n], bek[1], **{**dict(stap=(.14, .06), rnd=.003), **bek[2]}) for n in ('bekv', 'bekm', 'beka')]
         s.delen(V, voor); s.ramen(s.yz('dlo'), stijlen, chroom, sier, IN)
@@ -60,18 +60,27 @@ class Wagen(Auto):
         if dak: s.verf(T, q['dak'], stap=(.16, .18), mat=dakmat)
         r_ = krimp(q['ruit'], ruitrand); s.bij(T, q['ruit'].difference(r_), GLANS, o=-.002, stap=(.1, .1)); s.glas(T, r_, None, IN, o=-.002, stap=(.12, .12)); s.delen(T, extra)
         if Q.fijn == 2: [s.wisser(a, b) for a, b in wissers]
-    def achterkant(s, zone, delen_, IN, ruit='ruita', rand_=.022, diep=.0, klep='klep', bump='bump', vouw=(), klepvouw=(), kleprnd=.004, glasmat=GLANS, onder=None):
-        """delen_: lampen, balken, reflectoren enz. (gaan voor de klep); ruit = achterruit met zwarte rand"""
+    def achterkant(s, zone, delen_, IN, ruit='ruita', rand_=.022, diep=.0, klep='klep', bump='bump', vouw=(), klepvouw=(), kleprnd=.004, glasmat=GLANS, onder=None, duik=None):
+        """delen_: lampen, balken, reflectoren enz. (gaan voor de klep); ruit = achterruit met zwarte rand; duik = (z, helling, meest): boven z ligt de ruit steeds dieper, onder de spoiler"""
         B, ax = s.A, s.ax; za = lambda P: s.om(B, 'z', P); ka = s.boogvorm(-ax); K = s.K; z = s.onder; D = [('ka', za(ka)), ('dlo', za(s.dl)), *[(n, P) for n, P, *_ in delen_]]
         if ruit: D.append(('ruita', s.p(B, ruit, r=.012)))
         if klep: D.append(('klep', s.p(B, klep, r=.012)))
         if bump: b = s.l(bump); na = float(K.kont(np.array([z]))[0]) + .30; D.append(('bump', B.vorm(np.concatenate([s.dicht(b), K.zijde([(b[-1, 1], b[-1, 2]), (b[-1, 1], z), (na, z)], .03), K.achteraan([(float(K.X(np.array([na]), np.array([z]))[0]) * .9, z), (0, z)], .03)])).buffer(0)))
-        s.q = q = s.verdeel(B, zone, D, open_=[za(ka)], achter=.055); fl = s.flens(B, -ax); s.verf(B, q[''], o=Relief(*fl, *vouw), stap=(.08, .08), diep=.03)
+        s.q = q = s.verdeel(B, zone, D, open_=[za(ka)], achter=.055); fl = s.flens(B, -ax); s.verf(B, q[''], o=Relief(*fl, *vouw), stap=(.08, .08), **(dict(diep=duik[2] + .025, wand=GLANS) if duik else dict(diep=.03)))
         if klep: s.verf(B, q['klep'], o=Relief(*klepvouw), stap=(.08, .06), rnd=kleprnd, diep=.03)
         if bump: s.verf(B, q['bump'], o=Relief(*fl, *vouw), stap=(.06, .06), rnd=.004, diep=.03)
         s.delen(B, delen_)
-        if ruit: r_ = krimp(q['ruita'], rand_); s.bij(B, q['ruita'].difference(r_), glasmat, o=-diep, stap=(.08, .08), diep=.03); s.glas(B, r_, None, IN, o=-diep - .001, stap=(.10, .10))
-    def bodem(s, z=.23, x=.70): K = s.K; q = np.array([z + .03]); super().bodem(z, float(K.kont(q)[0]) + .12, float(K.neus(q)[0]) - .14, x)
+        if ruit: r_ = krimp(q['ruita'], rand_); dp = lambda e: (lambda u, v: -diep - e - np.clip((v - duik[0]) * duik[1], 0, duik[2])) if duik else -diep - e; s.bij(B, q['ruita'].difference(r_), glasmat, o=dp(0.), stap=(.08, .06), diep=.03); s.glas(B, r_, None, IN, o=dp(.001), stap=(.10, .06))
+    def holte(s, boven, onder, d=.020, eind=(.30, .24), diepst=.32):
+        """portieren hol tussen twee vouwlijnen: knik op de lijnen zelf, daartussen vloeiend, het diepst net boven de onderste; eind = uitloop naar achter en naar voren"""
+        A, B = (np.array(sorted(s.yz(n))) for n in (boven, onder)); u0 = s.V.u1 + s.V.cy; y0, y1 = max(A[0, 0], B[0, 0]), min(A[-1, 0], B[-1, 0]); zb, zo = (lambda y, K=K: np.interp(y, K[:, 0], K[:, 1]) for K in (A, B))
+        def f(u, v):
+            y = u0 - np.abs(u); a, b = zo(y), zb(y); t = np.clip((v - a) / (b - a), 0, 1); q = np.where(t < diepst, t / diepst, (1 - t) / (1 - diepst)); return -d * q * (2 - q) * gl((y - y0) / eind[0]) * gl((y1 - y) / eind[1])
+        Y = np.linspace(y0, y1, 13); return f, [LineString(np.column_stack([u0 - Y, zo(Y) + k * (zb(Y) - zo(Y))])) for k in (0, diepst * .45, diepst, diepst + (1 - diepst) * .4, 1)]
+    def wisser_a(s, a, b, o=.012, r=.006):
+        """wisser op de achterruit van (x, z) naar (x, z), draaipunt eerst"""
+        if Q.fijn == 2: q = s.K.achteraan([a, ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + .012), b], None) + np.array([0, -o * .75, o * .66]); s.m.tube([tuple(p) for p in q], r, BLACK, 5); s.m.box((.05, .03, .035), tuple(q[0]), BLACK, bevel=.010)
+    def bodem(s, z=.23, x=.70): K = s.K; q = np.array([z + .03]); w = np.array([min(1.30, x * 1.86) / 2]); super().bodem(z, max(float(K.kont(q)[0]) + .12, float(K.A(w, q)[0]) + .05), min(float(K.neus(q)[0]) - .14, float(K.V(w, q)[0]) - .05), x)
     def licht(s, S, n, mat, o=.002, col=None, in_=None, r=0., fijn_=0, **k):
         """lampdeel zonder dikte; in_ = binnen deze vorm houden"""
         if Q.fijn < fijn_: return

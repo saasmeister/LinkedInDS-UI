@@ -1,8 +1,11 @@
 """Alle echte modellen in het verkeer. Elke functie geeft de losse onderdelen [body, wielen...] terug."""
 def _enyaq(**k): from autos_enyaq import enyaq; return enyaq(**k)
-def _picanto(**k): from autos_picanto import picanto; return picanto(**k)
+def _los(n):
+    """gewone modellen: elk een eigen bestand autos_<naam>.py met een functie <naam>()"""
+    def f(): import importlib; return getattr(importlib.import_module('autos_' + n), n)()
+    return f
 ALL = {
     'enyaq': lambda: _enyaq(),
-    'picanto': lambda: _picanto(),
+    **{n: _los(n) for n in ('picanto', 'yaris')},
     'pol_enyaq': lambda: _enyaq(politie=True),
 }

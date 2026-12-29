@@ -118,9 +118,11 @@ class Auto:
         t = np.linspace(0, 2 * math.pi, 33)[:-1]; R = Voor(lambda X, Z: y - k * np.maximum(X - cx, 0) ** 2 + .004); R.kant = 1.; O = Polygon(f(t, 0 * t)[:, [0, 2]]); s.bij(R, rand(O, .010), kap, wanden=False, stap=(.2, .2)); s.bij(R, krimp(O, .009), BLACK, o=-.012, wanden=False, stap=(.2, .2)); s.bij(R, krimp(O, .015), MIRROR if Q.fijn > 2 else GLANS, o=-.010, wanden=False, stap=(.2, .2))
         if voet:
             (xa, ya, za), w = voet; q = Net(); s.m.box((abs(x0 + .05 - xa) + .05, w, .035), ((xa + x0 + .05) / 2, (ya + y + d * .45) / 2, (za + z0 + .015) / 2), onder, rot=(0, -math.atan2(z0 + .015 - za, x0 + .05 - xa), 0), bevel=.012, mir=True)
-    def kenteken(s, as_, z, kader=True, x=0., hoek=0., o=.012, b=.52, h=.11):
-        """gele plaat, vlak op de voor- of achterkant"""
-        g = 1 if as_ == 'v' else -1; y = float(s.f[as_]([(x, z)], None)[0, 1]); xx = float(np.abs(s.f[as_]([(x + b / 2, z)], None)[0, 1])); y = g * (max(abs(y), xx) if as_ == 'v' else max(abs(y), xx)) + g * o; c, q = math.cos(hoek), math.sin(hoek)
+    def kenteken(s, as_, z, kader=True, x=0., hoek=None, o=.012, b=.52, h=.11):
+        """gele plaat op de voor- of achterkant; zonder hoek staat hij mee met de carrosserie (hooguit 20 graden) en raakt hij die nergens"""
+        g = 1 if as_ == 'v' else -1; Y = lambda a, e: g * float(s.f[as_]([(x + a, z + e)], None)[0, 1])
+        if hoek is None: hoek = max(0., min(.35, math.atan2(Y(0, -h / 2) - Y(0, h / 2), h)))
+        c, q = math.cos(hoek), math.sin(hoek); y = g * (max(Y(a, e * c) + e * q for a in (0, b / 2) for e in (-h / 2, 0, h / 2)) + o)
         L = Lap(lambda u, v: np.column_stack([x + u, y - g * v * q, z + v * c]), -g)
         if kader: s.bij_vast(L, rr(b + .022, h + .022, .006), BLACK, o=-.004, diep=.02)
         s.bij_vast(L, rr(b, h, .004), PLATE, o=0., diep=.004, uv=lambda q: np.column_stack([.5 + g * -q[:, 0] / b, .5 + q[:, 1] / h]))
