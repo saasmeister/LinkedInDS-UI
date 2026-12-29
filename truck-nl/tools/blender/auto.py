@@ -52,6 +52,16 @@ def boogrug(A, y, z, r, h, b):
     u0 = A.V.u1 + A.V.cy
     def f(S): w = 1 if S is A.V else -1; return (lambda u, v: h * gl((r - np.hypot((u0 - np.abs(u)) * w - y, v - z)) / b)), [LineString(shapely.get_coordinates(affinity.translate(affinity.scale(cirkel(0, 0, q, 12), w, 1, origin=(0, 0)), u0 - y * w, z).exterior)) for q in (r, r - b)]
     return f
+def wielrand(r0, r1, h, voor=(42, 127), achter=(51, 129), over=11):
+    """bestelbus: vlakke schuine band boven de wielkuip, van straal r1 (hoogte 0) naar r0 (hoogte h), met scherpe randen; loopt aan de uiteinden weg (hoeken in graden, 90 = recht boven de as)"""
+    def maak(A, y):
+        u0 = A.V.u1 + A.V.cy; z = A.rw; a0, a1 = map(math.radians, voor if y > 0 else achter); o = math.radians(over)
+        def g(S):
+            w = 1 if S is A.V else -1; kf = lambda t: np.clip(np.minimum(t - a0, a1 - t) / o, 0, 1); Rf = lambda k: r0 + (r1 - r0) * np.sqrt(k)
+            def f(u, v): dy, dz = (u0 - np.abs(u)) * w - y, v - z; t = np.arctan2(dz, dy); k = np.where(dz > 0, kf(t), 0.); R = Rf(k); return h * k * np.clip((R - np.hypot(dy, dz)) / np.maximum(R - r0, 1e-6), 0, 1)
+            t = np.linspace(a0, a1, 25); lijn = lambda R: LineString(np.column_stack([u0 - (y + R * np.cos(t)) * w, z + R * np.sin(t)])); return f, [lijn(np.full(25, r0)), lijn(Rf(kf(t)))]
+        return g
+    return maak
 def kom(P, d):
     """uitholling, bijvoorbeeld achter een deurgreep"""
     a, b, c, e = P.bounds; x, y, rx, ry = (a + c) / 2, (b + e) / 2, (c - a) / 2, (e - b) / 2

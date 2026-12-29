@@ -5,6 +5,8 @@ export const WAGENS = {
   picanto: { naam: 'Kia Picanto', f: 1.90, b: 1.77, w: 1.60, a: 2.4, kg: 1030, H: 1.49, n: 171, sn: .7 },
   yaris: { naam: 'Toyota Yaris', f: 2.09, b: 1.85, w: 1.75, a: 2.6, kg: 1140, H: 1.50, n: 206, sn: .9 },
   corolla: { naam: 'Toyota Corolla Touring Sports', f: 2.28, b: 2.37, w: 1.79, a: 2.7, kg: 1400, H: 1.46, n: 116, sn: 1.3, haak: 1 },
+  ycross: { naam: 'Toyota Yaris Cross', f: 2.10, b: 2.08, w: 1.77, a: 2.6, kg: 1210, H: 1.60, n: 47, sn: 1, haak: 1 },
+  proace: { naam: 'Toyota Proace', f: 2.55, b: 2.44, w: 1.92, a: 2.2, kg: 2050, H: 1.88, n: 60, sn: 1.2, haak: 1, bus: 1 },
   pol_enyaq: { naam: 'Škoda Enyaq politie', f: 2.27, b: 2.41, w: 1.88, a: 3.4, kg: 2380, H: 1.62, pol: 1 },
 };
 /** gewone auto's, bestelbussen en politieauto's */

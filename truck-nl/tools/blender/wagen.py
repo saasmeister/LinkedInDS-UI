@@ -1,6 +1,7 @@
 """Auto uit opgemeten lijnen. maten/<naam>.json bevat de vorm (K, voor koets.py) en lijnen als 3D-punten op de carrosserie, alleen rechts (x >= 0).
 Vaste lijnen: kap (rand motorkap, van midden voor naar de voorruit), dlo (zijruiten rondom: onderlangs naar achter, bovenlangs terug), dv/dm/da (deurnaden, van boven naar beneden; da begint op dlo),
-dorp (onderkant deuren), bv (naad scherm/bumper), ruit (voorruit: midden onder -> zij -> midden boven), kapa (achterrand motorkap), dakr (van dlo over de achterrand van het dak naar het midden), bump (bovenrand achterbumper, midden -> wielkuip)."""
+dorp (onderkant deuren), bv (naad scherm/bumper), ruit (voorruit: midden onder -> zij -> midden boven), kapa (achterrand motorkap), dakr (van dlo over de achterrand van het dak naar het midden), bump (bovenrand achterbumper, midden -> wielkuip).
+Bestelbussen hebben ook dakrand (van de voorstijl langs de dakgoot naar achteren); dakr begint dan aan het eind daarvan."""
 from auto import *
 from huid import _om
 import json
@@ -28,14 +29,19 @@ class Wagen(Auto):
     def voorbij(s, S, n, achter=False):
         """alles voor (of achter) een naad, op de rechterhelft"""
         q = S.uv(s.dicht(n)); q = q if q[0, 1] > q[-1, 1] else q[::-1]; vol = achter == (S.kant < 0); ver = 9. if vol else 0.; return vh([(ver, 4.), (q[0, 0], 4.), *map(tuple, q), (q[-1, 0], -4.), (ver, -4.)])
+    def los(s, S, P, mat, **k):
+        """deel dat maar aan één kant zit (niet gespiegeld), bijvoorbeeld op een van de achterdeuren"""
+        for g in stuk(P): plaat(s.mi, S, g, mat, **k)
     def onderlangs(s, S, n, boven=False):
         """alles onder (of boven) een lijn langs de zijkant"""
         q = S.uv(s.dicht(n)); q = q[np.argsort(q[:, 0], kind='stable')]; z = 4. if boven else -4.; return vh([(0., z), (0., q[0, 1]), *map(tuple, q), (9., q[-1, 1]), (9., z)])
     # ----- zones: zijkant met voorkant (V), bovenkant (T), achterkant (B)
     def zones(s):
-        D, da, ta, K = s.l('dlo'), s.l('da'), s.l('dakr'), s.K; j = int(np.argmin(np.linalg.norm(D - da[0], axis=1))); i = j + int(np.argmin(np.linalg.norm(D[j:] - ta[0], axis=1))); s.j, s.i = j, i; z = s.onder
+        D, da, ta, K, z = s.l('dlo'), s.l('da'), s.l('dakr'), s.K, s.onder
+        if 'dakrand' in s.L: R = s.l('dakrand'); j = int(np.argmin(np.linalg.norm(R - da[0], axis=1))); zij_, boven_, achter_ = R[:j + 1], R, R[j:]   # bestelbus: de zijkant loopt door tot de dakrand, dlo is alleen het portierraam
+        else: j = int(np.argmin(np.linalg.norm(D - da[0], axis=1))); i = j + int(np.argmin(np.linalg.norm(D[j:] - ta[0], axis=1))); zij_, boven_, achter_ = D[::-1][:len(D) - j], D[::-1][:len(D) - i], D[j:i + 1]
         nv = float(K.neus(np.array([z]))[0]) - .38; na = float(K.kont(np.array([z]))[0]) + .30; ov = np.concatenate([K.zijde([(da[-1, 1], z), (nv, z)], .03), K.vooraan([(float(K.X(np.array([nv]), np.array([z]))[0]) * .93, z), (0, z)], .03)]); oa = np.concatenate([K.achteraan([(0, z), (float(K.X(np.array([na]), np.array([z]))[0]) * .9, z)], .03), K.zijde([(na, z), (da[-1, 1], z)], .03)])
-        V = s.V.vorm(np.concatenate([s.dicht('kap', D[::-1][:len(D) - j], da), ov])); B = s.A.vorm(np.concatenate([s.dicht(da[::-1], D[j:i + 1], ta), oa])); T = s.T.vorm(s.dicht('kap', D[::-1][:len(D) - i], ta)); return V, T, B
+        V = s.V.vorm(np.concatenate([s.dicht('kap', zij_, da), ov])); B = s.A.vorm(np.concatenate([s.dicht(da[::-1], achter_, ta), oa])); T = s.T.vorm(s.dicht('kap', boven_, ta)); return V, T, B
     def boogvorm(s, y, r=None): r = r or s.boog; return cirkel(y, s.rw, r).union(sbox(y - r, 0, y + r, s.rw))
     def delen(s, S, L):
         """L: (naam, vorm, materiaal, opties): vulling van gaten; materiaal None = alleen het gat"""
@@ -47,7 +53,7 @@ class Wagen(Auto):
         D = [('kv', zy(kv)), ('ka', zy(ka)), ('dlo', zy(dl)), *[(n, P) for n, P, *_ in voor]]
         if bek: onder = s.onderlangs(V, bek[0]).intersection(s.voorbij(V, bek[3]).symmetric_difference(vh([(0, -4), (0, 4), (9, 4), (9, -4)])) if len(bek) > 3 else vh([(0, -4), (0, 4), (9, 4), (9, -4)])); D += [('bekv', onder.intersection(dv)), ('bekm', onder.intersection(dm).difference(dv)), ('beka', onder.difference(dm))]
         bmp = s.voorbij(V, 'bv'); D += [('dorpel', s.onderlangs(V, 'dorp').difference(bmp)), ('deurv', dm.difference(dv)), ('deura', s.voorbij(V, 'dm', achter=True)), ('scherm', dv.difference(bmp))]
-        s.q = q = s.verdeel(V, zone, D, naad, open_=[zy(kv), zy(ka)]); fl = lambda S, y: [boogrug(s, y, s.rw, *flens)(S)] if flens else []; s.flens = fl; g = [s.greep(V, *a, mat=greepmat) for a in grepen]; vw = list(vouw)
+        s.q = q = s.verdeel(V, zone, D, naad, open_=[zy(kv), zy(ka)]); fl = lambda S, y: [flens(s, y)(S) if callable(flens) else boogrug(s, y, s.rw, *flens)(S)] if flens else []; s.flens = fl; g = [s.greep(V, *a, mat=greepmat) for a in grepen]; vw = list(vouw)
         s.verf(V, q[''], stap=(.07, .07), o=Relief(*vw), diep=.03); s.verf(V, q['scherm'], o=Relief(*fl(V, ax), *vw), stap=(.09, .08), diep=.03); s.verf(V, q['deurv'], o=Relief(*g[:1], *vw), stap=(.10, .08), diep=.03); s.verf(V, q['deura'], o=Relief(*g[1:], *fl(V, -ax), *vw), stap=(.10, .08), diep=.03)
         m, k = dorpel or (PAINT, {}); (s.verf if m == PAINT else lambda S, P, **k: s.bij(S, P, m, **k))(V, q['dorpel'], **{**dict(stap=(.16, .06), diep=.04), **k})
         if bek: [s.bij(V, q[n], bek[1], **{**dict(stap=(.14, .06), rnd=.003), **bek[2]}) for n in ('bekv', 'bekm', 'beka')]
@@ -60,7 +66,7 @@ class Wagen(Auto):
         if dak: s.verf(T, q['dak'], stap=(.16, .18), mat=dakmat)
         r_ = krimp(q['ruit'], ruitrand); s.bij(T, q['ruit'].difference(r_), GLANS, o=-.002, stap=(.1, .1)); s.glas(T, r_, None, IN, o=-.002, stap=(.12, .12)); s.delen(T, extra)
         if Q.fijn == 2: [s.wisser(a, b) for a, b in wissers]
-    def achterkant(s, zone, delen_, IN, ruit='ruita', rand_=.022, diep=.0, klep='klep', bump='bump', vouw=(), klepvouw=(), kleprnd=.004, glasmat=GLANS, onder=None, duik=None):
+    def achterkant(s, zone, delen_, IN, ruit='ruita', rand_=.022, diep=.0, klep='klep', bump='bump', vouw=(), klepvouw=(), kleprnd=.004, glasmat=GLANS, onder=None, duik=None, bumpmat=None):
         """delen_: lampen, balken, reflectoren enz. (gaan voor de klep); ruit = achterruit met zwarte rand; duik = (z, helling, meest): boven z ligt de ruit steeds dieper, onder de spoiler"""
         B, ax = s.A, s.ax; za = lambda P: s.om(B, 'z', P); ka = s.boogvorm(-ax); K = s.K; z = s.onder; D = [('ka', za(ka)), ('dlo', za(s.dl)), *[(n, P) for n, P, *_ in delen_]]
         if ruit: D.append(('ruita', s.p(B, ruit, r=.012)))
@@ -68,7 +74,7 @@ class Wagen(Auto):
         if bump: b = s.l(bump); na = float(K.kont(np.array([z]))[0]) + .30; D.append(('bump', B.vorm(np.concatenate([s.dicht(b), K.zijde([(b[-1, 1], b[-1, 2]), (b[-1, 1], z), (na, z)], .03), K.achteraan([(float(K.X(np.array([na]), np.array([z]))[0]) * .9, z), (0, z)], .03)])).buffer(0)))
         s.q = q = s.verdeel(B, zone, D, open_=[za(ka)], achter=.055); fl = s.flens(B, -ax); s.verf(B, q[''], o=Relief(*fl, *vouw), stap=(.08, .08), **(dict(diep=duik[2] + .025, wand=GLANS) if duik else dict(diep=.03)))
         if klep: s.verf(B, q['klep'], o=Relief(*klepvouw), stap=(.08, .06), rnd=kleprnd, diep=.03)
-        if bump: s.verf(B, q['bump'], o=Relief(*fl, *vouw), stap=(.06, .06), rnd=.004, diep=.03)
+        if bump: (s.verf(B, q['bump'], o=Relief(*fl, *vouw), stap=(.06, .06), rnd=.004, diep=.03) if bumpmat is None else s.bij(B, q['bump'], bumpmat[0], **{**dict(stap=(.07, .06), rnd=.004, diep=.04), **bumpmat[1]}))
         s.delen(B, delen_)
         if ruit: r_ = krimp(q['ruita'], rand_); dp = lambda e: (lambda u, v: -diep - e - np.clip((v - duik[0]) * duik[1], 0, duik[2])) if duik else -diep - e; s.bij(B, q['ruita'].difference(r_), glasmat, o=dp(0.), stap=(.08, .06), diep=.03); s.glas(B, r_, None, IN, o=dp(.001), stap=(.10, .06))
     def holte(s, boven, onder, d=.020, eind=(.30, .24), diepst=.32):
