@@ -57,8 +57,6 @@ def brick():
     c = mix((.78, .78, .78), (1.0, 1.0, 1.0), np.clip(v + .1 * nz, 0, 1)); c = mix(np.broadcast_to(np.array((.70, .69, .66)), c.shape), c, H); save('brick', c, H * .8 + .07 * nz, .90, 2.4)
 def tiles():
     n = 512; rows, cols = 10, 14; y, x = np.mgrid[0:n, 0:n] / n; u = (x * cols) % 1; w = (y * rows) % 1; H = .5 + .5 * np.sin(u * 2 * np.pi) ; H = H * .7 + w * .5; v = rng(21).random((rows, cols))[np.minimum((y * rows).astype(int), rows - 1), np.minimum((x * cols).astype(int), cols - 1)]; nz = noise(n, 1.3, 22); sh = np.clip(w * 7, 0, 1) * (.75 + .25 * np.clip(H, 0, 1)); c = np.repeat(((.72 + .28 * v + .05 * nz) * sh)[..., None], 3, 2); save('tiles', c, H, .78, 6.)
-def bark():
-    n = 512; a = noise(n, 1.6, 23); f = np.fft.fftfreq(n) * n; kx, ky = np.meshgrid(f, f); k = np.hypot(kx, ky * 4.5); k[0, 0] = 1; h = np.fft.ifft2(np.fft.fft2(rng(24).standard_normal((n, n))) * k ** -1.05).real; h = norm01(np.abs(h / h.std())); c = mix((.16, .13, .10), (.44, .39, .32), h) * (1 + .08 * a)[..., None]; save('bark', c, h, .95, 4.)
 def water():
     """normaalkaart voor golfjes"""
     n = 512; h = noise(n, 2.6, 25, 3, 90); h2 = noise(n, 2.2, 26, 8, 120); N = normal(norm01(h) + .35 * norm01(h2), 5.); Image.fromarray((np.dstack([N[..., 0] * .5 + .5, N[..., 1] * .5 + .5, norm01(h)]) * 255).astype('u1')).save(f'{OUT}/water_n.webp', quality=90)
@@ -66,50 +64,7 @@ def misc():
     """algemene ruis: r grof, g middel, b fijn, plus blauwe ruis-achtig in a"""
     n = 256; Image.fromarray((np.dstack([norm01(noise(n, 2.4, 27, 1, 20)), norm01(noise(n, 1.8, 28, 2, 60)), norm01(noise(n, .6, 29)), rng(30).random((n, n))]) * 255).astype('u1')).save(f'{OUT}/noise.png')
 # ---- bladkaarten: 4x4 vakken van 512 ----
-def leaf_atlas():
-    S = 512; ss = 2; A = Image.new('RGBA', (S * 4, S * 4), (0, 0, 0, 0)); r = rng(31)
-    def cell(fn):
-        im = Image.new('RGBA', (S * ss, S * ss), (0, 0, 0, 0)); fn(ImageDraw.Draw(im), S * ss); return im.resize((S, S), Image.LANCZOS)
-    def leaf(d, x, y, a, l, w, c, tip=.5):
-        P = [(0, 0), (.25, .75), (tip, 1.), (.8, .55), (1, 0), (.8, -.55), (tip, -1.), (.25, -.75)]; ca, sa = math.cos(a), math.sin(a); Q = [(x + (p * l) * ca - (q * w) * sa, y + (p * l) * sa + (q * w) * ca) for p, q in P]; d.polygon(Q, fill=(*[int(max(0, min(255, v))) for v in c], 255)); m = tuple(int(max(0, min(255, v * 1.16))) for v in c); d.polygon([Q[0], *Q[1:5]], fill=(*m, 255))
-    def cluster(cols, nl, l, w, spread=.40, tip=.5, twigs=9, droop=0.):
-        def f(d, N):
-            c = N / 2; tw = []
-            for k in range(twigs):
-                a = 2 * math.pi * k / twigs + r.uniform(-.3, .3); R = N * spread * r.uniform(.7, 1.05); e = (c + math.cos(a) * R, c + math.sin(a) * R + droop * N * .1); tw.append((a, R)); d.line([(c, c), e], fill=(70, 56, 40, 255), width=int(N * .006))
-            for k in range(nl):
-                a, R = tw[r.integers(twigs)]; t = r.uniform(.12, 1.05) ; x = c + math.cos(a) * R * t + r.normal(0, N * .035); y = c + math.sin(a) * R * t + r.normal(0, N * .035) + droop * N * .1 * t; q = k / nl; col = np.array(cols[r.integers(len(cols))]) * (.42 + .62 * q) * r.uniform(.85, 1.15); leaf(d, x, y, a + r.uniform(-1.2, 1.2), N * l * r.uniform(.75, 1.25), N * w * r.uniform(.8, 1.2), col, tip)
-        return f
-    def needles(cols, nn, l, twigs, flat=False):
-        def f(d, N):
-            c = N / 2
-            for k in range(twigs):
-                a = 2 * math.pi * k / twigs + r.uniform(-.2, .2) if not flat else (-math.pi / 2 + (k / max(1, twigs - 1) - .5) * 2.2); R = N * .42 * r.uniform(.75, 1.); x0, y0 = (c, c) if not flat else (c, N * .92); d.line([(x0, y0), (x0 + math.cos(a) * R * (2 if flat else 1), y0 + math.sin(a) * R * (2 if flat else 1))], fill=(74, 56, 38, 255), width=int(N * .008))
-                for q in range(nn): t = r.uniform(.1, 1.); s = r.choice((-1, 1)); b = a + s * r.uniform(.5, 1.0); RR = R * (2 if flat else 1); x, y = x0 + math.cos(a) * RR * t, y0 + math.sin(a) * RR * t; L = N * l * r.uniform(.7, 1.2) * (1.1 - .5 * t); col = np.array(cols[r.integers(len(cols))]) * r.uniform(.6, 1.2); d.line([(x, y), (x + math.cos(b) * L, y + math.sin(b) * L)], fill=(*[int(min(255, v)) for v in col], 255), width=int(N * .0045))
-        return f
-    def blades(cols, nb, hh, wd, heads=None, lean=.25):
-        def f(d, N):
-            for k in range(nb):
-                x = N * r.uniform(.08, .92); h = N * hh * r.uniform(.55, 1.) * (1 - .5 * abs(x / N - .5)); b = r.uniform(-lean, lean) * h; col = np.array(cols[r.integers(len(cols))]) * r.uniform(.65, 1.15); w = N * wd * r.uniform(.7, 1.2); P = [(x - w, N), (x - w * .6 + b * .35, N - h * .55), (x + b, N - h), (x + w * .6 + b * .35, N - h * .55), (x + w, N)]; d.polygon(P, fill=(*[int(min(255, v)) for v in col], 255))
-                if heads and r.random() < heads[2]: hw = N * heads[1]; hx, hy = x + b, N - h; d.ellipse([hx - hw, hy - hw * heads[3], hx + hw, hy + hw * heads[3]], fill=(*heads[0], 255))
-        return f
-    def parsley(d, N): # fluitenkruid
-        for k in range(9):
-            x = N * r.uniform(.15, .85); h = N * r.uniform(.55, .9); b = r.uniform(-.1, .1) * N; d.line([(x, N), (x + b, N - h)], fill=(96, 122, 60, 255), width=int(N * .006))
-            for q in range(9):
-                a = -math.pi / 2 + (q / 8 - .5) * 2.0; R = N * .085; e = (x + b + math.cos(a) * R, N - h + math.sin(a) * R * .7); d.line([(x + b, N - h), e], fill=(110, 134, 72, 255), width=int(N * .003))
-                for z in range(8): u, v = r.normal(0, N * .011, 2); s = N * .0055; d.ellipse([e[0] + u - s, e[1] + v - s, e[0] + u + s, e[1] + v + s], fill=(236, 238, 226, 255))
-    oak = [(70, 98, 34), (84, 112, 40), (60, 86, 30), (98, 122, 48)]; pop = [(92, 118, 48), (108, 132, 58), (78, 104, 42), (128, 146, 78)]; bir = [(104, 128, 50), (120, 142, 60), (90, 114, 44)]; wil = [(120, 138, 84), (138, 154, 100), (100, 120, 70)]
-    pin = [(58, 82, 48), (70, 96, 56), (48, 70, 42)]; spr = [(40, 66, 40), (52, 80, 48), (34, 56, 36)]; gr = [(104, 128, 50), (122, 142, 60), (88, 112, 44), (146, 148, 84)]
-    C = [cluster(oak, 520, .062, .026), cluster(oak, 420, .070, .030, .42), cluster(pop, 620, .050, .024, .41, .35), cluster(bir, 560, .042, .018, .42, .4), cluster(wil, 620, .085, .010, .42, .5, 11, .9), needles(pin, 170, .085, 15), needles(spr, 260, .060, 9, True), cluster([(62, 88, 36), (74, 102, 42), (54, 78, 32)], 700, .040, .018, .44, .5, 14),
-         blades(gr, 150, .92, .0055, None, .3), blades(gr + [(168, 160, 104)], 110, .95, .004, ((150, 128, 84), .006, .55, 3.), .25), parsley, blades([(150, 142, 86), (170, 160, 104), (128, 132, 70), (108, 124, 58)], 95, .97, .0052, ((120, 92, 70), .010, .6, 3.6), .16),
-         blades([(196, 172, 92), (212, 188, 108), (178, 156, 80)], 150, .85, .004, ((214, 186, 104), .007, .9, 3.2), .12), cluster([(84, 118, 48), (100, 134, 56), (70, 100, 40)], 260, .12, .030, .40, .5, 13), blades([(96, 128, 56), (110, 144, 64)], 70, .75, .007, ((206, 60, 52), .020, .9, 1.25), .08), cluster([(122, 86, 52), (104, 72, 46), (140, 104, 64), (150, 100, 130)], 600, .022, .010, .42, .5, 16)]
-    for k, f in enumerate(C): A.paste(cell(f), ((k % 4) * S, (k // 4) * S))
-    a = np.asarray(A, 'f4'); al = a[..., 3:] / 255; rgb = a[..., :3]                       # kleur onder transparante rand doortrekken tegen donkere randjes
-    for k in range(16):
-        y, x = (k // 4) * S, (k % 4) * S; t = rgb[y:y + S, x:x + S]; q = al[y:y + S, x:x + S]; mean = (t * q).sum((0, 1)) / q.sum(); bl = np.asarray(Image.fromarray(np.uint8(np.clip(np.where(q > .5, t, mean), 0, 255))).filter(ImageFilter.GaussianBlur(6)), 'f4'); rgb[y:y + S, x:x + S] = np.where(q > .35, t, bl)
-    Image.fromarray(np.uint8(np.dstack([rgb, a[..., 3]]))).save(f'{OUT}/leaves.webp', quality=86, method=5, alpha_quality=90); print('leaves', os.path.getsize(f'{OUT}/leaves.webp') // 1000, 'kB', flush=True)
-ALL = [asphalt, grass, soil, sand, forest, klinkers, concrete, brick, tiles, bark, water, misc, leaf_atlas]
+ALL = [asphalt, grass, soil, sand, forest, klinkers, concrete, brick, tiles, water, misc]
 if __name__ == '__main__':
     for f in ALL:
         if len(sys.argv) < 2 or f.__name__ in sys.argv[1:]: f()

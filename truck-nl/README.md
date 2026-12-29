@@ -103,7 +103,7 @@ Deze voertuigen in het verkeer zijn opgemeten uit foto's van het echte model:
 - Motoren: BMW R 1250 GS, BMW R 1250 RT en Kawasaki Z900
 - Politie: Škoda Enyaq en BMW R 1250 RT-P
 
-De grote bestelwagen, de bakwagen, de ambulance, de wagen van Rijkswaterstaat en de bus zijn nog algemene modellen zonder merk. Hoe vaak een model voorbijkomt, volgt de aantallen op kenteken uit de open data van de [RDW](https://opendata.rdw.nl/).
+De bakwagen, de ambulance, de wagen van Rijkswaterstaat en de bus zijn nog algemene modellen zonder merk. Hoe vaak een model voorbijkomt, volgt de aantallen op kenteken uit de open data van de [RDW](https://opendata.rdw.nl/).
 
 ## Tests
 
@@ -134,7 +134,7 @@ De luchtfoto's van PDOK zijn alleen gebruikt om de wegen te controleren. Ze zitt
 
 Beeld:
 
-- Luchten, asfalt, gras, stenen, leer en andere materialen: scans en foto's van [ambientCG](https://ambientcg.com/) en [Poly Haven](https://polyhaven.com/), vrij te gebruiken onder [CC0 1.0](https://docs.ambientcg.com/license/)
+- Luchten, asfalt, stenen, leer, bladeren, boomschors, gras, bloemen en andere materialen: scans en foto's van [ambientCG](https://ambientcg.com/) en [Poly Haven](https://polyhaven.com/), vrij te gebruiken onder [CC0 1.0](https://docs.ambientcg.com/license/)
 - De DAF XF, de auto's en de motoren zijn zelf gemodelleerd en opgemeten uit foto's van de fabrikanten en uit nieuwsfoto's. De foto's zelf zitten niet in het spel.
 - Lettertypen: Overpass, Overpass Mono en Michroma, onder de SIL Open Font License. Voor teksten op de truck ook Alfa Slab One, Anton, Great Vibes, Kaushan Script, Pacifico, Racing Sans One, Rye en UnifrakturCook, onder dezelfde licentie (`public/assets/letters/OFL.txt`)
 - Schilderijen voor de airbrush, vrij van auteursrecht volgens de musea:

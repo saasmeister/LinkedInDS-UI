@@ -6,6 +6,8 @@ import { Sky } from './sky.js';
 import { Post, KWAL } from './post.js';
 import { Film } from './film.js';
 import { loadTextures, U } from './materials.js';
+import { laadBomen } from './trees.js';
+import { laadGras } from './gras.js';
 import { laadGrond } from './grondmat.js';
 import { Fleet, Glows, Liveries, V, loadModel } from './models.js';
 import { Rig } from './rig.js';
@@ -38,7 +40,7 @@ export class Beeld {
     this.base = base; const { r, scene, q } = this, json = async f => { const a = await fetch(base + f); if (!a.ok) throw new Error(`Bestand ${f} ontbreekt (${a.status})`); return a.json(); };
     const deel = { kaart: 0, beeld: 0, wereld: 0, wagens: 0 }, G_ = { kaart: .25, beeld: .3, wereld: .2, wagens: .25 }, zet = (k, v, t) => { deel[k] = max(deel[k], v); stap?.(Object.keys(deel).reduce((n, d) => n + deel[d] * G_[d], 0), t); };
     zet('kaart', .05, 'Wegenkaart laden'); const fonts = Promise.all(['500 20px Overpass', '700 20px Overpass', '800 20px Overpass', '900 20px Overpass', '500 14px "Overpass Mono"'].map(f => document.fonts.load(f).catch(() => null)));
-    let nt = 0; const [G, ov, poi, cab, luchten] = await Promise.all([loadGraph(base + 'map/').then(g => (zet('kaart', .8, 'Bedrijven en tankstations laden'), g)), json('map/overview.json'), json('map/poi.json'), json('assets/cabins.json'), json('assets/lucht/luchten.json'), loadTextures(base + 'assets/', r, () => zet('beeld', min(.8, ++nt / 54), 'Asfalt, gras en bakstenen laden')), this._grond(base, () => zet('beeld', min(.8, ++nt / 54), 'Asfalt, gras en bakstenen laden')), fonts]);
+    let nt = 0; const [G, ov, poi, cab, luchten] = await Promise.all([loadGraph(base + 'map/').then(g => (zet('kaart', .8, 'Bedrijven en tankstations laden'), g)), json('map/overview.json'), json('map/poi.json'), json('assets/cabins.json'), json('assets/lucht/luchten.json'), loadTextures(base + 'assets/', r, () => zet('beeld', min(.8, ++nt / 72), 'Asfalt, gras en bakstenen laden')), laadBomen(base + 'assets/', r, () => zet('beeld', min(.8, ++nt / 72), 'Bomen planten')), laadGras(base + 'assets/', r, () => zet('beeld', min(.8, ++nt / 72), 'Gras zaaien')), this._grond(base, () => zet('beeld', min(.8, ++nt / 72), 'Asfalt, gras en bakstenen laden')), fonts]);
     Object.assign(this, { G, ov, poi }); zet('kaart', 1); zet('beeld', .8, 'Lucht en wolken maken'); await slaap(0);
     const sky = this.sky = new Sky(r, scene, luchten, base + 'assets/lucht/', q); this._schaduw(); const post = this.post = new Post(r, sky, q); this.film = post.film = new Film(r); this.film.setQuality(q); this.veeg = 1; this.diep = true; this.maat(); zet('beeld', 1, 'Wereldbouwers starten'); await slaap(0);
     let C = [], J = []; const w = this.w = new World({ renderer: r, scene, base: base + 'map/', q, firm: firma, graph: G, overview: ov, onCams: (c, t) => { C = c; J = t || c.traj || []; } }); this.glows = new Glows(scene); this.fleet = new Fleet(scene, base + 'assets/', this.glows, q); this.fleet.film = this.film;

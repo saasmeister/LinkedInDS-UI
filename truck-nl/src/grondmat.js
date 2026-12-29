@@ -33,7 +33,8 @@ Mat asfalt(vec2 p, float z) {
 /** berm en gazon: gras op drie schalen, met kale en dorre plekken */
 Mat gazon(vec2 p, float af, float droog, float ruig) {
   float n0 = texture2D(uNoise, p / 250.).r, n1 = texture2D(uNoise, p / 40.).g, n2 = texture2D(uNoise, p / 9.).b; Mat g = los(${S.gras}, p, 2.), w = los(${S.weide}, p.yx + 3., 2.5), k = los(${S.kaal}, p, 2.5);
-  w.c *= 1.75; g = meng(g, w, clamp(.18 + ruig * .5 + (n1 - .5) * 1.5, 0., 1.)); g = meng(g, k, clamp(droog + (n2 - .5) * .8 + (n0 - .5) * .7, 0., 1.)); g.c *= mix(vec3(.80, .88, .74), vec3(1.16, 1.10, 1.02), n0) * (.84 + .34 * n1); return g;
+  g.c *= vec3(.58, .64, 1.04); w.c *= vec3(1.10, .94, 1.42); k.c *= vec3(.60, .62, .96); // de scans zijn feller dan gras buiten: terug naar gemeten kleuren
+  g = meng(g, w, clamp(.18 + ruig * .5 + (n1 - .5) * 1.5, 0., 1.)); g = meng(g, k, clamp(droog + (n2 - .5) * .8 + (n0 - .5) * .7, 0., 1.)); g.c *= mix(vec3(.88, .95, .90), vec3(1.12, 1.05, 1.), n0) * (.84 + .32 * n1); return g;
 }
 /** richting van rechts (x) en langs (y) in de wereld, uit de verandering per pixel */
 vec4 assen(vec2 u) { vec2 px = dFdx(vWP.xz), py = dFdy(vWP.xz), ax = vec2(dFdx(u.x) * py.y - dFdy(u.x) * px.y, dFdy(u.x) * px.x - dFdx(u.x) * py.x) * sign(px.x * py.y - px.y * py.x); ax = dot(ax, ax) > 1e-14 ? normalize(ax) : vec2(1., 0.); return vec4(ax, ax.y, -ax.x); }
@@ -73,7 +74,7 @@ export const grondMat = () => surface({ key: 'grond', def: { GRASLICHT: 1 }, vh:
   else { m = gazon(p, af, k == ${K.gras} ? .02 : .14, k == ${K.gras} ? .1 : .4); groen = true; }
   if (steil && !groen) { float vg = min(abs(fract(zij.x / 2.5) - .5) * 2.5, abs(fract(zij.y / 1.25) - .5) * 1.25); m = haal(${S.beton}, zij / 3.); m.c *= vec3(.64, .63, .60) * (.74 + .42 * n0) * (1. - .45 * smoothstep(.030, .012, vg) * smoothstep(60., 18., af)); m.c = mix(m.c, m.c * vec3(.62, .68, .50), smoothstep(.45, .8, n1) * .6); por = .8; }
   gWeg = groen ? .45 : 1.; vec3 c = m.c; gAO = mix(1., .55 + .45 * m.h, groen ? .8 : .6); gRough = clamp(m.r * .9 + .12, .35, 1.); gN = steil ? normalize(NG + (opz ? vec3(0., m.n.y, m.n.x) : vec3(m.n.x, m.n.y, 0.)) * .8 * smoothstep(110., 12., af)) : bult(N, m.n, as, (groen ? 1.1 : .85) * bs * smoothstep(110., 12., af));
-  if (groen) { float veld = max(step(uGrR, 1.), smoothstep(uGrR * .55, uGrR, af)); c *= mix(.80, 1., veld); gRough = .95; gSpec = .22; gThru = (${R('bos', 'naaldbos', 'perk')}) ? .05 : .30; gN = normalize(gN + vec3(uSunW.x, 0., uSunW.z) * .4 * gThru * 3.); wetgras(c, smoothstep(.72, .84, n1) * .3); }
+  if (groen) { float veld = max(step(uGrR, 1.), smoothstep(uGrR * .55, uGrR, af)); c *= mix(.52, .80, veld); gRough = .95; gSpec = .22; gThru = (${R('bos', 'naaldbos', 'perk')}) ? .05 : .30; gN = normalize(gN + vec3(uSunW.x, 0., uSunW.z) * .4 * gThru * 3.); wetgras(c, smoothstep(.72, .84, n1) * .3); }
   else wetten(c, por, smoothstep(.60, .80, texture2D(uNoise, p / 26.).g * .8 + .2 * n1));
   diffuseColor.rgb = c;` });
 
@@ -82,7 +83,7 @@ const GEWAS = /* glsl */`
 uniform sampler2D uS0, uS1; varying vec3 vL;
 Mat gewas(float id, float an, vec2 p, float n0, float n1, float af) {
   float a = an / 16. * 3.14159, c = dot(p, vec2(-sin(a), cos(a))), al = dot(p, vec2(cos(a), sin(a))), fw = fwidth(c); Mat so = los(${S.akker}, vec2(al, c), 2.5); so.c *= .9; float tram = smoothstep(.25 + fw, .05, abs(abs(mod(c, 24.) - 12.) - .9)), fijn = smoothstep(.3, .08, fw);
-  if (id < 1.5) { Mat g = haal(${S.weide}, vec2(al, c) / 1.25), h = haal(${S.weide}, vec2(c, al) / 3.125 + .3); g = meng(g, h, .5 + (n1 - .5)); float r = mix(.6, smoothstep(.15, .85, abs(fract(c / .25) - .5) * 2.), smoothstep(.12, .03, fw)); g.c *= mix(vec3(1.35, 1.45, .95), vec3(1.75, 1.65, 1.15), n0) * (.8 + .4 * r); return meng(g, so, tram * .85); }
+  if (id < 1.5) { Mat g = haal(${S.weide}, vec2(al, c) / 1.25), h = haal(${S.weide}, vec2(c, al) / 3.125 + .3); g = meng(g, h, .5 + (n1 - .5)); float r = mix(.6, smoothstep(.15, .85, abs(fract(c / .25) - .5) * 2.), smoothstep(.12, .03, fw)); g.c *= mix(vec3(.98, .90, 1.25), vec3(1.22, 1.00, 1.50), n0) * (.8 + .4 * r); return meng(g, so, tram * .85); }
   if (id < 2.5) { float r = smoothstep(.16, .02, abs(fract(c / .75) - .5)) * step(.35, h21(floor(vec2(c / .75, al / .16)))); so.c = mix(so.c * (.8 + .4 * n0), vec3(.07, .14, .03), mix(.16, r, fijn) * .75); return so; }
   if (id < 3.5) { float r = abs(fract(c / .75) - .5) * 2.; so.c *= mix(.85, .5 + .75 * r, smoothstep(.4, .1, fw)); float g = smoothstep(.42, .9, r) * smoothstep(.35, .6, n1); so.c = mix(so.c, vec3(.065, .125, .028), g * .8 * smoothstep(.4, .1, fw) + .12 * step(.4, fw)); return so; }
   if (id < 4.5) { so.c *= .78 + .5 * n0; return so; }
@@ -107,7 +108,7 @@ export const landMat = () => own({ uS0: { value: null }, uS1: { value: null } },
   Mat m; if (cov < .999) { m = gazon(p, af, .02, .85); m.c *= vec3(.98, 1.04, .92); } if (cov > .003) { Mat f = gewas(max(id, 1.), an, p, n0, n1, af); if (cov > .999) m = f; else m = meng(m, f, cov); }
   if (fo > .003) { Mat f = los(id > .5 ? ${S.naald} : ${S.blad}, p, 2.5); f.c *= .66 + .3 * n1; m = meng(m, f, fo); } if (ya > .003) { Mat t = haal(${S.beton}, p / 5.); t.c *= .55; m = meng(m, t, ya); }
   if (bank > .003) { Mat t = los(${S.aarde}, p, 2.5); t.c *= mix(vec3(.5, .5, .42), vec3(.7, .85, .5), n2); m = meng(m, t, bank * .9); }
-  vec3 c = m.c; gAO = mix(1., .55 + .45 * m.h, .8); gSpec = mix(.7, .2, (1. - cov * .7) * (1. - ya)); gThru = .30 * (1. - cov * .6) * (1. - ya) * (1. - fo) * (1. - bank); gRough = mix(.95, clamp(m.r * .9 + .12, .35, 1.), max(cov, ya)); c *= mix(.82, 1., max(max(cov, ya), max(step(uGrR, 1.), smoothstep(uGrR * .55, uGrR, af))));
+  vec3 c = m.c; gAO = mix(1., .55 + .45 * m.h, .8); gSpec = mix(.7, .2, (1. - cov * .7) * (1. - ya)); gThru = .30 * (1. - cov * .6) * (1. - ya) * (1. - fo) * (1. - bank); gRough = mix(.95, clamp(m.r * .9 + .12, .35, 1.), max(cov, ya)); c *= mix(.52, .80, max(step(uGrR, 1.), smoothstep(uGrR * .55, uGrR, af))) * mix(1., 1.25, max(cov * step(1.5, id), ya));
   float pud = smoothstep(.70, .82, texture2D(uNoise, p / 26.).g * .85 + .16 * n1) * (1. - fo) * (1. - bank); gN = bult(normalize(vNo), m.n, vec4(1., 0., 0., -1.), 1.1 * smoothstep(110., 12., af)); gN = normalize(gN + vec3(uSunW.x, 0., uSunW.z) * .45 * (1. - ya) * (1. - fo)); if (ya > .5) wetten(c, 1., pud); else wetgras(c, pud * mix(.15, .8, cov * step(1.5, id)));
   diffuseColor.rgb = c;` }));
 

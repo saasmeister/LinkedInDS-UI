@@ -1,5 +1,6 @@
 // Alle plekken waar je iets kunt doen (klanten, vestigingen, tankstations, service) en alles waar je tegenaan kunt rijden.
 import { bayOf, SERV } from './poi.js';
+import { stam } from './bomen.js';
 const { abs, floor, hypot, cos, sin, PI, max, min } = Math, KM = 1000;
 export class Plekken {
   constructor(G, poi) {
@@ -20,8 +21,6 @@ export class Plekken {
   muren(q) { if (q.m) return q.m; const B = this.bay(q), H = B.D / 2, f = H + 6, L = [...B.walls]; switch (q.t) { case 'c': L.push([-31, 31, f, f + 38]); break; case 'd': L.push([-23, 23, H + 2, H + 26]); break; case 'f': L.push([-8.5, 8.5, H + 2, H + 9]); break; case 'w': L.push([-22, 18, f + 2, f + 20]); break; case 'b': L.push([-28, 28, f + 1, f + 27]); break; default: L.push([-29, 31, f + 1, f + 27]); } return q.m = L; }
 }
 
-// straal van de stam als deel van de hoogte, per soort boom (zelfde maten als in trees.js)
-const STAM = [.030, .018, .0112, .040, .022, .018, 0];
 /** palen langs de weg: naam, halve dikte (m), kracht waarbij ze afbreken (N) en hoeveel werk dat kost (J) */
 const PAAL = [['paal', .09, 62e3, 13e3], ['bord', .05, 9e3, 900], ['licht', .10, 7e4, 16e3], ['portaal', .24, 0, 0], ['flits', .16, 38e3, 7e3], ['hecto', .05, 2.6e3, 150]];
 /** gebouwen, bomen en muren in de buurt van de truck */
@@ -41,7 +40,7 @@ export class Obstakels {
     for (const q of this.pk.near(x, y, 120)) { const B = this.pk.bay(q); for (const [a, b, c, d] of this.pk.muren(q)) { const u = (a + b) / 2, v = (c + d) / 2; L.push({ x: B.x + B.tx * u + B.rx * v, y: B.y + B.ty * u + B.ry * v, a: B.a, hl: (b - a) / 2, hw: (d - c) / 2, k: 'gebouw' }); } }
     for (const c of this.ch()) { if (c.lod) continue; const X = c.cx * KM, Y = c.cy * KM, lx = x - X, ly = y - Y; if (lx < -R || ly < -R || lx > KM + R || ly > KM + R) continue; const m = c.bin || this._bin(c); for (let i = floor((lx - R) / 50); i <= floor((lx + R) / 50); i++) for (let j = floor((ly - R) / 50); j <= floor((ly + R) / 50); j++) for (const q of m.get(i * 100 + j) || []) { const wx = X + q.x, wy = Y - q.z; if (hypot(wx - x, wy - y) > R + max(q.hl, q.hw)) continue; if (this._weg(wx, wy) || q.hw > .5 && [[1, 1], [1, -1], [-1, 1], [-1, -1]].some(([s, t]) => this._weg(wx + cos(q.a) * q.hl * s - sin(q.a) * q.hw * t, wy + sin(q.a) * q.hl * s + cos(q.a) * q.hw * t, -.2))) continue; L.push({ x: wx, y: wy, a: q.a, hl: q.hl, hw: q.hw, k: q.k }); }
       for (const p of c.o.park || []) { const wx = X + p.x, wy = Y - p.z, tr = p.m.startsWith('t:'), opl = p.m === 'curtain' || p.m === 'reefer' || p.m === 'container'; if (hypot(wx - x, wy - y) > R + 7) continue; L.push({ x: wx, y: wy, a: p.a, hl: tr ? 3 : opl ? 6.8 : 2.35, hw: opl || tr ? 1.27 : .95, k: opl ? 'oplegger' : tr ? 'gebouw' : 'wagen' }); }
-      const T = c.o.trees, C = c.o.treeCells; if (T) for (let i = max(0, floor((lx - R) / 125)); i <= min(7, floor((lx + R) / 125)); i++) for (let j = max(0, floor((ly - R) / 125)); j <= min(7, floor((ly + R) / 125)); j++) for (let n = C[j * 8 + i]; n < C[j * 8 + i + 1]; n++) { const k = n * 6; if (T[k + 3] === 6 || T[k + 4] < 5) continue; const wx = X + T[k], wy = Y - T[k + 2]; if (hypot(wx - x, wy - y) > R || this._weg(wx, wy)) continue; const r = max(.08, STAM[T[k + 3]] * T[k + 4] * 1.12), d = r * 2; L.push({ x: wx, y: wy, a: 0, hl: r, hw: r, k: 'boom', p: 1, F: 1.7e6 * d * d, E: 1.05e6 * d * d, h: T[k + 4], ref: { c, n } }); }
+      const T = c.o.trees, C = c.o.treeCells; if (T) for (let i = max(0, floor((lx - R) / 125)); i <= min(7, floor((lx + R) / 125)); i++) for (let j = max(0, floor((ly - R) / 125)); j <= min(7, floor((ly + R) / 125)); j++) for (let n = C[j * 8 + i]; n < C[j * 8 + i + 1]; n++) { const k = n * 6; const dik = stam(T[k + 3], T[k + 4]); if (!dik || T[k + 4] < 5) continue; const wx = X + T[k], wy = Y - T[k + 2]; if (hypot(wx - x, wy - y) > R || this._weg(wx, wy)) continue; const r = max(.08, dik * 1.12), d = r * 2; L.push({ x: wx, y: wy, a: 0, hl: r, hw: r, k: 'boom', p: 1, F: 1.7e6 * d * d, E: 1.05e6 * d * d, h: T[k + 4], ref: { c, n } }); }
       const Q = c.o.palen; if (Q) for (let n = 0; n < Q.length; n += 7) { if (abs(Q[n] - lx) > R || abs(-Q[n + 2] - ly) > R || c.om?.has(n)) continue; const wx = X + Q[n], wy = Y - Q[n + 2], [k, r, F, E] = PAAL[Q[n + 3]]; if (this._weg(wx, wy, .1)) continue; L.push({ x: wx, y: wy, a: 0, hl: r, hw: r, k, p: 1, F, E, h: Q[n + 4], z: Q[n + 1], ref: { c, n } }); } }
     return L;
   }
