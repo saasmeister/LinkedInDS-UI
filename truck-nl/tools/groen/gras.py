@@ -24,17 +24,21 @@ DEEL = {
     'pbbloem': dict(scan='dandelion_01', kleur=(.50, .29, .012), vakken=[(.575, .015, .785, .25, 0, 1), (.805, .015, .985, .25, 0, 1)]),
     'netel':   dict(scan='nettle_plant', kleur=(.040, .064, .021), vakken=[(.37, .625, .585, .875, 0, 1)]),
     'struik':  dict(scan='LeafSet005', kleur=(.040, .066, .021), weg=(0,)),
+    'varen':   dict(scan='fern_02', kleur=(.052, .092, .022), verz=.80, minst=.006, vakken=[(.535, .022, .660, .50, 0, 1), (.512, .508, .628, .967, 0, 1), (.715, .106, .840, .80, 0, 1), (.312, .022, .46, .765, 0, 1)]),
+    'braam':   dict(scan='LeafSet024', kleur=(.044, .072, .023), verz=.9),
+    'bosbes':  dict(scan='LeafSet014', kleur=(.052, .092, .027), verz=.9),
 }
 STRO = np.array([3.4, 1.95, 2.9]); GEEL = np.array([1.9, 1.38, 1.0])
 _D = {}
 
 
 def teken(naam):
-    """getekende onderdelen: madelief, schermbloem van fluitenkruid, pluis, tulpenblad"""
+    """getekende onderdelen: madelief en margriet, jakobskruiskruid, schermbloem van fluitenkruid, pluis, tulpenblad"""
     n = 256; im = Image.new('RGBA', (n, n), (0, 0, 0, 0)); d = ImageDraw.Draw(im); r = np.random.default_rng(3); c = n / 2
-    if naam == 'madelief':
-        for i in range(34):
-            a = i / 34 * 2 * np.pi + r.normal() * .05; l = c * r.uniform(.84, .97); p = [(c + np.cos(a + q) * m, c + np.sin(a + q) * m) for q, m in ((-.05, c * .28), (-.085, l * .75), (-.05, l * .96), (0, l), (.05, l * .96), (.085, l * .75), (.05, c * .28))]; g = int(r.uniform(222, 250)); d.polygon(p, fill=(g, g, g - 4, 255))
+    if naam in ('madelief', 'kruis'):
+        N = 34 if naam == 'madelief' else 13; br = 34 / N * .92
+        for i in range(N):
+            a = i / N * 2 * np.pi + r.normal() * .05; l = c * r.uniform(.84, .97); p = [(c + np.cos(a + q * br) * m, c + np.sin(a + q * br) * m) for q, m in ((-.05, c * .28), (-.085, l * .75), (-.05, l * .96), (0, l), (.05, l * .96), (.085, l * .75), (.05, c * .28))]; g = int(r.uniform(222, 250)); d.polygon(p, fill=(g, g, g - 4, 255) if N == 34 else (g, int(g * .80), 18, 255))
         for i in range(260): a = r.random() * 6.28; m = c * .30 * r.random() ** .5; x, y = c + np.cos(a) * m, c + np.sin(a) * m; g = r.uniform(.8, 1.05); d.ellipse([x - 5, y - 5, x + 5, y + 5], fill=(int(min(255, 236 * g)), int(178 * g), 24, 255))
     elif naam == 'scherm':
         for i in range(74):
@@ -53,7 +57,7 @@ def teken(naam):
 
 def deel(naam):
     if naam not in _D:
-        if naam in ('madelief', 'scherm', 'pluis', 'tulp'): T = teken(naam); _D[naam] = (T, [dict(o=np.array([128., 255]), x=np.array([1., 0]), y=np.array([0, -1.]), l=254., b0=-.5, b1=.5)])
+        if naam in ('madelief', 'kruis', 'scherm', 'pluis', 'tulp'): T = teken(naam); _D[naam] = (T, [dict(o=np.array([128., 255]), x=np.array([1., 0]), y=np.array([0, -1.]), l=254., b0=-.5, b1=.5)])
         elif naam == 'steel': _D[naam] = ((np.full((8, 8, 3), .07, 'f4') * np.array([1., 1.35, .45], 'f4'), np.ones((8, 8), 'f4'), None), None)
         else: S = DEEL[naam]; T = B.scan(S['scan'], S['kleur'], S.get('contrast', 1.), S.get('verz', 1.), vlak=.03 if naam in ('struik', 'fluit') else 0, vakken=S.get('vakken')); _D[naam] = (T, B.bladeren(T, S.get('voet', (0, 1)), weg=S.get('weg', ()), minst=S.get('minst', .0015), vakken=S.get('vakken')))
     return _D[naam]
@@ -139,15 +143,64 @@ def _heide(p):
         x = r.uniform(-.27, .27); h = r.uniform(.13, .34) * (1 - .45 * abs(x / .3) ** 3); P = scheut([x, 0, r.uniform(-.09, .09)], [r.normal() * .35, 1, r.normal() * .3], h, r, .3, n=7); p.steel(P, .0014, .0008, (1.0, .52, 1.1)); bl = r.random() < .55
         for j in range(26): t = .25 + .75 * j / 26; q = P[min(5, int(t * 6))] + (P[min(5, int(t * 6)) + 1] - P[min(5, int(t * 6))]) * (t * 6 % 1); u = norm(r.normal(size=3)); k = (4.6, 1.75, 7.2) if bl and t > .55 else (1.25, .92, 1.1); p.zet('struik', q, u + [0, .7, 0], norm(np.array([0, .6, 1.]) + r.normal(size=3) * .5), r.uniform(.006, .011), k, 0, .1)
 def _weide(p): p.gras(250, .56, .16, .09, .25, ('spriet', 'fris', 'fijn', 'fris'), .05, 1.1, 15, .60); p.aren(4, .46, .14, .20, .30, ('fijn', 'aar')); p.omheen(130, .5, .16, .08, .2)
+def _varen(p, n=13, h0=.52, h1=.92, b=1.):
+    """mannetjesvaren: een krans van geveerde bladeren die naar buiten overhangen"""
+    r = p.r
+    for i in range(n):
+        a = i * 2.39996 + r.normal() * .25; l = r.uniform(h0, h1); u = np.array([np.cos(a), 0, np.sin(a) * .75]); P = scheut(u * .035, u * .52 + [0, 1, 0], l, r, .10, n=15); s = np.linspace(0, 1, 15)[:, None]; P = P + u * b * l * .46 * s ** 2.3 - np.array([0, 1., 0]) * l * .34 * s ** 2.8; p.steel(P, .0028, .0008, (1.3, .95, 1.1)); T = np.gradient(P, axis=0); m = int(l / .021)
+        for j in range(m):
+            t = .17 + .83 * j / m; q = t * 14; k = min(13, int(q)); c = P[k] + (P[k + 1] - P[k]) * (q - k); d = norm(T[k]); op = norm(np.cross(np.cross(d, [0, 1., 0] - u * .6), d)); z = norm(np.cross(d, op)); ln = l * .235 * np.sin(np.pi * min(1, .17 + .83 * ((t - .17) / .83) ** .72)) ** .85 * r.uniform(.88, 1.08)
+            for kt in (-1, 1): p.zet('varen', c, z * kt + d * .30 - op * .12, op, max(ln, .008), buig=r.uniform(.1, .5), vouw=.06, breed=1.18)
+    p.gras(26, .5, .2, .08, .26, dor=.2); p.omheen(40, .8, .3, .1, .35)
+def _braam(p):
+    """bramen: stengels die overhangen, met blad van drie blaadjes"""
+    r = p.r
+    for i in range(26):
+        x = r.uniform(-.27, .27); l = r.uniform(.45, .95) * (1 - .9 * abs(x)); a = r.uniform(0, 6.28); u = np.array([np.cos(a), 0, np.sin(a) * .6]); P = scheut([x, 0, r.uniform(-.12, .12)], u * .55 + [0, 1, 0], l, r, .25, n=13); s = np.linspace(0, 1, 13)[:, None]; P = P + u * l * .42 * s ** 2 - np.array([0, 1., 0]) * l * .50 * s ** 2.2; P[:, 1] = np.maximum(P[:, 1], .012); P[:, 0] = .50 * np.tanh(P[:, 0] / .50); p.steel(P, .0030, .0014, (1.25, .60, .9)); m = int(l / .036)
+        for j in range(1, m):
+            q = j / m * 12; k = min(11, int(q)); c = P[k] + (P[k + 1] - P[k]) * (q - k); b = j * 2.4 + r.normal() * .4; v = norm(np.array([np.cos(b), .75 + r.normal() * .25, np.sin(b)])); st = c + v * r.uniform(.03, .065); p.steel(np.array([c, (c + st) / 2 + [0, .004, 0], st]), .0010, .0008, (1.1, .8, 1.)); z = norm(np.cross(v, [0, 1., 0])); g = r.uniform(.044, .072); kl = np.array([1.5, .92, .8]) if r.random() < .06 else np.ones(3)
+            for w, e in ((v, 1.), (norm(z + v * .35), .82), (norm(-z + v * .35), .82)): p.zet('braam', st, w * [1, .35, 1] - [0, .12, 0], np.array([r.normal() * .25, 1., .35 + r.normal() * .25]), g * e, kl, buig=r.uniform(.2, .9), vouw=.2)
+    p.gras(40, .8, .24, .10, .36, dor=.25); p.omheen(70, .9, .3, .1, .4)
+def _bosbes(p):
+    r = p.r
+    for i in range(210):
+        x = r.uniform(-.24, .24); h = r.uniform(.12, .37) * (1 - .4 * abs(x / .27) ** 3); P = scheut([x, 0, r.uniform(-.10, .10)], [r.normal() * .4, 1, r.normal() * .35], h, r, .45, n=7); p.steel(P, .0010, .0006, (.8, .75, .6))
+        for j in range(24): t = .16 + .84 * (j + r.random()) / 24; q = t * 6; k = min(5, int(q)); c = P[k] + (P[k + 1] - P[k]) * (q - k); a = j * 2.6 + r.normal() * .5; u = np.array([np.cos(a), .35, np.sin(a)]); p.zet('bosbes', c, u + r.normal(size=3) * .35, np.array([0, 1., .5]) + r.normal(size=3) * .5, r.uniform(.017, .031), buig=.3, vouw=.15)
+    p.omheen(80, .6, .2, .1, .3)
+def _smele(p):
+    """bochtige smele: dichte pol van haarfijn gras met ijle pluimen"""
+    r = p.r; p.gras(640, .50, .17, .14, .36, ('fijn', 'fijn', 'spriet'), .16, 1.5, 27, .34)
+    for i in range(16):
+        x = r.uniform(-.22, .22); h = r.uniform(.28, .40); P = scheut([x * .6, 0, r.uniform(-.05, .05)], [x * 1.2, 1, r.normal() * .2], h, r, .2, n=8); p.steel(P, .0008, .0005, (2.4, 1.2, 1.4))
+        for j in range(16): t = .62 + .38 * j / 16; q = t * 7; k = min(6, int(q)); c = P[k] + (P[k + 1] - P[k]) * (q - k); a = j * 2.4; e = c + np.array([np.cos(a), .9, np.sin(a)]) * .022 * (1.25 - t); p.steel(np.array([c, (c + e) / 2, e]), .0004, .0003, (2.6, 1.3, 1.6)); p.zet('fijn', e, [r.normal() * .4, 1, r.normal() * .4], [0, 0, 1.], .010, (3.4, 1.8, 2.4), breed=2.2)
+    p.omheen(120, .5, .17, .08, .26)
+def _margriet(p):
+    r = p.r; p.gras(170, .56, .18, .12, .40, dor=.12, leun=13)
+    for i in range(11):
+        x = -.24 + .48 * (i * .618 % 1); h = r.uniform(.34, .55); P = scheut([x, 0, r.uniform(-.06, .06)], [r.normal() * .10, 1, r.normal() * .08], h, r, .12, n=8); p.steel(P, .0015, .0011, (.95, 1.05, .9)); n = norm(np.array([r.normal() * .35, r.uniform(.25, 1.1), .9])); d = norm(np.array([0, 1., 0]) - n * n[1]); p.zet('madelief', P[-1] - d * .5 * .046, d, n, r.uniform(.040, .052), (1.05, 1.05, 1.05), buig=0., vouw=0.)
+        for j in range(4): a = r.uniform(0, 6.28); u = np.array([np.cos(a), 0, np.sin(a)]); p.zet('fluit', P[1 + j // 2], u * .6 + [0, 1, 0], -u, r.uniform(.04, .08), buig=.6, vouw=.2)
+    p.omheen(110, .56, .18, .1, .38)
+def _kruis(p):
+    """jakobskruiskruid: rechte stengels met platte trossen gele bloemen"""
+    r = p.r; p.gras(130, .56, .18, .10, .36, dor=.18, leun=13)
+    for i in range(5):
+        x = (-.18, -.07, .02, .12, .20)[i]; h = r.uniform(.36, .54); P = scheut([x, 0, r.uniform(-.05, .05)], [r.normal() * .08, 1, r.normal() * .06], h, r, .10, n=10); p.steel(P, .0030, .0020, (1.35, .75, 1.0))
+        for j in range(15): t = .05 + .8 * j / 15; q = t * 9; k = min(8, int(q)); c = P[k] + (P[k + 1] - P[k]) * (q - k); a = j * 2.4; u = np.array([np.cos(a), .45, np.sin(a)]); p.zet('fluit', c, u, [0, 1., .3], r.uniform(.07, .13) * (1.2 - .6 * t), buig=.9, vouw=.2)
+        for j in range(22):
+            a = j * 2.4; f = ((j + .5) / 22) ** .5 * r.uniform(.050, .066); e = P[-1] + np.array([np.cos(a) * f, .042 - f * .22 + r.normal() * .004, np.sin(a) * f]); p.steel(np.array([P[-2], (P[-1] + e) / 2 - [0, .004, 0], e]), .0008, .0006, (1.1, .95, 1.)); n = norm(np.array([np.cos(a) * .3, .95, .75])); d = norm(np.array([0, 1., 0]) - n * n[1]); p.zet('kruis', e - d * .5 * .017, d, n, r.uniform(.014, .019), buig=0., vouw=0.)
+    p.omheen(110, .56, .18, .1, .38)
 def _graan(p): p.gras(150, .66, .24, .20, .38, ('fris', 'spriet'), .03, .8, 9, .70); p.aren(22, .62, .22, .34, .43, ('aar',), (.80, .92, .75), 4, 1.7); p.omheen(100, .66, .24, .2, .36)
 
 
-# naam: beeldpunten x, y, breed, hoog in het vel van 2048 bij 2048, breedte in meters, hoe hij gemaakt wordt
+# naam: beeldpunten x, y, breed, hoog in het vel van 2048 bij 3072, breedte in meters, hoe hij gemaakt wordt
 CEL = {
     'berm1': (0, 0, 512, 384, .60, lambda p: _berm(p)), 'berm2': (512, 0, 512, 384, .60, lambda p: _berm(p, .16, 1.05)), 'berm3': (1024, 0, 512, 384, .60, lambda p: _berm(p, .07, .85)), 'dor': (1536, 0, 512, 384, .60, lambda p: _berm(p, .72, 1.05)),
     'kort1': (0, 384, 512, 192, .44, _kort), 'kort2': (512, 384, 512, 192, .44, _kort), 'kort3': (1024, 384, 512, 192, .44, _kort), 'madelief': (1536, 384, 512, 192, .44, _madelief),
     'lang1': (0, 576, 512, 768, .62, lambda p: _lang(p, 0)), 'lang2': (512, 576, 512, 768, .62, lambda p: _lang(p, 1)), 'fluit': (1024, 576, 512, 768, .62, _fluit), 'netel': (1536, 576, 512, 768, .62, _netel),
     'riet': (0, 1344, 512, 704, 1.10, _riet), 'paardenbloem': (512, 1344, 512, 352, .46, _paardenbloem), 'struik': (512, 1696, 512, 352, .74, _struik), 'tulp': (1024, 1344, 512, 352, .62, _tulp), 'heide': (1024, 1696, 512, 352, .60, _heide), 'weide': (1536, 1344, 512, 352, .56, _weide), 'graan': (1536, 1696, 512, 352, .66, _graan),
+    # bosgrond en bermbloemen
+    'varen': (0, 2048, 768, 512, 1.42, lambda p: _varen(p, 15)), 'varen2': (768, 2048, 512, 512, .86, lambda p: _varen(p, 9, .34, .62, .8)), 'braam': (1280, 2048, 768, 512, 1.16, _braam),
+    'bosbes': (0, 2560, 512, 352, .60, _bosbes), 'smele': (512, 2560, 512, 352, .60, _smele), 'margriet': (1024, 2560, 512, 512, .60, _margriet), 'kruis': (1536, 2560, 512, 512, .60, _kruis),
 }
 
 
@@ -165,10 +218,10 @@ def vel(uit, js, n=4):
     from multiprocessing import Pool
     D = os.environ.get('GROEN', '/tmp/claude-0/s/386102891803/scratchpad/groen/cel'); L = [(k, f'{D}/gras_{k}.npz') for k in CEL]; nd = B.nd
     with Pool(n) as p: list(p.imap_unordered(_cel, L, chunksize=1))
-    M = 2048; C = np.zeros((M, M, 3), 'f4'); A = np.zeros((M, M), 'f4'); N = np.zeros((M, M, 3), 'f4'); N[..., 2] = 1; O = np.ones((M, M), 'f4'); J = []
+    M, Mh = 2048, 3072; C = np.zeros((Mh, M, 3), 'f4'); A = np.zeros((Mh, M), 'f4'); N = np.zeros((Mh, M, 3), 'f4'); N[..., 2] = 1; O = np.ones((Mh, M), 'f4'); J = []
     for k, f in L:
-        x, y, w, h, b, _ = CEL[k]; z = np.load(f); a = z['a'].copy(); a[:3] = 0; a[:, :3] = 0; a[:, -3:] = 0; s = np.s_[y:y + h, x:x + w]; i = nd.distance_transform_edt(a < .3, return_distances=False, return_indices=True); C[s] = z['C'][i[0], i[1]]; q = z['N'][i[0], i[1]].copy(); q[..., 2] = np.maximum(q[..., 2], .05); N[s] = q / np.linalg.norm(q, axis=2, keepdims=True); O[s] = z['O'][i[0], i[1]]; A[s] = a; m = a > .5; gem = (z['C'][m] * z['O'][m][:, None]).mean(0); J.append(dict(naam=k, uv=[x / M, y / M, w / M, h / M], b=b, h=round(b * h / w, 4), gem=[round(float(v), 4) for v in z['C'][m].mean(0)], ao=round(float(z['O'][m].mean()), 3)))
-    im = np.dstack([np.clip(B.srgb(np.clip(C, 0, 1)), 0, 1), np.clip(A, 0, 1)]); Image.fromarray(np.uint8(im * 255 + .5)).save(f'{uit}/gras_c.webp', quality=84, method=5, alpha_quality=88, exact=True); Q = np.dstack([N[..., 0] * .5 + .5, N[..., 1] * .5 + .5, O]).reshape(M // 2, 2, M // 2, 2, 3).mean((1, 3)); Image.fromarray(np.uint8(np.clip(Q, 0, 1) * 255 + .5)).save(f'{uit}/gras_n.webp', quality=86, method=5)
+        x, y, w, h, b, _ = CEL[k]; z = np.load(f); a = z['a'].copy(); a[:3] = 0; a[:, :3] = 0; a[:, -3:] = 0; s = np.s_[y:y + h, x:x + w]; i = nd.distance_transform_edt(a < .3, return_distances=False, return_indices=True); C[s] = z['C'][i[0], i[1]]; q = z['N'][i[0], i[1]].copy(); q[..., 2] = np.maximum(q[..., 2], .05); N[s] = q / np.linalg.norm(q, axis=2, keepdims=True); O[s] = z['O'][i[0], i[1]]; A[s] = a; m = a > .5; gem = (z['C'][m] * z['O'][m][:, None]).mean(0); J.append(dict(naam=k, uv=[x / M, round(y / Mh, 7), w / M, round(h / Mh, 7)], b=b, h=round(b * h / w, 4), gem=[round(float(v), 4) for v in z['C'][m].mean(0)], ao=round(float(z['O'][m].mean()), 3)))
+    im = np.dstack([np.clip(B.srgb(np.clip(C, 0, 1)), 0, 1), np.clip(A, 0, 1)]); Image.fromarray(np.uint8(im * 255 + .5)).save(f'{uit}/gras_c.webp', quality=84, method=5, alpha_quality=88, exact=True); Q = np.dstack([N[..., 0] * .5 + .5, N[..., 1] * .5 + .5, O]).reshape(Mh // 2, 2, M // 2, 2, 3).mean((1, 3)); Image.fromarray(np.uint8(np.clip(Q, 0, 1) * 255 + .5)).save(f'{uit}/gras_n.webp', quality=86, method=5)
     with open(js, 'w') as f: f.write('// gemaakt door tools/groen/gras.py: plaats in het vel (x, y, breed, hoog), breedte en hoogte in meters\nexport const GRAS = [\n%s\n];\n' % ',\n'.join('  ' + json.dumps(e) for e in J))
     print({f: os.path.getsize(f'{uit}/{f}') for f in ('gras_c.webp', 'gras_n.webp')})
 

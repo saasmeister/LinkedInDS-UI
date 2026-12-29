@@ -1,7 +1,7 @@
 // Welke boom staat waar: kiest bij een soort en een hoogte een passende boom uit de tabel met gegroeide bomen.
 import { BOMEN } from './bomendata.js';
 export { BOMEN };
-export const LOOF = 0, POPULIER = 1, BERK = 2, EIK = 3, DEN = 4, SPAR = 5, STRUIK = 6, KNOTWILG = 7;
+export const LOOF = 0, POPULIER = 1, BERK = 2, EIK = 3, DEN = 4, SPAR = 5, STRUIK = 6, KNOTWILG = 7, BEUK = 8, BOS = 9, BRAAM = 10; // BOS = slanke eik, beuk en berk die tussen andere bomen zijn opgegroeid
 
 // per soort en per hele meter hoogte: de bomen die daar voor gemaakt zijn
 const PER = []; BOMEN.forEach((b, i) => (PER[b.k] ||= []).push(i));

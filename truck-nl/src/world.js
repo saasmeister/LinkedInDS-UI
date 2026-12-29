@@ -13,8 +13,8 @@ import { Bodem, Gras } from './gras.js';
 const KM = 1000, key = (x, y) => x * 4096 + y;
 const at = (a, n, norm = false) => new T.BufferAttribute(a, n, norm);
 
-/** gevels en daken: elke hoek van een muurvak weet welke opening erin zit */
-const gevelGeo = s => { const g = new T.BufferGeometry(); for (const [n, a, k, norm] of [['position', s.pos, 3], ['normal', s.nor, 4, true], ['u', s.u, 2], ['op', s.op, 4], ['rp', s.rp, 2], ['st', s.st, 4], ['kl', s.kl, 4, true]]) g.setAttribute(n, at(a, k, norm)); g.setIndex(at(s.idx, 1)); return g; };
+/** gevels en daken: elke hoek van een muurvak weet welke opening erin zit. Het vierde getal van de normaal (ex) zegt welk metselwerk en welke raamdorpels een huis heeft */
+const gevelGeo = s => { const g = new T.BufferGeometry(), nb = new T.InterleavedBuffer(s.nor, 4); g.setAttribute('normal', new T.InterleavedBufferAttribute(nb, 3, 0, true)); g.setAttribute('ex', new T.InterleavedBufferAttribute(nb, 1, 3, true)); for (const [n, a, k, norm] of [['position', s.pos, 3], ['u', s.u, 2], ['op', s.op, 4], ['rp', s.rp, 2], ['st', s.st, 4], ['kl', s.kl, 4, true]]) g.setAttribute(n, at(a, k, norm)); g.setIndex(at(s.idx, 1)); return g; };
 
 export class World {
   constructor({ renderer, scene, base, q, firm, graph, overview, onCams }) {

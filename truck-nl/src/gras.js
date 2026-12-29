@@ -19,13 +19,13 @@ export async function laadGras(base, renderer, tick = () => {}) {
 }
 const VS = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
 const VORM = f => `varying vec3 vL; varying float vK, vY; void main() { vL = position; vK = ${f}; vec4 w = modelMatrix * vec4(position, 1.); vY = w.y; gl_Position = projectionMatrix * viewMatrix * w; }`;
-// r hoogte, g soort (0 niets, 1 berm, 2 oever, 3 weiland, 4 tulpen, 5 heide, 6 ruigte, 7 gazon, 8 perk, 9 duin), b asfalt, a richting van de tulpenbedden
+// r hoogte, g soort (0 niets, 1 berm, 2 oever, 3 weiland, 4 tulpen, 5 heide, 6 ruigte, 7 gazon, 8 perk, 9 duin, 10 loofbos, 11 naaldbos), b asfalt, a richting van de tulpenbedden
 const LAND = /* glsl */`uniform sampler2D uS0, uS1; uniform float uY; varying vec3 vL; varying float vK, vY;
 void main() { vec2 su = vec2(vL.x, vL.z + 1000.) / 1000.; float s = 1., an = 0.; { vec4 a = texture2D(uS0, su), b = texture2D(uS1, su); if (b.r > .5) discard; ivec2 z = textureSize(uS1, 0); float gi = floor(texelFetch(uS1, clamp(ivec2(su * vec2(z)), ivec2(0), z - 1), 0).g * 255. + .5), id = floor(gi / 16.); an = mod(gi, 16.);
-    s = b.r > .16 ? 2. : a.b > .45 ? 0. : a.g > .5 ? 0. : a.r > .5 ? (id < 1.5 ? 3. : id > 4.5 && id < 5.5 ? 4. : id > 6.5 && id < 7.5 ? 5. : id > 7.5 && id < 8.5 ? 6. : id > 8.5 && id < 9.5 ? 9. : id > 9.5 && id < 10.5 ? 7. : 0.) : 1.; } gl_FragColor = vec4(vY - uY, s, 0., an); }`;
+    s = b.r > .16 ? 2. : a.b > .45 ? 0. : a.g > .5 ? (id > .5 && id < 1.5 ? 11. : 10.) : a.r > .5 ? (id < 1.5 ? 3. : id > 4.5 && id < 5.5 ? 4. : id > 6.5 && id < 7.5 ? 5. : id > 7.5 && id < 8.5 ? 6. : id > 8.5 && id < 9.5 ? 9. : id > 9.5 && id < 10.5 ? 7. : 0.) : 1.; } gl_FragColor = vec4(vY - uY, s, 0., an); }`;
 const WEG = 'uniform float uY; varying float vY; varying vec3 vL; varying float vK; void main() { gl_FragColor = vec4(vY - uY, 0., 1., 1.); }';
-// officiële kaart: k = soort ondergrond; 20 = groen zonder pollen (bos, zand), 0 = verharding
-const SOORT = new Float32Array(64); for (const [n, s] of Object.entries({ berm: 1, gras: 7, perk: 8, erf: 0, tuin: 20, oever: 2, ruig: 6, bos: 20, naaldbos: 20, weiland: 3, akker: 20, zand: 20, zandweg: 20, pad: 20 })) SOORT[K[n]] = s;
+// officiële kaart: k = soort ondergrond; 20 = groen zonder pollen (akker, zand), 0 = verharding
+const SOORT = new Float32Array(64); for (const [n, s] of Object.entries({ berm: 1, gras: 7, perk: 8, erf: 0, tuin: 20, oever: 2, ruig: 6, bos: 10, naaldbos: 11, weiland: 3, akker: 20, zand: 20, zandweg: 20, pad: 20 })) SOORT[K[n]] = s;
 const VLAK_V = `attribute float k; uniform float uSo[64]; varying float vS, vY; void main() { vS = uSo[int(k + .5)]; vec4 w = modelMatrix * vec4(position, 1.); vY = w.y; gl_Position = projectionMatrix * viewMatrix * w; }`;
 const VLAK_F = 'uniform float uY; varying float vS, vY; void main() { gl_FragColor = vec4(vY - uY, vS > 15.5 ? 0. : vS, vS < .5 ? 1. : 0., 0.); }';
 const RAND = /* glsl */`varying vec2 vUv; uniform sampler2D tC; uniform float uPm; void main() { vec4 c = texture2D(tC, vUv); float n = c.b * 9.; if (n < 1.) for (int i = 0; i < 24; i++) { float a = float(i) * .7854 + (i > 7 ? .39 : 0.), r = i < 8 ? .45 : i < 16 ? 1.1 : 2.0; if (texture2D(tC, vUv + vec2(cos(a), sin(a)) * r * uPm).b > .5) { n = max(n, i < 8 ? 9. : i < 16 ? 5.5 : 2.5); } } gl_FragColor = vec4(c.rg, min(n / 9., 1.), c.a); }`;
@@ -62,6 +62,8 @@ const KIES = /* glsl */`
     if (s < 1.5) {
       if (wg > .5) { k = ${C.kort1} + int(h.z * 2.99); hg *= 1.5; br = wg > .9 ? .6 : .9; }
       else if (wg < .1 && kies < .22 * smoothstep(.57, .68, pl)) { k = ${C.fluit}; hg = .70 + .35 * h2.y; br = .85; }
+      else if (wg < .1 && kies > 1. - .20 * smoothstep(.55, .66, n1 * .7 + n0 * .3)) { k = ${C.margriet}; hg = .75 + .40 * h2.y; br = .9; }
+      else if (wg < .1 && kies > .42 && kies < .42 + .16 * smoothstep(.56, .67, 1. - n1 * .7 - n0 * .3)) { k = ${C.kruis}; hg = .8 + .45 * h2.y; br = .9; }
       else if (wg < .1 && kies < .60 * ho) { k = h2.z < .5 ? ${C.lang1} : ${C.lang2}; hg = .45 + .40 * h2.y; br = .9; }
       else if (kies > 1. - .20 * smoothstep(.57, .68, 1. - pl)) { k = ${C.paardenbloem}; hg = .9 + .4 * h2.y; }
       else if (kies > .98 - .38 * smoothstep(.50, .68, n0 * .5 + n2 * .5)) { k = ${C.dor}; hg *= .85; }
@@ -78,7 +80,14 @@ const KIES = /* glsl */`
       if (wg > .9) br = .5; }
     else if (s < 8.5) { vec2 pv = p + (h2.xy - .5) * 1.6; float v = h21v(floor((pv + 1.7 * sin(pv.yx * .37)) / 7.5)); // plantvakken met een rafelige rand
       k = ${C.struik}; keep = wg > .9 ? 1.4 : 3.4; hg = .7 + .7 * v + .3 * h2.y; br = wg > .9 ? .6 : 1.1; ti = (v < .62 ? vec3(1.) : v < .80 ? vec3(1.42, 1.22, .8) : v < .97 ? vec3(.85, 1.02, 1.15) : vec3(1.55, .92, .86)) * (.8 + .4 * h2.z); }
-    else { k = ${C.dor}; hg = 1.0 + .6 * h2.y; keep = 5.5; ti *= vec3(1.08, 1.06, 1.05); }`;
+    else if (s < 9.5) { k = ${C.dor}; hg = 1.0 + .6 * h2.y; keep = 5.5; ti *= vec3(1.08, 1.06, 1.05); }
+    else { // bosgrond: plekken met bramen en varens, bosgras waar licht valt en daartussen kaal blad; onder dennen vooral smele en bosbes
+      float nd = step(10.5, s), br1 = smoothstep(.52, .60, pl), va = smoothstep(.53, .61, n1 * .65 + n2 * .35), li = smoothstep(.44, .60, n0 * .45 + n2 * .55), z = h2.z;
+      if (kies < .62 * br1 * (1. - .75 * nd)) { k = ${C.braam}; hg = .60 + .70 * h2.y; keep = 2.6; ti *= vec3(.92, .96, .9); }
+      else if (kies < .62 * br1 * nd + .02) { k = ${C.bosbes}; hg = .70 + .50 * h2.y; keep = 6.; br = 1.1; }
+      else if (kies > 1. - .55 * va) { k = z < .55 ? ${C.varen} : ${C.varen2}; hg = .65 + .50 * h2.y; keep = 1.5; ti *= z < .2 ? vec3(1.25, 1.02, .8) : vec3(1.); }
+      else { k = z < mix(.45, .85, nd) ? ${C.smele} : z < .8 ? ${C.lang2} : ${C.netel}; hg = (k == ${C.smele} ? .75 : .45) + .45 * h2.y; keep = mix(.35, mix(3.4, 7., nd), li); ti *= mix(vec3(.90, .95, .90), vec3(1.05, 1.02, .92), nd); }
+      if (wg > .5) hg *= .7; }`;
 const mat = u => foliage(surface({ key: 'pol', def: { THRU: 1, BLAD: 1 }, u: { ...u, ...GV }, vh: /* glsl */`attribute vec2 iC; uniform sampler2D uBod, uNoise; uniform vec4 uBo, uGr, uRi, uZog[4], uCe[${VEL.length}]; uniform vec3 uMi; uniform vec2 uCm[${VEL.length}]; varying vec4 vG; varying vec3 vTi; varying vec2 vU2;
 float h21v(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973)); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 vec3 h3(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973)); q += dot(q, q.yxz + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }`, vn: 'objectNormal = vec3(0., 1., 0.);', v: /* glsl */`{ vec2 ce = floor((uMi.xz + uRi.zw) / uGr.x) + iC; vec3 h = h3(mod(ce, uGr.y)), h2 = h3(mod(ce, uGr.y) + 71.7); vec2 xz = (ce + h.xy) * uGr.x, bu = (xz - uBo.xy) * uBo.z; vec4 b = textureLod(uBod, vec2(bu.x + .5, .5 - bu.y), 0.); float d = length(vec3(xz.x - uMi.x, (b.r + uBo.w - uMi.y) * .6, xz.y - uMi.z)), s = floor(b.g + .5), fd = (1. - smoothstep(uRi.y * .72, uRi.y, d)) * smoothstep(uRi.x - 5., uRi.x, d + step(uRi.x, .1) * 9.);
@@ -90,7 +99,7 @@ vec3 h3(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973)); q += 
     for (int i = 0; i < 4; i++) { vec4 z = uZog[i]; if (z.w <= 0.) continue; vec2 o = xz - z.xy, r = vec2(cos(z.z), -sin(z.z)); float l = dot(o, r), t = dot(o, vec2(-r.y, r.x)), kr = z.w * exp(-t * t * .035) * smoothstep(7., 3., l) * smoothstep(-34., -4., l); q.xz += (r * .8 + vec2(-r.y, r.x) * sign(t) * .7) * w * kr * (.75 + .55 * sin(uT * 17. + xz.x * 2.1 + xz.y * 1.7)); q.y *= 1. - .30 * kr * position.y; }
     transformed = vec3(xz.x, b.r + uBo.w - .012, xz.y) + q; vec4 v = uCe[k]; vU2 = v.xy + v.zw * vec2(clamp(h2.y < .5 ? uv.x : 1. - uv.x, .004, .996), 1. - clamp(uv.y, .004, .996)); vG = vec4(uv.y, tulp, d, wg); vTi = ti; } } }`, fh: `uniform float uA2; uniform sampler2D uGs, uGsn; varying vec4 vG; varying vec3 vTi; varying vec2 vU2;\n${DEK}`, f: /* glsl */`
   vec2 du = dFdx(vU2), dv = dFdy(vU2); vec4 l = texture2D(uGs, vU2); vec3 k = texture2D(uGsn, vU2).xyz, dx = dFdx(vWP), dy = dFdy(vWP), V = normalize(cameraPosition - vWP);
-  float s = du.x * dv.y - du.y * dv.x < 0. ? -1. : 1.; vec3 t = normalize((dx * dv.y - dy * du.y) * s * 1e5 + 1e-9), b = normalize((dy * du.x - dx * dv.x) * s * 1e5 + 1e-9), n = normalize(cross(dx, dy) * 1e4 + 1e-9); if (dot(n, V) < 0.) n = -n; float al = dek(l.a, du * 2048., dv * 2048., .38) * smoothstep(.10, .42, dot(n, V)); if (al < uA2) discard; k.xy = k.xy * 2. - 1.; vec3 nl = normalize(t * k.x - b * k.y + n * sqrt(max(.06, 1. - dot(k.xy, k.xy))));
+  float s = du.x * dv.y - du.y * dv.x < 0. ? -1. : 1.; vec3 t = normalize((dx * dv.y - dy * du.y) * s * 1e5 + 1e-9), b = normalize((dy * du.x - dx * dv.x) * s * 1e5 + 1e-9), n = normalize(cross(dx, dy) * 1e4 + 1e-9); if (dot(n, V) < 0.) n = -n; float al = dek(l.a, du * 2048., dv * 3072., .38) * smoothstep(.10, .42, dot(n, V)); if (al < uA2) discard; k.xy = k.xy * 2. - 1.; vec3 nl = normalize(t * k.x - b * k.y + n * sqrt(max(.06, 1. - dot(k.xy, k.xy))));
   vec3 c = vG.y > .5 ? mix(l.rgb, vTi * l.r * 1.45, clamp((l.r - l.g * 2.) * 5., 0., 1.)) : l.rgb * vTi; c *= mix(1., .80, uWx.x);
   gAO = k.z; gZon = mix(.22, 1., k.z); gRough = .62; gSpec = .32; gDoor = c * ${DOOR} * .85; gBl = (viewMatrix * vec4(nl, 0.)).xyz; gN = normalize(vec3(uSunW.x * .30, .72, uSunW.z * .30) + nl * .62); gRefl = al; diffuseColor.rgb = c;` }, { side: T.DoubleSide }));
 

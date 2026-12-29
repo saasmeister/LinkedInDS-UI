@@ -139,7 +139,9 @@ De luchtfoto's van PDOK zijn alleen gebruikt om de wegen te controleren. Ze zitt
 
 Beeld:
 
-- Luchten, asfalt, baksteen, dakpannen, leer, bladeren, boomschors, gras, bloemen en andere materialen: scans en foto's van [ambientCG](https://ambientcg.com/) en [Poly Haven](https://polyhaven.com/), vrij te gebruiken onder [CC0 1.0](https://docs.ambientcg.com/license/)
+- Baksteen en dakpannen worden steen voor steen berekend, op echte maat. De indeling van ramen en deuren, de steenkleur en de dakkapellen zijn geschat uit bouwjaar en soort gebouw. De namen op de winkels zijn verzonnen.
+- Welke boomsoort waar staat is geschat. De plek en hoogte van losse bomen komen van de kaart, voor zover ze daarop staan.
+- Luchten, asfalt, straatstenen, stucwerk, hout, leer, bladeren, varens, boomschors, gras en andere materialen: scans en foto's van [ambientCG](https://ambientcg.com/) en [Poly Haven](https://polyhaven.com/), vrij te gebruiken onder [CC0 1.0](https://docs.ambientcg.com/license/)
 - De DAF XF, de auto's en de motoren zijn zelf gemodelleerd en opgemeten uit foto's van de fabrikanten en uit nieuwsfoto's. De foto's zelf zitten niet in het spel.
 - Lettertypen: Overpass, Overpass Mono en Michroma, onder de SIL Open Font License. Voor teksten op de truck ook Alfa Slab One, Anton, Great Vibes, Kaushan Script, Pacifico, Racing Sans One, Rye en UnifrakturCook, onder dezelfde licentie (`public/assets/letters/OFL.txt`)
 - Schilderijen voor de airbrush, vrij van auteursrecht volgens de musea:

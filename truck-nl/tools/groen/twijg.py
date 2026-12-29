@@ -13,15 +13,17 @@ from straal import Toneel, bol
 HOUT = {'bruin': (.085, .066, .048), 'grijs': (.13, .12, .10), 'groen': (.075, .085, .035), 'rood': (.085, .05, .035)}
 # kleur = hoe een blad er buiten van boven uitziet (lineair); l = lengte met steel (m); st = stand: w(issel) of t(egenover elkaar)
 SOORT = {
-    'eik':      dict(scan='LeafSet016', kleur=(.052, .080, .024), verz=.95, vlak=.05, l=.115, st='w', af=.032, tros=6, kaal=.35, hout='grijs', zij=12, hoek=54, los=30, buig=.5, vouw=.22),
-    'linde':    dict(scan='LeafSet023', voet=(-1, 0), kleur=(.056, .090, .026), l=.105, st='w', af=.036, tros=2, kaal=.08, hout='bruin', zij=13, hoek=52, los=26, buig=.7, vouw=.18, hang=.35),
-    'esdoorn':  dict(scan='LeafSet010', kleur=(.052, .084, .026), vlak=.03, l=.150, st='t', af=.085, tros=1, kaal=.30, hout='bruin', zij=6, hoek=50, los=28, buig=.6, vouw=.16, hang=.25),
-    'iep':      dict(scan='LeafSet014', kleur=(.055, .088, .028), l=.085, st='w', af=.029, tros=2, kaal=.06, hout='bruin', zij=14, hoek=54, los=24, buig=.5, vouw=.22),
-    'populier': dict(scan='LeafSet023', voet=(-1, 0), kleur=(.066, .096, .038), verz=.85, l=.095, st='w', af=.032, tros=3, kaal=.12, hout='grijs', zij=13, hoek=48, los=42, buig=.5, vouw=.14, hang=.75),
-    'berk':     dict(scan='LeafSet014', kleur=(.066, .104, .032), l=.058, st='w', af=.020, tros=2, kaal=.08, hout='rood', zij=17, hoek=42, los=36, buig=.5, vouw=.15, hang=.8, L=1.25),
-    'wilg':     dict(scan='LeafSet013', kleur=(.078, .102, .048), verz=.8, contrast=.7, l=.095, st='w', af=.017, tros=2, kaal=.04, hout='groen', zij=13, hoek=38, los=30, buig=.7, vouw=.10, hang=.3),
-    'meidoorn': dict(scan='LeafSet005', weg=(0,), kleur=(.046, .076, .024), l=.055, st='w', af=.020, tros=3, kaal=.05, hout='grijs', zij=14, hoek=58, los=38, buig=.4, vouw=.2, L=.95),
-    'hazelaar': dict(scan='LeafSet009', kleur=(.055, .088, .026), vlak=.04, l=.10, st='w', af=.036, tros=2, kaal=.08, hout='bruin', zij=12, hoek=54, los=30, buig=.5, vouw=.16, L=1.05),
+    'eik':      dict(scan='LeafSet016', kleur=(.052, .080, .024), verz=.95, vlak=.05, l=.098, st='w', af=.027, tros=6, kaal=.35, hout='grijs', zij=12, hoek=54, los=30, buig=.5, vouw=.22),
+    'linde':    dict(scan='LeafSet023', voet=(-1, 0), kleur=(.056, .090, .026), l=.080, st='w', af=.027, tros=2, kaal=.08, hout='bruin', zij=13, hoek=52, los=26, buig=.7, vouw=.18, hang=.35),
+    'esdoorn':  dict(scan='LeafSet010', kleur=(.052, .084, .026), vlak=.03, l=.112, st='t', af=.062, tros=1, kaal=.30, hout='bruin', zij=6, hoek=50, los=28, buig=.6, vouw=.16, hang=.25),
+    'iep':      dict(scan='LeafSet014', kleur=(.055, .088, .028), l=.068, st='w', af=.023, tros=2, kaal=.06, hout='bruin', zij=14, hoek=54, los=24, buig=.5, vouw=.22),
+    'populier': dict(scan='LeafSet023', voet=(-1, 0), kleur=(.066, .096, .038), verz=.85, l=.076, st='w', af=.025, tros=3, kaal=.12, hout='grijs', zij=13, hoek=48, los=42, buig=.5, vouw=.14, hang=.75),
+    'berk':     dict(scan='LeafSet014', kleur=(.066, .104, .032), l=.048, st='w', af=.0165, tros=2, kaal=.08, hout='rood', zij=17, hoek=42, los=36, buig=.5, vouw=.15, hang=.8, L=1.25),
+    'wilg':     dict(scan='LeafSet013', kleur=(.078, .102, .048), verz=.8, contrast=.7, l=.085, st='w', af=.0155, tros=2, kaal=.04, hout='groen', zij=13, hoek=38, los=30, buig=.7, vouw=.10, hang=.3),
+    'meidoorn': dict(scan='LeafSet005', weg=(0,), kleur=(.046, .076, .024), l=.046, st='w', af=.017, tros=3, kaal=.05, hout='grijs', zij=14, hoek=58, los=38, buig=.4, vouw=.2, L=.95),
+    'hazelaar': dict(scan='LeafSet009', kleur=(.055, .088, .026), vlak=.04, l=.084, st='w', af=.030, tros=2, kaal=.08, hout='bruin', zij=12, hoek=54, los=30, buig=.5, vouw=.16, L=1.05),
+    'beuk':     dict(scan='LeafSet014', kleur=(.050, .082, .026), l=.072, st='w', af=.024, tros=2, kaal=.05, hout='grijs', zij=15, hoek=50, los=20, buig=.4, vouw=.14, plat=.22, L=1.10),
+    'braam':    dict(scan='LeafSet024', kleur=(.050, .078, .026), verz=.9, l=.062, st='w', af=.019, tros=4, kaal=.03, hout='rood', zij=12, hoek=56, los=36, buig=.5, vouw=.18, L=1.0, hang=.2),
     'den':      dict(scan='pine_tree_01', vakken=[(.036, .04, .212, .28, 0, 1), (.085, .27, .165, .445, 0, 1), (.648, .385, .702, .52, -1, 0), (.70, .345, .935, .52, -1, 0)], kleur=(.046, .062, .030), l=.27, naald=1, st='w', af=.085, tros=2, kaal=.30, hout='rood', zij=8, hoek=46, los=40, buig=.25, vouw=0., L=.95, plat=.6),
     'spar':     dict(scan='fir_tree_01', vakken=[(.19, .03, 1, .84, 0, 1)], kleur=(.026, .044, .018), l=.36, naald=1, st='t', af=.16, tros=1, kaal=.05, hout='bruin', zij=8, hoek=56, los=16, buig=.35, vouw=.12, L=1.25, plat=.12, hang=.15),
 }
@@ -96,7 +98,8 @@ def zet(ton, S, vormen, sch, bl, rng, M=np.eye(3), o=np.zeros(3), fijn=1., bi=0,
     for P, r0, r1, rang in sch: V, F, U = buis(P, r0, r1, 5); ton.bij(V @ M.T + o, F, U, hi)
     for p, d, op, l in bl:
         b = vormen[rng.integers(len(vormen))]; V, F, U = B.blad(b, l, 4, max(3, int(6 * fijn)), S['buig'] * rng.uniform(.1, 1.5), S['vouw'] * rng.uniform(.2, 1.6), .03, rng); x = norm(np.cross(d, op)); z = np.cross(x, d); A = np.stack([x, d, z], 1)
-        t = rng.normal(1, .13); k = np.array([t * rng.normal(1, .06), t, t * rng.normal(1, .08)]); ton.bij((V @ A.T + p) @ M.T + o, F, U, bi, np.clip(k, .5, 1.6))
+        t = rng.normal(1, .17); k = np.array([t * rng.normal(1, .09), t, t * rng.normal(1, .10)]) * ((1.7, 1.18, .8) if rng.random() < .012 else (1, 1, 1));  # hier en daar een geel blad
+        ton.bij((V @ A.T + p) @ M.T + o, F, U, bi, np.clip(k, .5, 1.6))
 
 
 def plaat(ton, x0, x1, y0, y1, W, H, ss=3, ao=40, aover=.45, om=None):
@@ -146,8 +149,8 @@ def proef(naam, uit, seed=1, kantel=0., tak=0):
     t = time.time(); R, k, nb = maak(naam, seed, kantel, bool(tak)); print(naam, nb, 'bladeren', 'kader', [round(float(q), 2) for q in k], 'dekking', R[1].mean().round(2), 'AO', R[3][R[1] > .5].mean().round(2), round(time.time() - t, 1), 's'); toon(*R, uit, 2)
 
 
-# ---------- het vel: 4 kolommen, 8 rijen van 512; hele takken (voor verderop) zijn 256 ----------
-ORDE = ['eik', 'linde', 'esdoorn', 'iep', 'populier', 'berk', 'wilg', 'meidoorn', 'hazelaar', 'den', 'spar']
+# ---------- het vel: 4 kolommen van 512; hele takken (voor verderop) zijn 256 ----------
+ORDE = ['eik', 'linde', 'esdoorn', 'iep', 'populier', 'berk', 'wilg', 'meidoorn', 'hazelaar', 'den', 'spar', 'beuk', 'braam']
 CACHE = os.environ.get('GROEN', '/tmp/claude-0/s/386102891803/scratchpad/groen/cel')
 
 
@@ -160,15 +163,17 @@ def _cel(q):
 def vel(uit, n=4):
     from multiprocessing import Pool
     from scipy import ndimage as nd
-    os.makedirs(CACHE, exist_ok=True); W = [(s, 'a', 1, 0, False, 512) for s in ORDE] + [(s, 'b', 2, 52, False, 512) for s in ORDE] + [(s, 'c', 1, 22, True, 256) for s in ORDE] + [(s, 'd', 2, 55, True, 256) for s in ORDE]
+    os.makedirs(CACHE, exist_ok=True); W = [(s, k, i + 1, h, False, 512) for i, (k, h) in enumerate((('a', 16), ('b', 46), ('c', 74))) for s in ORDE] + [(s, 'd', 1, 22, True, 256) for s in ORDE] + [(s, 'e', 2, 55, True, 256) for s in ORDE]; n1 = 3 * len(ORDE)
     with Pool(n) as p: list(p.imap_unordered(_cel, sorted(W, key=lambda q: q[0] not in ('spar', 'esdoorn', 'eik')), chunksize=1))
-    B4, H4 = 2048, 4096; C = np.zeros((H4, B4, 3), 'f4'); A = np.zeros((H4, B4), 'f4'); N = np.zeros((H4, B4, 3), 'f4'); N[..., 2] = 1; O = np.ones((H4, B4), 'f4'); J = {}
+    B4, H4 = 2048, 512 * int(np.ceil((n1 + len(ORDE) / 2) / 4)); C = np.zeros((H4, B4, 3), 'f4'); A = np.zeros((H4, B4), 'f4'); N = np.zeros((H4, B4, 3), 'f4'); N[..., 2] = 1; O = np.ones((H4, B4), 'f4'); J = {}
     for i, q in enumerate(W):
         z = np.load(f'{CACHE}/{q[0]}_{q[1]}.npz'); p = q[5]
-        if i < 22: x, y = (i % 4) * 512, (i // 4) * 512
-        else: j = i - 22; g = 22 + j // 4; x, y = (g % 4) * 512 + (j % 2) * 256, (g // 4) * 512 + (j // 2 % 2) * 256
+        if i < n1: x, y = (i % 4) * 512, (i // 4) * 512
+        else: j = i - n1; g = n1 + j // 4; x, y = (g % 4) * 512 + (j % 2) * 256, (g // 4) * 512 + (j // 2 % 2) * 256
         s = np.s_[y:y + p, x:x + p]; a = z['a']; w = nd.distance_transform_edt(a < .3, return_distances=False, return_indices=True); C[s] = z['C'][w[0], w[1]]; n = z['N'][w[0], w[1]]; n[..., 2] = np.maximum(n[..., 2], .05); N[s] = n / np.linalg.norm(n, axis=2, keepdims=True); O[s] = z['O'][w[0], w[1]]; A[s] = a
-        J.setdefault(q[0], {})[q[1]] = dict(uv=[x / B4, y / H4, (x + p) / B4, (y + p) / H4], hb=round(float(z['k'][0]), 3), y0=round(float(z['k'][1]), 3), y1=round(float(z['k'][2]), 3), dek=round(float(a.mean()), 3))
+        # alleen het stuk waar echt blad zit: (links, rechts) van de as en (onder, boven), in meters en in het vel
+        m = np.nonzero(a > .06); i0, i1 = max(m[0].min() - 2, 0), min(m[0].max() + 3, p); j0, j1 = min(max(m[1].min() - 2, 0), p // 2 - 8), max(min(m[1].max() + 3, p), p // 2 + 8); hb, y0, y1 = [float(v) for v in z['k']]; e = (y1 - y0) / p
+        J.setdefault(q[0], {})[q[1]] = dict(uv=[(x + j0) / B4, (y + i0) / H4, (x + j1) / B4, (y + i1) / H4], um=(x + p / 2) / B4, x0=round(j0 * e - hb, 4), x1=round(j1 * e - hb, 4), y0=round(y1 - i1 * e, 4), y1=round(y1 - i0 * e, 4), dek=round(float(a.sum() * e * e), 4))
     im = np.dstack([np.clip(B.srgb(np.clip(C, 0, 1)), 0, 1), np.clip(A, 0, 1)]); Image.fromarray(np.uint8(im * 255 + .5)).save(f'{uit}/groen_c.webp', quality=84, method=5, alpha_quality=88, exact=True)
     M = np.dstack([N[..., 0] * .5 + .5, N[..., 1] * .5 + .5, O]); M = M.reshape(H4 // 2, 2, B4 // 2, 2, 3).mean((1, 3)); Image.fromarray(np.uint8(np.clip(M, 0, 1) * 255 + .5)).save(f'{uit}/groen_n.webp', quality=86, method=5)
     json.dump(J, open(f'{CACHE}/groen.json', 'w')); print({f: os.path.getsize(f'{uit}/{f}') for f in ('groen_c.webp', 'groen_n.webp')}); return J
