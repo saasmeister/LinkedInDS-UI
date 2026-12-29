@@ -3,7 +3,8 @@
 export const WAGENS = {
   enyaq: { naam: 'Škoda Enyaq', f: 2.27, b: 2.41, w: 1.88, a: 2.6, kg: 2210, H: 1.62, n: 24, sn: 1.4, haak: 1 },
   picanto: { naam: 'Kia Picanto', f: 1.90, b: 1.77, w: 1.60, a: 2.4, kg: 1030, H: 1.49, n: 171, sn: .7 },
-  yaris: { naam: 'Toyota Yaris', f: 2.09, b: 1.85, w: 1.75, a: 2.6, kg: 1140, H: 1.50, n: 139, sn: .9 },
+  yaris: { naam: 'Toyota Yaris', f: 2.09, b: 1.85, w: 1.75, a: 2.6, kg: 1140, H: 1.50, n: 206, sn: .9 },
+  corolla: { naam: 'Toyota Corolla Touring Sports', f: 2.28, b: 2.37, w: 1.79, a: 2.7, kg: 1400, H: 1.46, n: 116, sn: 1.3, haak: 1 },
   pol_enyaq: { naam: 'Škoda Enyaq politie', f: 2.27, b: 2.41, w: 1.88, a: 3.4, kg: 2380, H: 1.62, pol: 1 },
 };
 /** modellen die gewone mensen rijden */

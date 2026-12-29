@@ -208,12 +208,15 @@ def plaat(net, S, P, mat, o=0., diep=.02, rnd=.0, stap=(.05, .08), wand=None, li
         if Q.fijn == 0: wanden = wanden and diep > .03
     f = o if callable(o) else (lambda u, v, a=float(o): np.full(np.shape(u), a)); L = list(getattr(o, 'l', [])) + list(lijnen); du, dv = stap; e = 1.2e-3
     if Q.fijn == 0: L = []
+    VL = unary_union([q if hasattr(q, 'geom_type') else LineString(q) for q in L]) if L else None
     P = shapely.segmentize(P, max(stap)); I = krimp(P, rnd) if rnd else P
     def F(q): return _til(S, q, f(q[:, 0], q[:, 1]))
     def nrm(T):
         c = T.mean(1, keepdims=True); d = np.roll(T, -1, 1) - T; h = np.abs(d[..., 0] * (c[..., 1] - T[..., 1]) - d[..., 1] * (c[..., 0] - T[..., 0])) / np.linalg.norm(d, axis=2).clip(1e-12); h = h.min(1).clip(1e-7)   # afstand van het midden tot de dichtstbijzijnde zijde
         s = np.minimum(e, .42 * h)[:, None, None]; q = (T + (c - T) * np.minimum(.92, 1.5 * s / h[:, None, None])).reshape(-1, 2); s = np.repeat(s.ravel(), 3)[:, None]; a, b = np.array([1., 0]) * s, np.array([0, 1.]) * s; n1 = norm(np.cross(F(q + a) - F(q - a), F(q + b) - F(q - b)) * S.kant)
-        q = T.reshape(-1, 2); a, b = np.array([e, 0]), np.array([0, e]); n0 = norm(np.cross(F(q + a) - F(q - a), F(q + b) - F(q - b)) * S.kant); return np.where((n0 * n1).sum(1, keepdims=True) > .9993, n0, n1).reshape(-1, 3, 3)   # vloeiende stukken: normaal precies op het punt, zodat buren gelijk zijn
+        q = T.reshape(-1, 2); a, b = np.array([e, 0]), np.array([0, e]); n0 = norm(np.cross(F(q + a) - F(q - a), F(q + b) - F(q - b)) * S.kant); knik = (n0 * n1).sum(1) < .9993
+        if knik.any(): i = np.flatnonzero(knik); knik[i] = (shapely.distance(shapely.points(q[i]), VL) < 2e-5) if VL is not None else False   # alleen op een vouwlijn een echte knik; een ronde hoek loopt vloeiend door
+        return np.where(knik[:, None], n1, n0).reshape(-1, 3, 3)   # vloeiende stukken: normaal precies op het punt, zodat buren gelijk zijn
     T = _tris(I, du, dv, L)
     if len(T): net.bij(_om_kant(F(T.reshape(-1, 2)).reshape(-1, 3, 3), S), _om_kant(nrm(T), S), mat, col, None if uv is None else _om_kant(uv(T.reshape(-1, 2)).reshape(-1, 3, 2), S))
     if rnd:

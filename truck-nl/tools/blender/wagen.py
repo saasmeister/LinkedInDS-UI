@@ -77,6 +77,19 @@ class Wagen(Auto):
         def f(u, v):
             y = u0 - np.abs(u); a, b = zo(y), zb(y); t = np.clip((v - a) / (b - a), 0, 1); q = np.where(t < diepst, t / diepst, (1 - t) / (1 - diepst)); return -d * q * (2 - q) * gl((y - y0) / eind[0]) * gl((y1 - y) / eind[1])
         Y = np.linspace(y0, y1, 13); return f, [LineString(np.column_stack([u0 - Y, zo(Y) + k * (zb(Y) - zo(Y))])) for k in (0, diepst * .45, diepst, diepst + (1 - diepst) * .4, 1)]
+    def spoiler(s, voor, tip, onder, dik=.022, mat=PAINT, onderkant=GLANS, rem=None):
+        """dakspoiler: voor = [(x, y)] waar hij op het dak begint, tip = [(x, y, z)] achterrand, onder = lijn waar de onderkant op de carrosserie uitkomt (naam of [(x, z)]); alle van midden naar buiten. rem = (halve breedte, hoogte) van het derde remlicht"""
+        lo = lambda P: (lambda T: [pch([(a, b) for a, b in zip(np.linspace(0, 1, len(T)), T[:, h])]) for h in range(3)])(np.array(P, float)); K = s.K; S = np.array([[x, y, 0] for x, y in voor], float); S[:, 2] = K.bovenop(S[:, :2], None)[:, 2] + .0015
+        T = np.array(tip, float); U = s.l(onder) if isinstance(onder, str) else K.achteraan(onder, None); U = U + [0, -.004, 0]; m = np.linspace(0, 1, 9); f1, f2, f3 = lo(S), lo(T), lo(U); c = lambda f, u: np.stack([q(np.abs(u)) for q in f], 1) * np.stack([np.where(u < 0, -1., 1.), 1 + 0 * u, 1 + 0 * u], 1)
+        def h(y): e = .02; return (float(K.bovenop([(0, y)], None)[0, 2]) - float(K.bovenop([(0, y - e)], None)[0, 2])) / e
+        g = h(S[0, 1]); L = lambda a, b: np.linalg.norm(a - b, axis=1)[:, None]
+        def top(u, v): a, b = c(f1, u), c(f2, u); v = v[:, None]; d = L(a, b); ta = np.column_stack([(b - a)[:, 0], -d[:, 0], -g * d[:, 0]]); tb = (b - a) * 1.02; return (2 * v ** 3 - 3 * v ** 2 + 1) * a + (v ** 3 - 2 * v ** 2 + v) * ta + (3 * v ** 2 - 2 * v ** 3) * b + (v ** 3 - v ** 2) * tb
+        kn = np.array([0, .004, -dik]); rand_ = lambda u, v: c(f2, u) + np.outer(v, kn) - np.outer(np.sin(v * np.pi) * dik * .28, [0, 1, 0]); bodem = lambda u, v: (lambda a, b: a + (b - a) * v[:, None])(c(f2, u) + kn, c(f3, u))
+        A, B, C = Lap(top, 1.), Lap(rand_, 1.), Lap(bodem, 1.); st = (.11, .2)
+        s.bij(A, sbox(-1, 0, 1, 1), mat, wanden=False, stap=st); s.bij(B, sbox(-1, 0, 1, 1), mat, wanden=False, stap=(.11, .34)); s.bij(C, sbox(-1, 0, 1, 1), onderkant, wanden=False, stap=(.14, .5))
+        if rem: q = float(np.interp(rem[0], T[:, 0], np.linspace(0, 1, len(T)))); k = rem[1]; s.bij(Lap(lambda u, v: bodem(u, v) + [0, -.003, -.001], 1.), sbox(-q, k[0], q, k[1]), TAIL, wanden=False, stap=(.2, .5), col=(.8, .8, .8))
+        e = np.ones(5); w = np.linspace(0, 1, 5); r = np.concatenate([top(e, w), (c(f2, e[:1]) + kn), c(f3, e[:1])])
+        for z in (1, -1): s.m.poly([(z * p[0], p[1], p[2]) for p in r][::-z], mat)
     def wisser_a(s, a, b, o=.012, r=.006):
         """wisser op de achterruit van (x, z) naar (x, z), draaipunt eerst"""
         if Q.fijn == 2: q = s.K.achteraan([a, ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + .012), b], None) + np.array([0, -o * .75, o * .66]); s.m.tube([tuple(p) for p in q], r, BLACK, 5); s.m.box((.05, .03, .035), tuple(q[0]), BLACK, bevel=.010)
@@ -84,4 +97,5 @@ class Wagen(Auto):
     def licht(s, S, n, mat, o=.002, col=None, in_=None, r=0., fijn_=0, **k):
         """lampdeel zonder dikte; in_ = binnen deze vorm houden"""
         if Q.fijn < fijn_: return
-        P = n if hasattr(n, 'geom_type') else s.p(S, *(n if isinstance(n, tuple) else (n,)), r=r); P = P.intersection(in_) if in_ is not None else P; s.bij(S, P, mat, **{**dict(o=o, wanden=False, stap=(.12, .10), col=col), **k})
+        P = n if hasattr(n, 'geom_type') else s.p(S, *(n if isinstance(n, tuple) else (n,)), r=r); P = P.intersection(in_) if in_ is not None else P
+        hoek = hasattr(S, 'u1') and not P.is_empty and P.bounds[2] > S.cx * .8 and P.bounds[0] < S.u1 + .05; s.bij(S, P, mat, **{**dict(o=o, wanden=False, stap=(.03 if hoek else .12, .06 if hoek else .10), col=col), **k})   # op een ronde hoek kleine stappen, anders zakt het deel in de lak

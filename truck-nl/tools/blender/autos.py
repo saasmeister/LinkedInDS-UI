@@ -6,6 +6,6 @@ def _los(n):
     return f
 ALL = {
     'enyaq': lambda: _enyaq(),
-    **{n: _los(n) for n in ('picanto', 'yaris')},
+    **{n: _los(n) for n in ('picanto', 'yaris', 'corolla')},
     'pol_enyaq': lambda: _enyaq(politie=True),
 }
