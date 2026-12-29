@@ -1,0 +1,74 @@
+{
+ "leeuw": {
+  "n": "Leeuw op wacht",
+  "maker": "Jean-Léon Gérôme",
+  "jaar": "rond 1885",
+  "museum": "Cleveland Museum of Art",
+  "bron": "https://www.clevelandart.org/art/1945.25",
+  "b": 1024,
+  "h": 734
+ },
+ "tijger": {
+  "n": "Rustende tijger",
+  "maker": "Pierre Andrieu",
+  "jaar": "rond 1845",
+  "museum": "Art Institute of Chicago",
+  "bron": "https://www.artic.edu/artworks/884",
+  "b": 1024,
+  "h": 518
+ },
+ "molen": {
+  "n": "Landschap met molen",
+  "maker": "Jacob van Ruisdael",
+  "jaar": "1646",
+  "museum": "Cleveland Museum of Art",
+  "bron": "https://www.clevelandart.org/art/1967.19",
+  "b": 1024,
+  "h": 738
+ },
+ "golf": {
+  "n": "De grote golf",
+  "maker": "Katsushika Hokusai",
+  "jaar": "1830–1833",
+  "museum": "Art Institute of Chicago",
+  "bron": "https://www.artic.edu/artworks/24645",
+  "b": 1024,
+  "h": 694
+ },
+ "ruiter": {
+  "n": "Ruiter in de sneeuw",
+  "maker": "Adolphe Schreyer",
+  "jaar": "rond 1880",
+  "museum": "Art Institute of Chicago",
+  "bron": "https://www.artic.edu/artworks/895",
+  "b": 1024,
+  "h": 703
+ },
+ "zeeslag": {
+  "n": "Zeilschip in de storm",
+  "maker": "Thomas Birch",
+  "jaar": "1806–1812",
+  "museum": "Art Institute of Chicago",
+  "bron": "https://www.artic.edu/artworks/120163",
+  "b": 1024,
+  "h": 748
+ },
+ "maan": {
+  "n": "Maan boven zee",
+  "maker": "Martin Johnson Heade",
+  "jaar": "1867–1868",
+  "museum": "Cleveland Museum of Art",
+  "bron": "https://www.clevelandart.org/art/1970.161",
+  "b": 1024,
+  "h": 569
+ },
+ "vulkaan": {
+  "n": "Cotopaxi",
+  "maker": "Frederic Edwin Church",
+  "jaar": "1857",
+  "museum": "Art Institute of Chicago",
+  "bron": "https://www.artic.edu/artworks/76571",
+  "b": 1024,
+  "h": 680
+ }
+}

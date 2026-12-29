@@ -57,6 +57,7 @@
     { "id": "mercedes", "naam": "Mercedes-Benz Trucks", "kort": "Mercedes-Benz", "merk": "Mercedes-Benz", "soort": "dealer", "status": "demo", "aan": true, "kleur": ["#14161a", "#ffffff"], "site": "https://www.mercedes-benz-trucks.com/nl", "kop": "Dealer en werkplaats", "intro": "Trucks, onderhoud en schadeherstel bij de Mercedes-Benz-dealers op de kaart.", "producten": [ { "id": "mercedes-onderhoud", "voor": "truck", "werking": "onderhoud", "naam": "Onderhoudscontract", "premie": 81, "uitleg": "Beurten, remmen en slijtage zitten in één vast bedrag per week." } ] }
   ],
   "vrij": [
+    { "plek": "Werkplaats en accessoires", "wat": "Lampen, velgen, lak en stickers waarmee spelers hun truck pimpen. Jouw producten staan er met naam en prijs tussen." },
     { "plek": "Tankpas", "wat": "Korting en eigen stations op de kaart. De speler ziet het merk bij elke tankbeurt." },
     { "plek": "Truckparking", "wat": "Beveiligde plek om te slapen en verplicht te pauzeren." },
     { "plek": "Planning en software", "wat": "Het scherm waarmee de speler ritten en chauffeurs plant." },

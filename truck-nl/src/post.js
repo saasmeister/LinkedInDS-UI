@@ -78,10 +78,10 @@ void main() { vec2 u = vUv; float dk = 0., ex = exp2(clamp(uExp.x - texture2D(tL
   c += (h1(gl_FragCoord.xy + fract(uFr * .618) * 311.) - .5) * uGrA.w; gl_FragColor = vec4(clamp(c, 0., 1.) * uFade, 1.); }`;
 
 export const KWAL = {
-  laag: { naam: 'Laag', schaal: .7, msaa: 0, ssr: 0, vol: 0, ao: 0, sh: 1024, shD: 160, lod0: 750, lod1: 2600, boom: 70, gras: 0, lucht: 2048, spiegel: 0, bloom: 5, veeg: 0, pol: null, za: 0, nevel: 0 },
-  middel: { naam: 'Middel', schaal: .85, msaa: 2, ssr: 1, vol: 10, ao: 0, sh: 1536, shD: 220, lod0: 1100, lod1: 3600, boom: 110, gras: 48, pol: [2600, 1300, 17, 48], za: 6, nevel: 12, nevelS: 8, lucht: 4096, spiegel: 1, bloom: 6, veeg: 8 },
-  hoog: { naam: 'Hoog', schaal: 1, msaa: 4, ssr: 1, vol: 16, ao: 1, sh: 2048, shD: 300, lod0: 1500, lod1: 4800, boom: 160, gras: 74, pol: [3200, 1700, 24, 74], za: 10, nevel: 26, nevelS: 11, lucht: 8192, spiegel: 1, bloom: 6, veeg: 12 },
-  ultra: { naam: 'Ultra', schaal: 1, msaa: 4, ssr: 1, vol: 24, ao: 1, sh: 3072, shD: 420, lod0: 2100, lod1: 6200, boom: 230, gras: 105, pol: [3800, 2200, 32, 105], za: 16, nevel: 48, nevelS: 16, lucht: 8192, spiegel: 1, bloom: 7, veeg: 18 },
+  laag: { naam: 'Laag', sti: 200, schaal: .7, msaa: 0, ssr: 0, vol: 0, ao: 0, sh: 1024, shD: 160, lod0: 750, lod1: 2600, boom: 70, gras: 0, lucht: 2048, spiegel: 0, bloom: 5, veeg: 0, pol: null, za: 0, nevel: 0 },
+  middel: { naam: 'Middel', sti: 200, schaal: .85, msaa: 2, ssr: 1, vol: 10, ao: 0, sh: 1536, shD: 220, lod0: 1100, lod1: 3600, boom: 110, gras: 48, pol: [2600, 1300, 17, 48], za: 6, nevel: 12, nevelS: 8, lucht: 4096, spiegel: 1, bloom: 6, veeg: 8 },
+  hoog: { naam: 'Hoog', sti: 400, schaal: 1, msaa: 4, ssr: 1, vol: 16, ao: 1, sh: 2048, shD: 300, lod0: 1500, lod1: 4800, boom: 160, gras: 74, pol: [3200, 1700, 24, 74], za: 10, nevel: 26, nevelS: 11, lucht: 8192, spiegel: 1, bloom: 6, veeg: 12 },
+  ultra: { naam: 'Ultra', sti: 400, schaal: 1, msaa: 4, ssr: 1, vol: 24, ao: 1, sh: 3072, shD: 420, lod0: 2100, lod1: 6200, boom: 230, gras: 105, pol: [3800, 2200, 32, 105], za: 16, nevel: 48, nevelS: 16, lucht: 8192, spiegel: 1, bloom: 7, veeg: 18 },
 };
 // kleurcorrectie: tint, kracht (gamma), verzadiging, optilling in schaduwen
 const LOOK = { dag: { sl: [1.0, 1.0, 1.0], pw: [1.20, 1.19, 1.17], sat: 1.18, li: [0, 0, .006] }, goud: { sl: [1.05, 1.0, .95], pw: [1.18, 1.17, 1.13], sat: 1.18, li: [.004, 0, .012] }, grijs: { sl: [.985, 1.0, 1.02], pw: [1.18, 1.17, 1.14], sat: 1.02, li: [0, .002, .010] }, storm: { sl: [.95, 1.0, 1.045], pw: [1.27, 1.24, 1.18], sat: .92, li: [0, .004, .014] }, nacht: { sl: [.97, .99, 1.05], pw: [1.18, 1.16, 1.09], sat: .90, li: [0, .002, .012] } };

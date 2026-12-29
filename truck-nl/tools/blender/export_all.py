@@ -1,5 +1,5 @@
 """Exporteert alle voertuigen naar public/assets, met meerdere processen tegelijk.
-python export_all.py trucks [daf_xf ...] | autos [enyaq ...] | trailers | cars | maten"""
+python export_all.py trucks [daf_xf ...] | autos [enyaq ...] | trailers | cars | pimp | maten"""
 from lib import *
 import lib, sys, json, pickle, subprocess, tempfile
 from concurrent.futures import ThreadPoolExecutor
@@ -39,6 +39,11 @@ def deel(what, k, d):
         return merge(bake(ob, maxd=1.))
     if what == 'autos':   # 2 = dichtbij, 1 = op enige afstand, 0 = ver weg: elk niveau opnieuw opgebouwd, zodat naden en lampen op hun plek blijven
         from huid import Q; import autos; Q.fijn = int(d); ob = autos.ALL[k](); spin(ob); return merge(bake(ob, maxd=.8))
+    if what == 'pimp':   # accessoires voor de eigen truck: buitenkant met schaduw van de truck zelf, lampen en binnenkant los
+        from huid import Q; import pimp; from trekker import trekker; Q.fijn = 2; g = pimp.maten()
+        if d == 'lampen': return [q for f in pimp.LAMPEN.values() for q in bake([f()], .5, None)]
+        if d == 'binnen': return [q for k_ in pimp.BINNEN_ for q in bake((lambda o: o if isinstance(o, list) else [o])(pimp.VAST[k_](g)), .3, None, .6)]
+        T_ = bake([o for o in trekker('daf_xf', False, False, True) if not o.name.startswith(('achter', 'kabel'))], 0); E = np.concatenate([q['v'][q['i'], :3] for q in T_]); O = [pimp.VAST[k_](g) for i, k_ in enumerate(k for k in pimp.VAST if k not in pimp.BINNEN_) if i % 2 == int(d[-1])]; return bake(O, 1., erbij=E)
     import trailers, cars
     ob = ({**trailers.ALL, **trailers.LOS} if what == 'trailers' else cars.ALL)[k](); spin(ob)
     if what == 'trailers':
@@ -53,10 +58,12 @@ def go(what, names):
     if what == 'maten':
         from trekker import maten
         p = f'{ASSETS}/cabins.json'; c = json.load(open(p)); [c[k].update(maten(k)) for k in TRUCKS]; json.dump(c, open(p, 'w'), separators=(',', ':')); print({k: c[k]['ruit'] for k in TRUCKS}); return
-    if what == 'trucks': K = names or TRUCKS
+    if what == 'pimp':
+        import pimp; g = pimp.maten(); p = f'{ASSETS}/cabins.json'; c = json.load(open(p)); c['daf_xf']['pimp'] = {k: [[q[0], q[2], round(-q[1], 4), q[3]] for q in v] for k, v in pimp.plekken(g).items()}; json.dump(c, open(p, 'w'), separators=(',', ':')); K = ['pimp']
+    elif what == 'trucks': K = names or TRUCKS
     elif what == 'autos': import autos; K = names or list(autos.ALL)
     else: import trailers, cars; K = names or list((trailers if what == 'trailers' else cars).ALL)
-    J = [(k, d) for k in K for d in (['2', '1', '0'] if what == 'autos' else ['0', '1'] if what == 'cars' or k == 'berg' else ['full', '0', '1'] + (['dicht'] if what == 'trucks' else []))]; tmp = tempfile.mkdtemp()
+    J = [(k, d) for k in K for d in (['2', '1', '0'] if what == 'autos' else ['lampen', 'binnen', 'buiten0', 'buiten1'] if what == 'pimp' else ['0', '1'] if what == 'cars' or k == 'berg' else ['full', '0', '1'] + (['dicht'] if what == 'trucks' else []))]; tmp = tempfile.mkdtemp()
     def een(j):
         f = f'{tmp}/{j[0]}_{j[1]}'; r = subprocess.run([sys.executable, __file__, '_deel', what, *j, f], capture_output=True, text=True)
         if r.returncode: raise RuntimeError(f'{j}: {r.stderr[-1500:]}')
@@ -64,6 +71,7 @@ def go(what, names):
     with ThreadPoolExecutor(int(os.environ.get('N', '4'))) as ex: R = dict(zip(J, ex.map(een, J)))
     if what == 'trucks':
         for k in K: export(f'{ASSETS}/t_{k}', {'full': R[k, 'full'], 'npc': R[k, 'dicht'], 'npc0': R[k, '0'], 'npc1': R[k, '1']})
+    elif what == 'pimp': export(f'{ASSETS}/pimp', {'pimp': [q for d in ('lampen', 'binnen', 'buiten0', 'buiten1') for q in R['pimp', d]]})
     elif what == 'autos':   # het fijne model in een eigen bestand: dat wordt pas tijdens het spelen opgehaald
         for k in K: export(f'{ASSETS}/auto/{k}', {'mid': R[k, '1'], 'ver': R[k, '0']}); export(f'{ASSETS}/auto/{k}_f', {'dicht': R[k, '2']})
     else: export(f'{ASSETS}/{what}' + ('_' + names[0] if names else ''), {k + ('' if d == 'full' else '_' + d): v for (k, d), v in R.items()})

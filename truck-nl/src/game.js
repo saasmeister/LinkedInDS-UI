@@ -1,6 +1,7 @@
 // Je bedrijf: geld, ritten, trucks, personeel, verzekering, onderhoud, rijtijden en boetes. Zonder beeld, dus los te testen.
 import { SPEC, TRAILER } from './drive.js';
 import { CARGO, NIVEAU, niveau, LEEN, PLAATS, snelBoete, ADMIN, BOETE, NEUTRAAL, HERSTEL, SLIJT, NAMEN, KLEUR, h01, dagVan, uurVan, weekdag, datum, eur } from './econ.js';
+import { inbouw } from './pimpdata.js';
 const { floor, round, min, max, abs, hypot, sqrt, exp } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v, SLEUTEL = 'trucknl.spel';
 const LET = 'BDFGHJKLNPRSTVXZ', BASIS = ['wa', 'beperkt', 'casco'];
 export const kenteken = r => { const L = () => LET[floor(r() * LET.length)], c = () => floor(r() * 10); return `${c()}${c()}-B${L()}${L()}-${1 + floor(r() * 9)}`; };
@@ -35,7 +36,7 @@ export class Game {
   boek(n, txt, soort = 'overig') { n = round(n); if (!n) return 0; const s = this.s; s.geld += n; s.log.unshift({ t: s.t, n, txt, soort }); if (s.log.length > 160) s.log.length = 160; const d = dagVan(s.t); let q = s.dagen[s.dagen.length - 1]; if (!q || q.d !== d) { q = { d, plus: 0, min: 0, geld: 0 }; s.dagen.push(q); if (s.dagen.length > 60) s.dagen.shift(); } n > 0 ? q.plus += n : q.min -= n; q.geld = s.geld; return n; }
   geefXp(n, waarom) { const a = this.lv; this.s.xp = max(0, this.s.xp + round(n)); const b = this.lv; if (b > a) { const nw = Object.values(CARGO).filter(c => c.lv === b).map(c => c.n.toLowerCase()); this.zeg('niveau', `Niveau ${b} bereikt`, { nieuw: nw, lv: b }); } return waarom; }
   kan(n) { return this.s.geld >= n; }
-  waarde(t) { const p = SPEC[t.k]; const s = t.schade, d = (s.cabine + s.dcabine) * HERSTEL.cabine + (s.chassis + s.dchassis) * HERSTEL.chassis + s.motor * HERSTEL.motor; return max(2500, p.prijs * (.86 - min(.45, (t.km - (p.occ?.[1] || 0)) / 90000)) * (1 - min(.6, d))); }
+  waarde(t) { const p = SPEC[t.k]; const s = t.schade, d = (s.cabine + s.dcabine) * HERSTEL.cabine + (s.chassis + s.dchassis) * HERSTEL.chassis + s.motor * HERSTEL.motor; return max(2500, (p.prijs * (.86 - min(.45, (t.km - (p.occ?.[1] || 0)) / 90000)) + .35 * inbouw(t)) * (1 - min(.6, d))); }
   // ---------- weer ----------
   weer(t = this.s.t) { const b = floor(t / 2.5), u = uurVan(t), r = h01(this.s.zaad % 99991, b, 5), r2 = h01(this.s.zaad % 99991, floor(t / 9), 6); if (u > 4 && u < 9.5 && h01(this.s.zaad % 9973, dagVan(t), 8) < .16) return 'mist'; const nat = r2 < .34; return nat ? r < .26 ? 'bewolkt' : r < .5 ? 'motregen' : r < .88 ? 'regen' : 'onweer' : r < .28 ? 'helder' : r < .72 ? 'halfbewolkt' : 'bewolkt'; }
   temp(t = this.s.t) { const d = dagVan(t), u = uurVan(t), s = 10.5 - 7.6 * Math.cos((d - 22) / 365 * 6.283); return s + 4.2 * Math.sin((u - 9.2) / 24 * 6.283) + (h01(d, 9) - .5) * 6; }

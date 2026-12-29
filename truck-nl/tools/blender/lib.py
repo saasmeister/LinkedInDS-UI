@@ -6,19 +6,21 @@ from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree
 from huid import Q
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'); ASSETS = os.path.join(ROOT, 'public', 'assets')
-NAMES = ('PAINT PAINT2 GLASS BLACK RUBBER CHROME ALU HEAD TAIL IND_L IND_R DRL PLATE INT_D INT_L CHASSIS GAUGE NAV TARP LIVERY BLUE ORANGE REFL MIRROR VCOL WHITE METAL LEATHER GRILLE REVERSE LOGO MATT GLANS LENS STOF PLAATM').split()
+NAMES = ('PAINT PAINT2 GLASS BLACK RUBBER CHROME ALU HEAD TAIL IND_L IND_R DRL PLATE INT_D INT_L CHASSIS GAUGE NAV TARP LIVERY BLUE ORANGE REFL MIRROR VCOL WHITE METAL LEATHER GRILLE REVERSE LOGO MATT GLANS LENS STOF PLAATM TRAAN SPOT PLET BORD WIT_L LEER2 STOF2').split()
 for i, n in enumerate(NAMES): globals()[n] = i
 PREVIEW = {PAINT: ((.02, .11, .32), .22, .2), PAINT2: ((.75, .75, .72), .3, 0), GLASS: ((.015, .02, .025), .03, .3), BLACK: ((.018, .018, .02), .55, 0), RUBBER: ((.012, .012, .012), .85, 0), CHROME: ((.85, .86, .88), .08, 1), ALU: ((.62, .63, .65), .3, 1),
   HEAD: ((.9, .92, .95), .05, .1), TAIL: ((.45, .01, .01), .15, 0), IND_L: ((.8, .25, .01), .2, 0), IND_R: ((.8, .25, .01), .2, 0), DRL: ((.95, .97, 1), .1, 0), PLATE: ((.9, .62, .02), .5, 0), INT_D: ((.03, .03, .034), .7, 0), INT_L: ((.24, .22, .2), .8, 0),
   CHASSIS: ((.035, .037, .04), .5, .3), GAUGE: ((.01, .02, .03), .2, 0), NAV: ((.02, .04, .06), .15, 0), TARP: ((.72, .72, .7), .5, 0), LIVERY: ((.85, .85, .86), .3, 0), BLUE: ((.01, .06, .6), .1, 0), ORANGE: ((.9, .3, .01), .15, 0), REFL: ((.85, .8, .3), .3, 0), MIRROR: ((.9, .9, .9), .02, 1),
-  VCOL: ((.5, .5, .5), .7, 0), WHITE: ((.8, .8, .8), .4, 0), METAL: ((.3, .31, .33), .4, .9), LEATHER: ((.09, .035, .015), .5, 0), GRILLE: ((.012, .012, .014), .3, .3), REVERSE: ((.8, .8, .8), .2, 0), LOGO: ((.8, .8, .82), .1, 1), MATT: ((.08, .08, .085), .9, 0), GLANS: ((.010, .011, .013), .07, 0), LENS: ((.80, .82, .85), .10, .55), STOF: ((.5, .5, .5), .9, 0), PLAATM: ((.9, .62, .02), .5, 0)}
+  VCOL: ((.5, .5, .5), .7, 0), WHITE: ((.8, .8, .8), .4, 0), METAL: ((.3, .31, .33), .4, .9), LEATHER: ((.09, .035, .015), .5, 0), GRILLE: ((.012, .012, .014), .3, .3), REVERSE: ((.8, .8, .8), .2, 0), LOGO: ((.8, .8, .82), .1, 1), MATT: ((.08, .08, .085), .9, 0), GLANS: ((.010, .011, .013), .07, 0), LENS: ((.80, .82, .85), .10, .55), STOF: ((.5, .5, .5), .9, 0), PLAATM: ((.9, .62, .02), .5, 0), TRAAN: ((.55, .56, .58), .3, .9), SPOT: ((.85, .88, .92), .05, .2), PLET: ((.85, .45, .05), .2, 0), BORD: ((.85, .85, .83), .4, 0), WIT_L: ((.9, .92, .95), .2, 0), LEER2: ((.25, .02, .02), .5, 0), STOF2: ((.4, .02, .03), .95, 0)}
+# kleurvakken van de eigen truck: elk vlak hoort bij hooguit een vak, dat de speler een eigen kleur en afwerking kan geven (bestand: tweede byte van 'm')
+VAK = {k: i for i, k in enumerate('- spat velg naaf moer lat chassis tank arm schort klep bumper beugel bak dek naam band lijst hoorn rand strip kader koord vaan'.split())}
 
 class M:
     """Mesh in opbouw."""
     def __init__(s, name):
-        s.name = name; s.b = bmesh.new(); s.mat = s.b.faces.layers.int.new('m'); s.uv = s.b.loops.layers.uv.new('uv'); s.col = s.b.faces.layers.float_vector.new('c'); s.wc = s.b.faces.layers.float_vector.new('w'); s.nl = s.b.loops.layers.float_vector.new('n'); s.wheel = (0, 0, 0); s.nosmooth = False
+        s.name = name; s.b = bmesh.new(); s.mat = s.b.faces.layers.int.new('m'); s.uv = s.b.loops.layers.uv.new('uv'); s.col = s.b.faces.layers.float_vector.new('c'); s.wc = s.b.faces.layers.float_vector.new('w'); s.nl = s.b.loops.layers.float_vector.new('n'); s.sl = s.b.faces.layers.int.new('s'); s.vak = 0; s.wheel = (0, 0, 0); s.nosmooth = False
     def _f(s, faces, mat, col=None):
-        for f in faces: f[s.mat] = mat; f[s.col] = col or (1, 1, 1); f[s.wc] = s.wheel
+        for f in faces: f[s.mat] = mat; f[s.col] = col or (1, 1, 1); f[s.wc] = s.wheel; f[s.sl] = s.vak
         return faces
     def _add(s, tmp, mat, mx, col=None):
         """voeg tijdelijke bmesh toe"""
@@ -132,7 +134,7 @@ class M:
         """spiegel vlakken in x"""
         out = []
         for f in faces:
-            vs = [s.b.verts.new((-v.co.x, v.co.y, v.co.z)) for v in reversed(f.verts)]; g = s.b.faces.new(vs); g[s.mat] = f[s.mat]; g[s.col] = f[s.col]; g[s.wc] = f[s.wc]
+            vs = [s.b.verts.new((-v.co.x, v.co.y, v.co.z)) for v in reversed(f.verts)]; g = s.b.faces.new(vs); g[s.mat] = f[s.mat]; g[s.col] = f[s.col]; g[s.wc] = f[s.wc]; g[s.sl] = f[s.sl]
             for l, k in zip(g.loops, reversed(f.loops[:])): l[s.uv].uv = k[s.uv].uv
             out.append(g)
         return out
@@ -140,12 +142,12 @@ class M:
         """driehoeken van huid.Net overnemen, met hun exacte normalen"""
         if not N.p: return
         p, n, mt, c, t = N.alles(); q, inv = np.unique(np.round(p.reshape(-1, 3), 5), axis=0, return_inverse=True); inv = inv.reshape(-1, 3); V = [s.b.verts.new(v) for v in q.tolist()]; w = s.wheel
-        n, c, t, mt = n.tolist(), c.tolist(), t.tolist(), mt.tolist()
+        n, c, t, mt, vk = n.tolist(), c.tolist(), t.tolist(), mt.tolist(), N.vakken().tolist()
         for i, (a, b, d) in enumerate(inv.tolist()):
             if a == b or b == d or a == d: continue
             try: f = s.b.faces.new((V[a], V[b], V[d]))
             except ValueError: continue
-            f[s.mat] = mt[i]; f[s.col] = c[i]; f[s.wc] = w
+            f[s.mat] = mt[i]; f[s.col] = c[i]; f[s.wc] = w; f[s.sl] = vk[i] or s.vak
             for l, nn, uv in zip(f.loops, n[i], t[i]): l[s.nl] = nn; l[s.uv].uv = uv
     def object(s, angle=38, weld=1e-4, bevel=0.):
         vrij = [v for v in s.b.verts if not any(l[s.nl].length > .5 for l in v.link_loops)]
@@ -181,20 +183,20 @@ def _hemi(n=40):
         g = (1 + 5 ** .5) / 2; _dirs = []
         for i in range(n): u = (i + .5) / n; r = math.sqrt(u); a = 2 * math.pi * i / g; _dirs.append((r * math.cos(a), r * math.sin(a), math.sqrt(1 - u)))
     return _dirs
-def bake(objs, maxd=1.3, ground=0., strength=1.):
-    """Exporteerbare arrays per object, met omgevingsschaduw (AO) per hoekpunt."""
+def bake(objs, maxd=1.3, ground=0., strength=1., erbij=None):
+    """Exporteerbare arrays per object, met omgevingsschaduw (AO) per hoekpunt. erbij: driehoeken (n * 3, 3) die wel schaduw geven, maar niet meegaan"""
     dg = bpy.context.evaluated_depsgraph_get(); data = []; VV = []; FF = []
     for o in objs:
         e = o.evaluated_get(dg); me = e.to_mesh(); me.calc_loop_triangles(); nl = len(me.loops); vi = np.empty(nl, 'i4'); me.loops.foreach_get('vertex_index', vi)
         co = np.empty(len(me.vertices) * 3, 'f4'); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3); nr = np.empty(nl * 3, 'f4'); me.corner_normals.foreach_get('vector', nr); nr = nr.reshape(-1, 3)
         uv = np.empty(nl * 2, 'f4'); me.uv_layers['uv'].uv.foreach_get('vector', uv); uv = uv.reshape(-1, 2); nt = len(me.loop_triangles); tl = np.empty(nt * 3, 'i4'); me.loop_triangles.foreach_get('loops', tl); tp = np.empty(nt, 'i4'); me.loop_triangles.foreach_get('polygon_index', tp)
-        np_ = len(me.polygons); mt = np.empty(np_, 'i4'); me.attributes['m'].data.foreach_get('value', mt); c = np.empty(np_ * 3, 'f4'); me.attributes['c'].data.foreach_get('vector', c); c = c.reshape(-1, 3); w = np.empty(np_ * 3, 'f4'); me.attributes['w'].data.foreach_get('vector', w); w = w.reshape(-1, 3)
+        np_ = len(me.polygons); mt = np.empty(np_, 'i4'); me.attributes['m'].data.foreach_get('value', mt); c = np.empty(np_ * 3, 'f4'); me.attributes['c'].data.foreach_get('vector', c); c = c.reshape(-1, 3); w = np.empty(np_ * 3, 'f4'); me.attributes['w'].data.foreach_get('vector', w); w = w.reshape(-1, 3); sl = np.zeros(np_, 'i4'); 's' in me.attributes and me.attributes['s'].data.foreach_get('value', sl)
         M4 = np.array(o.matrix_world); R = M4[:3, :3]; co = co @ R.T + M4[:3, 3]; nr = nr @ R.T
-        P = tp.repeat(3); rows = np.column_stack([co[vi[tl]], nr[tl], uv[tl], c[P], mt[P], w[P]]); VV.append(co[vi[tl]]); data.append([o.name, rows, np.array(o.location)]); e.to_mesh_clear()
+        P = tp.repeat(3); rows = np.column_stack([co[vi[tl]], nr[tl], uv[tl], c[P], mt[P], w[P], sl[P]]); VV.append(co[vi[tl]]); data.append([o.name, rows, np.array(o.location)]); e.to_mesh_clear()
     allv = np.concatenate(VV); g = 30; gv = np.array([[-g, -g, ground], [g, -g, ground], [g, g, ground], [-g, -g, ground], [g, g, ground], [-g, g, ground]]) if ground is not None else np.zeros((0, 3))
-    allv = np.concatenate([allv, gv]); bvh = BVHTree.FromPolygons(allv.tolist(), np.arange(len(allv)).reshape(-1, 3).tolist()); out = []
+    allv = np.concatenate([allv, gv] + ([erbij] if erbij is not None else [])); bvh = BVHTree.FromPolygons(allv.tolist(), np.arange(len(allv)).reshape(-1, 3).tolist()); out = []
     for name, rows, loc in data:
-        q = np.round(rows / np.array([1e-4] * 3 + [2e-2] * 3 + [1e-4] * 2 + [1e-2] * 3 + [1] + [1e-3] * 3)).astype('i8'); _, ix, inv = np.unique(q, axis=0, return_index=True, return_inverse=True); u = rows[ix]; inv = inv.ravel()
+        q = np.round(rows / np.array([1e-4] * 3 + [2e-2] * 3 + [1e-4] * 2 + [1e-2] * 3 + [1] + [1e-3] * 3 + [1])).astype('i8'); _, ix, inv = np.unique(q, axis=0, return_index=True, return_inverse=True); u = rows[ix]; inv = inv.ravel()
         ao = np.ones(len(u)); cache = {}
         if maxd:
             for i in range(len(u)):
@@ -226,7 +228,7 @@ def export(path, models):
             lin = np.clip(v[:, 8:11], 0, 1)
             H[mn].append(dict(n=p['name'], c=n, t=len(idx), i32=int(n >= 65536), loc=[round(float(x), 4) for x in (loc[0], loc[2], -loc[1])], p=put(three(P).astype('<f4')), nr=put(np.column_stack([np.round(three(ny) * 127), np.zeros(n)]).astype('i1')),
                 uv=put(np.round(np.clip(v[:, 6:8], -8, 8) * 4095).astype('<i2')), col=put(np.column_stack([np.round(np.sqrt(lin) * 255), np.round(p['ao'] * 255).clip(0, 255)]).astype('u1')),
-                m=put(np.column_stack([v[:, 11], np.zeros((n, 3))]).astype('u1')), w=put(np.column_stack([-v[:, 13], v[:, 14]]).astype('<f4')) if np.abs(v[:, 12:15]).max() > 0 else -1, ix=put(idx)))
+                m=put(np.column_stack([v[:, 11], v[:, 15], np.zeros((n, 2))]).astype('u1')), w=put(np.column_stack([-v[:, 13], v[:, 14]]).astype('<f4')) if np.abs(v[:, 12:15]).max() > 0 else -1, ix=put(idx)))
     os.makedirs(os.path.dirname(path), exist_ok=True); open(path + '.bin', 'wb').write(bytes(B)); json.dump(H, open(path + '.json', 'w'), separators=(',', ':'))
     print('export', os.path.basename(path), {k: sum(q['t'] for q in v) // 3 for k, v in H.items()}, 'driehoeken', round(len(B) / 1e6, 2), 'MB', flush=True)
 

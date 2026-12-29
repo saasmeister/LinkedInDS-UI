@@ -162,18 +162,19 @@ class Relief:
 # ---------- panelen ----------
 class Net:
     """verzamelt driehoeken: punten (n,3,3), normalen (n,3,3), materiaal, kleur, uv"""
-    def __init__(s): s.p = []; s.n = []; s.m = []; s.c = []; s.t = []
+    def __init__(s): s.p = []; s.n = []; s.m = []; s.c = []; s.t = []; s.k = []; s.vak = 0   # vak: kleurvak van de panelen die nu worden toegevoegd (lib.VAK)
     def bij(s, p, n, m, c=None, t=None):
         if not len(p): return
-        k = len(p); s.p.append(np.asarray(p, float)); s.n.append(np.asarray(n, float)); s.m.append(np.full(k, m, int) if np.isscalar(m) else np.asarray(m)); s.c.append(np.tile(np.array(c if c is not None else (1., 1., 1.), float), (k, 1))); s.t.append(np.zeros((k, 3, 2)) if t is None else np.asarray(t, float))
+        k = len(p); s.k.append(np.full(k, s.vak, int)); s.p.append(np.asarray(p, float)); s.n.append(np.asarray(n, float)); s.m.append(np.full(k, m, int) if np.isscalar(m) else np.asarray(m)); s.c.append(np.tile(np.array(c if c is not None else (1., 1., 1.), float), (k, 1))); s.t.append(np.zeros((k, 3, 2)) if t is None else np.asarray(t, float))
     def alles(s): return tuple(np.concatenate(q) for q in (s.p, s.n, s.m, s.c, s.t))
+    def vakken(s): return np.concatenate(s.k)
     def spiegel(s, van=0, ruil=None, kleuren=()):
         """spiegelt alles vanaf blok `van` in x; kleuren: paren (a, b) die op de andere kant van plaats wisselen"""
         for i in range(van, len(s.p)):
             m = s.m[i].copy()
             if ruil:
                 for a, b in ruil.items(): m[s.m[i] == a] = b
-            F = np.array([-1., 1., 1.]); s.p.append((s.p[i] * F)[:, ::-1]); s.n.append((s.n[i] * F)[:, ::-1]); c = s.c[i]; [c := np.where(np.abs(s.c[i] - np.array(p)).max(1, keepdims=True) < 1e-6, np.array(q), c) for p, q in (*kleuren, *[(b, a) for a, b in kleuren])]; s.m.append(m); s.c.append(c); s.t.append(s.t[i][:, ::-1])
+            F = np.array([-1., 1., 1.]); s.k.append(s.k[i]); s.p.append((s.p[i] * F)[:, ::-1]); s.n.append((s.n[i] * F)[:, ::-1]); c = s.c[i]; [c := np.where(np.abs(s.c[i] - np.array(p)).max(1, keepdims=True) < 1e-6, np.array(q), c) for p, q in (*kleuren, *[(b, a) for a, b in kleuren])]; s.m.append(m); s.c.append(c); s.t.append(s.t[i][:, ::-1])
 def _cellen(P, du, dv):
     """verdeelt een vorm over een raster; geeft losse stukjes en volle vakken"""
     a, b, c, d = P.bounds; I = np.arange(math.floor(a / du), math.ceil(c / du)); J = np.arange(math.floor(b / dv), math.ceil(d / dv)); i, j = (q.ravel() for q in np.meshgrid(I, J)); B = shapely.box(i * du, j * dv, (i + 1) * du, (j + 1) * dv); shapely.prepare(P); hit = shapely.intersects(P, B); B = B[hit]; vol = shapely.contains(P, B); return shapely.intersection(P, B[~vol]), B[vol]

@@ -112,4 +112,4 @@ def spiegel_x(net, van, x0, ruil=None):
     for i in range(van, len(net.p)):
         F = np.array([-1., 1., 1.]); m = net.m[i].copy()
         for a, b in (ruil or {}).items(): m[net.m[i] == a] = b
-        net.p.append((net.p[i] * F + [2 * x0, 0, 0])[:, ::-1]); net.n.append((net.n[i] * F)[:, ::-1]); net.m.append(m); net.c.append(net.c[i]); net.t.append(net.t[i][:, ::-1])
+        net.k.append(net.k[i]); net.p.append((net.p[i] * F + [2 * x0, 0, 0])[:, ::-1]); net.n.append((net.n[i] * F)[:, ::-1]); net.m.append(m); net.c.append(net.c[i]); net.t.append(net.t[i][:, ::-1])

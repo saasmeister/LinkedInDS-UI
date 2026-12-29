@@ -1,6 +1,7 @@
 """Complete trekkers: cabine per merk (daf.py, ...) op een gedeeld chassis met wielen, koppelschotel, spatborden en zijschermen."""
 from cabine import *
-import daf
+import daf, achter as A
+from lib import VAK
 ZIJ_X = 1.235
 MODELS = {
     'daf_cf':  dict(brand='DAF', name='XD 450', bouw=daf.bouw, soort='xd', type_='XD', pk_='450', skirt=True),
@@ -8,63 +9,12 @@ MODELS = {
     'daf_xgp': dict(brand='DAF', name='XG+ 530', bouw=daf.bouw, soort='xgp', type_='XG+', pk_='530', skirt=True, cams=True, sky=True, lux=True),
 }
 
-# ---------- wielen ----------
-def wiel(m, x, y=0, z=0, r=.505, w=.3, side=1, dual=False, rim=ALU, seg=48, det=True):
-    """side=+1: buitenkant naar +x. Band met langsgroeven, geperste aluminium velg met tien gaten en wielmoeren"""
-    a, W = side, w / 2
-    def L(prof, mats, **k): m.lathe([(q, a * p) for q, p in prof][::a], (x, y, z), mats if isinstance(mats, int) else mats[::a], seg, 'X', cap=False, **k)
-    for o in [0] + ([-.34] if dual else []):
-        P = [(r * .60, o + W * .72), (r * .655, o + W * .93), (r * .72, o + W * .985), (r * .80, o + W), (r * .90, o + W * .95), (r * .965, o + W * .87), (r * .993, o + W * .78), (r, o + W * .66)]; g = []
-        for q in (.42, .02, -.38): g += [(r, o + W * (q + .09)), (r - .013, o + W * (q + .065)), (r - .013, o + W * (q - .005)), (r, o + W * (q - .03))] if Q.fijn else []
-        L(P + g + [(p, 2 * o - q) for p, q in P[::-1]], RUBBER)
-    if dual:
-        L([(r * .60, W * .74), (r * .588, W * .86), (r * .572, W * .84), (r * .555, W * .6), (r * .535, -W * .5), (r * .50, -W * .66), (r * .42, -W * .70), (r * .335, -W * .60), (r * .30, -W * .50), (r * .29, W * .30), (r * .26, W * .44), (r * .2, W * .5), (.001, W * .52)], [rim] * 9 + [CHASSIS] * 4); rb, xb = r * .365, -W * .60; rg = r * .46; xg = -W * .69
-    else:
-        L([(r * .60, W * .74), (r * .588, W * .90), (r * .572, W * .88), (r * .556, W * .66), (r * .535, W * .42), (r * .50, W * .48), (r * .44, W * .70), (r * .385, W * .84), (r * .33, W * .88), (r * .285, W * .86), (r * .275, W * .70), (r * .255, W * .70), (r * .25, W * 1.02), (r * .235, W * 1.08), (r * .12, W * 1.12), (.001, W * 1.13)], [rim] * 10 + [CHASSIS] * 6); rb, xb = r * .335, W * .87; rg = r * .465; xg = W * .60
-    if det and Q.fijn:
-        for k in range(10):
-            t = 2 * math.pi * k / 10; m.lathe([(.0165, 0), (.0165, a * .018), (.012, a * .020), (.010, a * .036), (.001, a * .040)][::a], (x + a * xb, y + math.cos(t) * rb, z + math.sin(t) * rb), CHROME, 8 if Q.fijn == 2 else 5, 'X', cap=False); t += math.pi / 10
-            p = Vector((x + a * (xg + .002), y + math.cos(t) * rg, z + math.sin(t) * rg)); n = 14 if Q.fijn == 2 else 8; m.lathe([(.041, a * .000), (.037, a * .005), (.034, a * -.003), (.001, a * -.004)][::a], tuple(p), [rim, rim, RUBBER][::a], n, 'X', cap=False)
-def kuip(m, P, x0, x1, mat):
-    """wielkuip: strook langs (y, z)-punten tussen x0 en x1, beide kanten"""
-    for sg in (1, -1): m.grid([[(sg * x0, y, z), (sg * x1, y, z)] for y, z in P], mat, flip=sg < 0)
-def boog(m, y, z, Rr, x0, x1, a0, a1, mat, th=.02, n=16, lip=.05):
-    """spatbord (boog in graden, 0 = vooruit) aan beide kanten"""
-    n = max(4, round(n * fijn(.4, .7, 1)))
-    for sg in (1, -1):
-        rows = []
-        for i in range(n + 1):
-            a = math.radians(a0 + (a1 - a0) * i / n); c, s_ = math.cos(a), math.sin(a); rows.append([(sg * q, y + c * R_, z + s_ * R_) for q, R_ in ((x0, Rr), (x1 - .03, Rr), (x1, Rr - .025), (x1, Rr - lip), (x1 - th, Rr - lip), (x1 - th, Rr - .03), (x1 - .04, Rr - th), (x0, Rr - th))])
-        m.grid(rows, mat, closed=True, flip=sg < 0)
-def achterlicht(m, y, z=.78, x=.98):
-    for sg in (1, -1):
-        m.box((.42, .07, .15), (sg * x, y, z), BLACK, bevel=.015)
-        for dx, w, mt in ((-.13, .1, REVERSE), (-.02, .1, TAIL), (.11, .13, IND_R if sg > 0 else IND_L)): m.box((w, .02, .105), (sg * (x + dx), y - .036, z), mt, bevel=.008)
-
-# ---------- chassis ----------
-def chassis(m, g, st):
-    ya = g['ya']; hoog = Q.fijn == 2
-    for sg in (1, -1): m.box((.075, 5.55, .27), (sg * .40, 1.80, .92), CHASSIS); m.box((.05, 5.2, .02), (sg * .36, 1.65, 1.045), CHASSIS)
-    for y in (-.85, .0, .9, 1.8, 2.7): m.box((.8, .1, .16), (0, y, .92), CHASSIS)
-    m.cyl(.1, .5, (0, 0, .505), CHASSIS, 'X', 14); m.cyl(.23, .34, (0, 0, .52), CHASSIS, 'Y', 18, bevel=.06); m.tube([(0, .2, .55), (0, 3.1, .8)], .055, CHASSIS, 10); m.box((1.7, .16, .14), (0, 0, .5), CHASSIS, bevel=.03); m.box((1.8, .12, .1), (0, AX_F, .45), CHASSIS, bevel=.02)
-    m.box((1.0, 2.1, .72), (0, 3.95, .82), CHASSIS, bevel=.05); m.box((2.0, .55, .58), (0, 4.72, .72), CHASSIS, bevel=.04); m.box((2.3, 1.9, .06), (0, 3.65, 1.20), CHASSIS); m.box((.62, 1.2, .5), (0, 2.45, .72), CHASSIS, bevel=.08)
-    P = [(4.32, .46), (4.32, .82), (4.19, 1.08), (4.06, 1.17), (3.66, 1.205), (3.48, 1.185), (3.29, 1.09), (3.12, .90), (3.07, .55)]; kuip(m, P, .78, 1.21, BLACK)
-    for sg in (1, -1): m.box((.36, .02, .44), (sg * 1.02, 3.02, .38), RUBBER); m.box((.02, 1.24, .72), (sg * .77, 3.70, .84), BLACK)
-    # loopbrug, koppelschotel, luchtslangen
-    m.box((.9, 1.25, .03), (0, 1.72, 1.075), ALU); m.box((.86, .52, .06), (0, .42, 1.12), BLACK, bevel=.02); m.lathe([(.10, -.025), (.47, -.025), (.475, .0), (.46, .022), (.10, .022)], (0, .55, 1.165), METAL, 36, 'Z'); m.box((.17, .52, .062), (0, .19, 1.168), CHASSIS); m.box((.30, .10, .06), (.42, .30, 1.13), CHASSIS, bevel=.01)
-    if hoog:
-        for i in range(11): m.box((.84, .012, .006), (0, 1.16 + i * .11, 1.093), METAL)
-        for x, col in ((-.2, (.5, .02, .02)), (-.07, (.5, .35, .02)), (.06, (.03, .03, .03)), (.18, (.03, .03, .03))): m.tube([(x + .03 * math.cos(t * 60), ya - .12 - (ya - 1.95) * t, 1.95 - .62 * math.sin(t * math.pi * .62) - .1 * t + .03 * math.sin(t * 60)) for t in np.linspace(0, 1, 110)], .009, VCOL, 4, col=col)
-    m.box((.7, .1, .14), (0, ya - .06, 2.0), BLACK, bevel=.02); m.box((.45, .5, .5), (.62, 2.32 if ya > 2.8 else 2.18, .75), METAL, bevel=.06); achterlicht(m, -.96); m.box((2.2, .05, .1), (0, -.92, .80), CHASSIS); m.quad((0, -.975, .92), .52, .11, PLATE); m.box((.56, .012, .14), (0, -.966, .92), BLACK)
-    nb = 38 if hoog else 14; boog(m, 0, .505, .60, .64, 1.255, 6, 90, BLACK, n=nb); boog(m, 0, .505, .60, .64, 1.255, 90, 172, BLACK, n=nb)
-    for sg in (1, -1): m.box((.52, .015, .36), (sg * .96, -.64, .45), RUBBER)
 def schort_daf(m, g, st):
     """zijschermen met pijlvormig reliëf"""
     ry = lambda y: y if y > 2.4 else 2.4 - (2.4 - y) * (2.4 - .60) / (2.4 - .227); Lz = lambda P: [(ry(y), z) for y, z in P]; Z = Zij(ZIJ_X); c = Cabine(Z); vol = Lz([(2.905, 1.090), (2.725, .955), (2.494, .815), (2.375, .797), (.227, .999), (.404, .285), (.483, .265), (2.927, .287), (2.966, .535), (3.010, .723), (3.010, .880)])
     pb = Lz([(2.130, .806), (1.176, .854), (.702, .611), (.971, .469), (1.766, .431), (1.905, .568)]); pi_ = Lz([(1.996, .684), (1.428, .696), (1.329, .643), (1.575, .583), (1.859, .564)]); gat = unary_union([rond(vh(Lz([(2.500, .790), (2.215, .800), (2.215, .690), (2.500, .676)])), .01), rond(vh(Lz([(2.500, .553), (2.215, .557), (2.215, .431), (2.500, .401)])), .01)])
     R = Relief(bult(pb, .022, .022), bult(pi_, -.016, .014), trede(Lz([(3.1, .330), (2.132, .374), (.971, .373), (.2, .29)]), .022, .03)); c.z(vh(vol).difference(gat), PAINT, R, diep=.05, rnd=.006); c.z(gat.buffer(.01), METAL, -.05, wanden=False); c.z(vh(Lz([(2.935, .200), (.450, .165), (.404, .262), (.483, .250), (2.930, .272)])), BLACK, -.012, diep=.03)
-    c.z(vh(Lz([(2.375, .803), (2.36, .850), (.33, 1.055), (.227, 1.005)])), BLACK, .004, diep=.05, rnd=.004); c.z(rr(.07, .035, .006).buffer(0) if False else zet(rr(.065, .032, .005), ry(2.10), .628), ORANGE, .012, diep=.02, rnd=.003); c.z(zet(rr(.065, .032, .005), ry(1.05), .56), ORANGE, .030, diep=.02, rnd=.003); c.klaar(m)
-    for sg in (1, -1): m.box((.5, 1.62, .46), (sg * .92, 1.72, .60), CHASSIS, bevel=.05); m.box((.20, .46, .42), (sg * 1.10, 2.62, .58), CHASSIS, bevel=.04); m.box((.28, .40, .03), (sg * 1.09, 2.62, 1.0), METAL, bevel=.006)
+    c.z(vh(Lz([(2.375, .803), (2.36, .850), (.33, 1.055), (.227, 1.005)])), BLACK, .004, diep=.05, rnd=.004); c.z(rr(.07, .035, .006).buffer(0) if False else zet(rr(.065, .032, .005), ry(2.10), .628), PLET, .012, diep=.02, rnd=.003, col=(1., .60, .14)); c.z(zet(rr(.065, .032, .005), ry(1.05), .56), PLET, .030, diep=.02, rnd=.003, col=(1., .60, .14)); c.klaar(m)
 def spiegels(m, g, st, kleur=PAINT):
     """spiegels: twee huizen aan een beugel; of camera-armen bij digitale spiegels"""
     r, k = g['r'], g['k']
@@ -81,21 +31,20 @@ def spiegels(m, g, st, kleur=PAINT):
 def wissers(m, S, k, z=2.02):
     for x0, l in ((-.95, .80), (-.16, .80)):
         P = [S.P([[-(x0 + l * t), z + k + .012 + .028 * math.sin(t * 2.6)]])[0] + S.N([[-(x0 + l * t), z + k]])[0] * .022 for t in np.linspace(0, 1, 12)]; m.tube(P, .0085, BLACK, 6); q = S.P([[-(x0 + l * .92), z + k - .055]])[0] + S.N([[-(x0 + l * .92), z + k]])[0] * .02; m.tube([q, (P[8] * .5 + q * .5) + np.array([0, .018, 0]), P[6] + np.array([0, .012, 0])], .013, BLACK, 8, r_end=.008); m.cyl(.022, .03, tuple(q), BLACK, 'Y', 12)
-def achterwand(m, g):
-    """rug van de cabine, tussen de zijkragen, tot onder de spoiler"""
-    ya, S, r = g['ya'], g['S'], g['r']; X = np.linspace(-1, 1, 13); Z = [1.12, 1.6, 2.1, 2.7, 3.1, 3.4, 3.668 + r]; m.grid([[(q * float(S.P([[S.u_y(ya, z), z]])[0][0] - .012), ya, z) for q in X] for z in Z], PAINT)
-    if Q.fijn == 2:
-        for x in (-.75, -.25, .25, .75): m.box((.06, .018, 1.7), (x, ya - .008, 2.2), PAINT, bevel=.006)
-
-def trekker(key, binnen=True, wis=True):
-    st = MODELS[key]; m = M('body'); g = st['bouw'](m, st); chassis(m, g, st); achterwand(m, g); spiegels(m, g, st)
-    if st['brand'] == 'DAF': schort_daf(m, g, st)
+def trekker(key, binnen=True, wis=True, apart=None):
+    """apart: onderdelen die de speler kan vervangen (achterstukken met lampen, spiraalkabels) als losse objecten; anders alles in een stuk"""
+    st = MODELS[key]; m = M('body'); g = st['bouw'](m, st); A.raam(m, g); A.schotel(m); A.dek(m, g); A.tanks(m, g); A.rugwand(m, g); A.kast(m, g); A.spatborden(m, 'vast'); m.vak = VAK['arm']; spiegels(m, g, st); m.vak = 0; los = []
+    if st['brand'] == 'DAF': m.vak = VAK['schort']; schort_daf(m, g, st); m.vak = 0
     if wis: wissers(m, g['S'], g['k'])
-    yp = float(g['S'].y0(.455)); m.box((.545, .02, .125), (0, yp + .035, .455), BLACK, bevel=.004); m.quad((0, yp + .0465, .455), .52, .11, PLATE, '+Y'); m.tube([(-.9, 3.6, g['top'] - .10), (-.93, 3.45, g['top'] + .42)], .006, BLACK, 5, r_end=.002); body = m.object(); W = []; uit = [body]
+    yp = float(g['S'].y0(.455)); m.box((.545, .02, .125), (0, yp + .035, .455), BLACK, bevel=.004); m.quad((0, yp + .0465, .455), .52, .11, PLATE, '+Y'); m.tube([(-.9, 3.6, g['top'] - .10), (-.93, 3.45, g['top'] + .42)], .006, BLACK, 5, r_end=.002)
+    if binnen if apart is None else apart:
+        a = M('achter'); A.spatborden(a, 'achter'); b = M('kabel0'); A.kabels(b, g, False); c = M('kabel1'); A.kabels(c, g, True); los = [a, b, c]
+    else: A.spatborden(m, 'achter')
+    body = m.object(); W = []; uit = [body] + [q.object() for q in los]
     if binnen:
         from interior import interior
         uit += list(interior(key, st, Binnen(g), voering(g), min(.12, max(-.20, g['gb'] - 2.0)), True, st.get('lux', False), 2.45 + g['k']))
-    for nm, x, y, sd, du in (('wFR', 1.04, AX_F, 1, False), ('wFL', -1.04, AX_F, -1, False), ('wRR', 1.09, 0, 1, True), ('wRL', -1.09, 0, -1, True)): w = M(nm); wiel(w, 0, 0, 0, side=sd, dual=du, rim=CHROME if st.get('lux') else ALU); o = w.object(40); o.location = (x, y, .505); W.append(o)
+    for nm, x, y, sd, ac in (('wFR', 1.04, AX_F, 1, False), ('wFL', -1.04, AX_F, -1, False), ('wRR', 1.09, 0, 1, True), ('wRL', -1.09, 0, -1, True)): w = M(nm); A.wiel_truck(w, sd, ac); o = w.object(40); o.location = (x, y, .505); W.append(o)
     bpy.context.view_layer.update(); return uit + W
 
 class Binnen:

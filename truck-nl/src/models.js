@@ -9,10 +9,11 @@ import { WAGENS, isMoto } from './wagens.js';
 
 export const TRUCKS = ['daf_xf'];
 export const TRAILERS = ['curtain', 'reefer', 'container', 'tanker', 'tipper', 'steel', 'bricks', 'low'];
-const M = Object.fromEntries('PAINT PAINT2 GLASS BLACK RUBBER CHROME ALU HEAD TAIL IND_L IND_R DRL PLATE INT_D INT_L CHASSIS GAUGE NAV TARP LIVERY BLUE ORANGE REFL MIRROR VCOL WHITE METAL LEATHER GRILLE REVERSE LOGO MATT GLANS LENS STOF PLAATM'.split(' ').map((n, i) => [n, i]));
+const M = Object.fromEntries('PAINT PAINT2 GLASS BLACK RUBBER CHROME ALU HEAD TAIL IND_L IND_R DRL PLATE INT_D INT_L CHASSIS GAUGE NAV TARP LIVERY BLUE ORANGE REFL MIRROR VCOL WHITE METAL LEATHER GRILLE REVERSE LOGO MATT GLANS LENS STOF PLAATM TRAAN SPOT PLET BORD WIT_L LEER2 STOF2'.split(' ').map((n, i) => [n, i]));
 const NL = 24, LW = 1024, LH = 256; // bedrijfskleuren op opleggers
 /** gedeelde uniforms van alle voertuigen */
-export const V = { uD: { value: new T.Vector3(.03, .03, .034) }, uL: { value: new T.Vector3(.24, .22, .2) }, uS: { value: new T.Vector3(.09, .035, .015) }, uTarp: { value: null }, uLiv: { value: null }, uPl: { value: null }, uGa: { value: null }, uNa: { value: null }, uMir: { value: null }, uScr: { value: 1 }, uIn: { value: 0 }, uCab: { value: 0 }, ...DU };
+export const V = { uD: { value: new T.Vector3(.03, .03, .034) }, uL: { value: new T.Vector3(.24, .22, .2) }, uS: { value: new T.Vector3(.09, .035, .015) }, uTarp: { value: null }, uLiv: { value: null }, uPl: { value: null }, uGa: { value: null }, uNa: { value: null }, uMir: { value: null }, uScr: { value: 1 }, uIn: { value: 0 }, uCab: { value: 0 }, uKl: { value: Array.from({ length: 24 }, () => new T.Vector4()) }, uAf: { value: new T.Vector4() }, uPimp: { value: null }, uSti: { value: 0 }, ...DU };
+V.uPimp.value = Object.assign(new T.DataArrayTexture(new Uint8Array(16), 1, 1, 4), { needsUpdate: true });
 
 const VH = /* glsl */`
 attribute vec4 col, mi, wc, iA, iB, iC, iD; attribute vec2 muv; flat varying vec2 fD; varying vec3 vD; flat varying mat3 fMw; varying vec4 vC; varying vec2 vU; varying vec3 vNo, vP; flat varying vec4 fA, fB, fC; flat varying float fM;
@@ -24,18 +25,21 @@ ${DEUK}
 const VD = /* glsl */`fD = iD.xy; vD = vec3(0.); if (iD.x > .5) { vec3 d_; if (wc.y > .01) { vec3 a_ = vec3(wc.z, wc.y, wc.x), b_ = deuk(a_, iD.x, iD.y, d_); transformed.xz += (b_ - a_).xz * .9; } else { transformed = deuk(transformed, iD.x, iD.y, d_); vD = vec3(1.); } }`;
 const VN = /* glsl */`if (wc.y > .01) objectNormal = wry(wrx(objectNormal, -iC.x / wc.y), iC.y * wc.w);`;
 const VB = /* glsl */`if (wc.y > .01) { vec3 o_ = vec3(wc.z, wc.y, wc.x); transformed = o_ + wry(wrx(transformed - o_, -iC.x / wc.y), iC.y * wc.w); }
-vC = col; vU = muv / 4095.; vP = transformed; ${VD} fM = mi.x; fA = iA; fB = iB; fC = iC; fMw = mat3(modelMatrix); { vec3 n_ = objectNormal;
+vC = col; vU = muv / 4095.; vP = transformed; ${VD} fM = mi.x + 64. * mi.y; fA = iA; fB = iB; fC = iC; fMw = mat3(modelMatrix); { vec3 n_ = objectNormal;
 #ifdef USE_INSTANCING
 n_ = mat3(instanceMatrix) * n_; fMw = fMw * mat3(instanceMatrix);
 #endif
 vNo = mat3(modelMatrix) * n_; }`;
 const FH = /* glsl */`
 uniform highp sampler2DArray uTarp, uLiv; uniform sampler2D uPl, uGa, uNa, uMir; uniform vec3 uD, uL, uS; uniform float uScr, uIn, uCab; flat varying vec2 fD; varying vec3 vD; flat varying mat3 fMw; varying vec4 vC; varying vec2 vU; varying vec3 vNo, vP; flat varying vec4 fA, fB, fC; flat varying float fM;
-const vec4 MT[36] = vec4[36](vec4(.5,.5,.5,.20), vec4(.70,.70,.67,.32), vec4(.012,.016,.020,.04), vec4(.018,.018,.020,.55), vec4(.014,.014,.015,.85), vec4(.80,.81,.83,.10), vec4(.58,.59,.61,.32), vec4(.62,.66,.70,.05),
+const vec4 MT[43] = vec4[43](vec4(.5,.5,.5,.20), vec4(.70,.70,.67,.32), vec4(.012,.016,.020,.04), vec4(.018,.018,.020,.55), vec4(.014,.014,.015,.85), vec4(.80,.81,.83,.10), vec4(.58,.59,.61,.32), vec4(.62,.66,.70,.05),
   vec4(.34,.012,.012,.15), vec4(.72,.22,.01,.2), vec4(.72,.22,.01,.2), vec4(.78,.80,.84,.10), vec4(.85,.56,.02,.45), vec4(.03,.03,.034,.62), vec4(.24,.22,.20,.8), vec4(.032,.034,.037,.55),
   vec4(.008,.009,.011,.20), vec4(.008,.009,.011,.14), vec4(.70,.70,.68,.5), vec4(.85,.85,.86,.28), vec4(.01,.05,.55,.1), vec4(.85,.28,.01,.15), vec4(.80,.75,.28,.3), vec4(.85,.86,.87,.03),
-  vec4(.5,.5,.5,.7), vec4(.78,.78,.77,.38), vec4(.30,.31,.33,.42), vec4(.09,.035,.015,.5), vec4(.012,.012,.014,.35), vec4(.78,.78,.78,.2), vec4(.78,.78,.80,.12), vec4(.08,.08,.085,.9), vec4(.010,.011,.013,.07), vec4(.80,.82,.85,.10), vec4(.5,.5,.5,.90), vec4(.85,.56,.02,.45));
-const float MM[36] = float[36](0.,0.,.2,0.,0.,1.,.9,.1, 0.,0.,0.,0.,0.,0.,0.,.25, 0.,0.,0.,0.,0.,0.,0.,1., 0.,0.,.85,0.,.3,0.,1.,0., 0.,.55,0.,0.);
+  vec4(.5,.5,.5,.7), vec4(.78,.78,.77,.38), vec4(.30,.31,.33,.42), vec4(.09,.035,.015,.5), vec4(.012,.012,.014,.35), vec4(.78,.78,.78,.2), vec4(.78,.78,.80,.12), vec4(.08,.08,.085,.9), vec4(.010,.011,.013,.07), vec4(.80,.82,.85,.10), vec4(.5,.5,.5,.90), vec4(.85,.56,.02,.45), vec4(.56,.57,.59,.34), vec4(.80,.82,.85,.06), vec4(.60,.60,.60,.16), vec4(.8,.8,.8,.4), vec4(.80,.80,.78,.2), vec4(.09,.035,.015,.5), vec4(.26,.010,.012,.95));
+const float MM[43] = float[43](0.,0.,.2,0.,0.,1.,.9,.1, 0.,0.,0.,0.,0.,0.,0.,.25, 0.,0.,0.,0.,0.,0.,0.,1., 0.,0.,.85,0.,.3,0.,1.,0., 0.,.55,0.,0., .92,.1,0.,0.,0.,0.,0.);
+#ifdef EIGEN
+uniform vec4 uKl[24], uAf; uniform highp sampler2DArray uPimp; uniform float uSti;
+#endif
 ${DEUK}${DEUKN}
 `;
 const KORREL = /* glsl */`
@@ -48,10 +52,36 @@ vec3 korrel(vec3 n, float sch, float a, out float h) {
   return normalize(n - M * (as == 1 ? vec3(hx, 0., hy) : as == 0 ? vec3(0., hy, hx) : vec3(hx, hy, 0.)) * (a * sch / e)); }
 #endif
 `;
+/** lak. metallic spiegelt met vlokjes in de kleur zelf; zwart, wit en rood zijn effen: daar glanst alleen de blanke lak erboven. af: 0 naar de kleur, 1 effen, 2 metallic, 3 parelmoer, 4 zijdemat, 9 mat onderdeel. st: hoeveel sticker eroverheen */
+const LAK = /* glsl */`
+void lak(vec3 c, float af, float st) {
+  float li = dot(c, vec3(.30, .59, .11)), vz = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)), vl = smoothstep(.016, .06, li) * smoothstep(.80, .66, li) * smoothstep(.55, .30, vz); if (af > .5) vl = af > 1.5 && af < 3.5 ? 1. : 0.; vl *= 1. - st;
+  gLak = 1.; gRough = mix(.50, .36, vl); gMetal = mix(.0, .62, vl); gSpec = mix(.22, 1., vl); if (af > 3.5) { gLak = 0.; gRough = .56; gMetal = 0.; gSpec = .75; } }
+#ifdef EIGEN
+/** wat er op de lak geplakt of gespoten is. vier platen van 5,12 bij 3,84 m: linkerkant, rechterkant, voor + achter, dak + teksten (src/pimp.js) */
+vec4 sticker(vec3 p, vec3 no) {
+  vec3 a = abs(no), X = dFdx(p), Y = dFdy(p), q; vec2 gx = X.xy, gy = Y.xy; float v = (3.99 - p.y) / 3.84; bool plat = p.z < -4.96 && abs(p.x) < .98 && p.y < 3. || p.z > -3.04 && abs(p.x) < 1.08 && p.y < 3.6; /* randjes op de neus en de achterwand horen bij het vlak waar ze op zitten */ if (!plat && (a.x > .62 || a.x > a.z && a.x > a.y)) { q = no.x < 0. ? vec3((p.z + 5.32) / 5.12, v, 0.) : vec3((-.20 - p.z) / 5.12, v, 1.); gx = X.zy; gy = Y.zy; } else if (!plat && a.y > a.z * 1.6) { q = vec3(.25 + p.x / 5.12, (p.z + 5.40) / 3.84, 3.); gx = X.xz; gy = Y.xz; } else q = (plat ? p.z < -4. : no.z < 0.) ? vec3(.25 - p.x / 5.12, v, 2.) : vec3(.75 + p.x / 5.12, v, 2.);
+  const vec2 k = 1. / vec2(5.12, 3.84); vec4 s = textureGrad(uPimp, q, gx * k, gy * k); return q.y < .002 || q.y > .998 || q.x < .001 || q.x > .999 ? vec4(0.) : s; }
+/** goud- en zilverfolie: een sticker in precies die kleur glanst als metaal */
+float folie(vec4 s) { if (s.a < .05) return 0.; vec3 k = s.rgb / s.a; float d = min(distance(k, vec3(.5776, .3515, .0704)), distance(k, vec3(.4851, .5089, .5333))); return smoothstep(.045, .02, d) * s.a; }
+#endif
+`;
 const F = /* glsl */`
-int id = int(fM + .5); vec4 mt = MT[id]; bool stuk = fD.x > .5; vec3 dk = vec3(0.); if (stuk && vD.x > .5) deuk(vP, fD.x, fD.y, dk); vec3 c = mt.rgb * vC.rgb * vC.rgb, n = (dk.x > .004 ? deukN(vNo, vP, fD, fMw) : normalize(vNo)) * (gl_FrontFacing ? 1. : -1.); if (stuk) { vec3 kz = normalize(cameraPosition - vWP); float q = dot(n, kz); if (q < .05) n = normalize(n + kz * (.05 - q)); } gRough = mt.a; gMetal = MM[id]; gAO = vC.a; gN = n; float nt = uWx.w, ls = mix(1., .10, nt), dirtOk = 1.; float seed = fA.a;
-if (id == ${M.PAINT}) { // metallic lak spiegelt met vlokjes in de kleur zelf; zwart, wit en rood zijn effen: daar glanst alleen de blanke lak erboven
-  c = fA.rgb * vC.rgb * vC.rgb; gLak = 1.; float li = dot(c, vec3(.30, .59, .11)), vz = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)), vl = smoothstep(.016, .06, li) * smoothstep(.80, .66, li) * smoothstep(.55, .30, vz); gRough = mix(.50, .36, vl); gMetal = mix(.0, .62, vl); gSpec = mix(.22, 1., vl); }
+int q_ = int(fM + .5), id = q_ & 63;
+#ifdef EIGEN
+int vak = q_ >> 6; bool mijn = fA.a < .5; vec4 kl = mijn ? uKl[vak] : vec4(0.); vec3 no = normalize(vNo * fMw);
+#endif
+vec4 mt = MT[id]; bool stuk = fD.x > .5; vec3 dk = vec3(0.); if (stuk && vD.x > .5) deuk(vP, fD.x, fD.y, dk); vec3 c = mt.rgb * vC.rgb * vC.rgb, n = (dk.x > .004 ? deukN(vNo, vP, fD, fMw) : normalize(vNo)) * (gl_FrontFacing ? 1. : -1.); if (stuk) { vec3 kz = normalize(cameraPosition - vWP); float q = dot(n, kz); if (q < .05) n = normalize(n + kz * (.05 - q)); } gRough = mt.a; gMetal = MM[id]; gAO = vC.a; gN = n; float nt = uWx.w, ls = mix(1., .10, nt), dirtOk = 1.; float seed = fA.a;
+if (id == ${M.PAINT}) { vec3 b_ = fA.rgb; float af = 0., st = 0.;
+#ifdef EIGEN
+  float me = 0.; if (kl.w > .5) { b_ = kl.rgb; af = kl.w < 1.5 ? 0. : 9.; } else if (mijn) { af = uAf.w; if (uSti > .5) { vec4 s = sticker(vP, no); b_ = b_ * (1. - s.a) + s.rgb; st = s.a; me = folie(s); } }
+  if (af > 2.5 && af < 3.5) b_ = mix(b_, uAf.rgb, (1. - st) * smoothstep(.15, .85, 1. - abs(dot(n, normalize(cameraPosition - vWP)))));
+#endif
+  c = b_ * vC.rgb * vC.rgb; lak(c, af, st);
+#ifdef EIGEN
+  if (me > .01) { gMetal = mix(gMetal, .95, me); gRough = mix(gRough, .27, me); gSpec = mix(gSpec, 1., me); }
+#endif
+}
 else if (id == ${M.HEAD}) { if (fB.w > 1.5) gEm = vec3(1., .95, .86) * (fB.w > 2.5 ? 70. : 46.) * ls; dirtOk = .3; }
 else if (id == ${M.DRL}) { if (fB.w > .5) gEm = vec3(.92, .97, 1.) * 26. * ls; dirtOk = .3; }
 else if (id == ${M.TAIL}) { gEm = vec3(1., .028, .012) * ((fB.w > 1.5 ? 2.2 : 0.) + (fB.y > .5 ? 22. : 0.)) * mix(1., .28, nt); dirtOk = .4; }
@@ -78,8 +108,16 @@ else if (id == ${M.LEATHER}) { gAO = .30 + .70 * vC.a; c = uS * vC.rgb * vC.rgb;
 else if (id == ${M.GAUGE}) { vec3 t = texture2D(uGa, vec2(vU.x, vU.y)).rgb; c = vec3(.006); gEm = t * uScr; dirtOk = 0.; }
 else if (id == ${M.NAV}) { vec3 t = texture2D(uNa, vec2(vU.x, vU.y)).rgb; c = vec3(.006); gEm = t * uScr; dirtOk = 0.; }
 else if (id == ${M.MIRROR}) { c = vec3(0.); gMetal = 0.; gRough = .5; gEm = texture2D(uMir, vec2((vP.x > 0. ? .5 : 0.) + (1. - vU.x) * .5, vU.y)).rgb * .9; gAO = 0.; dirtOk = 0.; }
-if (uIn > .5 && vP.z < -4.5 && vP.y > 2.06 && vP.y < 2.96 && abs(vP.x) > .96 && abs(vP.x) < 1.205) discard;
-if (uIn > .5 && !gl_FrontFacing && abs(vP.x) < 1.27 && (id == ${M.PAINT} || id == ${M.PAINT2})) { c = uD * 1.4; gRough = .7; gAO = .4; gMetal = 0.; dirtOk = 0.; }
+else if (id == ${M.TRAAN}) { vec3 a = abs(no); vec2 p = (a.y > .5 ? vP.xz : a.x > .5 ? vP.zy : vP.xy) / .030, g = floor(p), f = fract(p) - .5; float s = mod(g.x + g.y, 2.) * 2. - 1.; vec2 d = vec2(f.x + s * f.y, f.y - s * f.x) * .7071 / vec2(.46, .13); float r2 = dot(d, d), z = smoothstep(.55, .12, max(fwidth(p.x), fwidth(p.y))), h = smoothstep(1.15, .55, r2) * z; vec2 hd = h * (1. - h) * 4. * d / vec2(.46, .13), hg = vec2(hd.x - s * hd.y, s * hd.x + hd.y) * .7071; vec3 dn = a.y > .5 ? vec3(hg.x, 0., hg.y) : a.x > .5 ? vec3(0., hg.y, hg.x) : vec3(hg.x, hg.y, 0.); gN = normalize(n + fMw * dn * .10); c *= .80 + .28 * h + .16 * texture2D(uNoise, p * .013).r; gRough = .40 - .12 * h; }
+else if (id == ${M.SPOT}) { if (fB.w > 2.5) gEm = vec3(1., .97, .92) * 80. * ls; dirtOk = .3; }
+else if (id == ${M.PLET}) { if (fB.w > 1.5) gEm = vC.rgb * vC.rgb * 15. * ls; c *= .75; gLak = .5; dirtOk = .3; }
+else if (id == ${M.WIT_L}) { if (fB.w > 1.5) gEm = vec3(1., .96, .90) * 9. * ls; }
+else if (id == ${M.BORD}) { vec4 t = texture(uPimp, vec3(vU.x, 1. - vU.y, 3.)); if (vC.g < .75 && t.a < .5) discard; c = t.rgb / max(t.a, .02); gRough = .45; gLak = .4; dirtOk = .25; if (vU.y > .815 && vU.x > .5) { gEm = c * (fB.w > 1.5 ? 1.5 : .10) * mix(1., .55, nt); gRough = .25; } }
+else if (id == ${M.STOF2}) { vec3 k = kl.w > .5 ? kl.rgb : mt.rgb; float g = texture2D(uNoise, (vP.xy + vP.zz) * 9.).b, r = 1. - abs(dot(n, normalize(cameraPosition - vWP))); c = k * vC.rgb * vC.rgb * (.55 + .7 * g) * (1. + 1.4 * r * r); gRough = 1.; gSpec = .2; dirtOk = 0.; gAO = .45 + .55 * vC.a; }
+if (kl.w > .5 && id != ${M.PAINT} && id != ${M.STOF2} && id != ${M.BORD} && id != ${M.PLET} && id != ${M.SPOT}) { // onderdeel in een eigen kleur: 1 lak, 2 gepolijst, 3 mat, 4 geborsteld
+  vec3 k = kl.rgb; if (kl.w < 1.5) { c = k * vC.rgb * vC.rgb; lak(c, 0., 0.); } else if (kl.w < 2.5) { c = k; gMetal = 1.; gRough = .085; gSpec = 1.; gLak = 0.; } else if (kl.w < 3.5) { c = k * vC.rgb * vC.rgb; gMetal = 0.; gRough = .60; gSpec = .8; gLak = 0.; } else { c = k; gMetal = .95; gRough = .31; gSpec = 1.; gLak = 0.; } }
+if (uIn > .5 && id != ${M.STOF2} && id != ${M.BORD} && vP.z < -4.5 && vP.y > 2.06 && vP.y < 2.96 && abs(vP.x) > .96 && abs(vP.x) < 1.205) discard;
+if (uIn > .5 && vak != 10 && abs(vP.x) < 1.27 && vP.z < -2.9 && (id == ${M.PAINT} || id == ${M.PAINT2})) { c = uD * 1.4; gRough = .7; gAO = .4; gMetal = 0.; dirtOk = 0.; }
 #endif
 if (stuk) { // kapot: lampen uit, ruiten vol barsten, lak eraf waar het blik geraakt is
   vec2 uv = abs(normalize(vNo * fMw).y) > .6 ? vP.xz : vec2(vP.x + vP.z, vP.y); float k = dk.x, ra = dk.y;
@@ -99,7 +137,7 @@ const G = /* glsl */`vec3 n = normalize(vNo); gN = n; gRough = .035; gMetal = 0.
   if (d > .02) { float a = texture2D(uNoise, vec2(vP.x + vP.z, vP.y) / 1.7).r, wipe = vP.z < -4.2 ? smoothstep(1.05, 1.25, length(vec2(abs(vP.x) - .45, vP.y - 1.75))) : 1.; float k = clamp(d * .42 * (.3 + a) * wipe, 0., .4); c = mix(c, vec3(.20, .18, .15), k * 1.5); al = min(1., al + k); gRough = mix(gRough, .9, k); }
   diffuseColor = vec4(c * al, al);`;
 
-export function vehicleMat(own) { const m = surface({ key: 'voertuig' + (own ? 'E' : ''), def: own ? { EIGEN: 1, LAKLAAG: 1 } : { LAKLAAG: 1 }, randen: 1, u: V, vh: VH, vn: VN, v: VB, fh: FH + KORREL, fl: RUIT, f: F }, { side: T.DoubleSide }); return m; }
+export function vehicleMat(own) { const m = surface({ key: 'voertuig' + (own ? 'E' : ''), def: own ? { EIGEN: 1, LAKLAAG: 1 } : { LAKLAAG: 1 }, randen: 1, u: V, vh: VH, vn: VN, v: VB, fh: FH + KORREL + LAK, fl: RUIT, f: F }, { side: T.DoubleSide }); return m; }
 let _diep = null;
 /** schaduw van een gedeukte wagen: zelfde vervorming, anders ligt de deuk in de schaduw van zijn oude vorm */
 export const diepte = () => { if (_diep) return _diep; const m = _diep = new T.MeshDepthMaterial({ side: T.DoubleSide }); m.onBeforeCompile = s => { s.uniforms.uDk = DU.uDk; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 wc, iD;\n#define HOEKPUNT\n' + DEUK).replace('#include <begin_vertex>', '#include <begin_vertex>\nif (iD.x > .5) { vec3 d_; if (wc.y > .01) { vec3 a_ = vec3(wc.z, wc.y, wc.x), b_ = deuk(a_, iD.x, iD.y, d_); transformed.xz += (b_ - a_).xz * .9; } else transformed = deuk(transformed, iD.x, iD.y, d_); }'); }; m.customProgramCacheKey = () => 'voertuigD'; return m; };

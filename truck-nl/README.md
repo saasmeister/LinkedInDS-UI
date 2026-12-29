@@ -43,6 +43,18 @@ Een gamepad of racestuur werkt ook. Alle toetsen staan in het spel onder Kantoor
 
 Je spel wordt vanzelf bewaard in de browser. Onder Instellingen kun je het ook als bestand opslaan en op een andere computer openen.
 
+## Je truck pimpen
+
+Ga naar Kantoor (Tab), Trucks en kies Pimpen. In de werkplaats kies je een complete stijl of stel je alles zelf samen:
+
+- **Lak en striping:** kleur en afwerking van de cabine, en apart van de velgen, spatborden, grille, bumper en tanks. Er zijn tien ontwerpen voor de striping.
+- **Airbrush, tekst en stickers:** acht schilderijen of je eigen foto, je naam in negen lettertypen, en stickers. Je pakt ze met de muis vast en schuift ze op hun plek.
+- **Achter de ruit:** kentekenplaten met een naam, vaantjes, gordijntjes en dobbelstenen.
+- **Lampen en aanbouw:** verstralers, een verlichte naambak, luchthoorns, een zonneklep, buizen, een spoiler en meer.
+- **Interieur:** leer in je eigen kleur, een bekleed dashboard en sfeerverlichting.
+
+Uitproberen is gratis. Je betaalt pas als je alles laat monteren, en wat je al hebt gekocht betaal je niet nog een keer. Een deel van het geld krijg je terug als je de truck verkoopt. Je eigen foto blijft op je eigen computer.
+
 ## Een ongeluk gehad?
 
 Bij een harde klap zie je de botsing eerst vertraagd. Daarna krijg je een schadeformulier. Kan de truck niet meer rijden, bel dan met E eerst 112 en laat hem bergen. In de werkplaats betaal je het herstel, of je verzekering doet dat. Heb je te weinig geld, dan kan het op rekening.
@@ -99,7 +111,7 @@ De grote bestelwagen, de bakwagen, de ambulance, de wagen van Rijkswaterstaat en
 npm test
 ```
 
-Dit controleert het wegennet, het rijgedrag van de truck, botsingen, de bedrijfsvoering en een hele rit zonder beeld.
+Dit controleert het wegennet, het rijgedrag van de truck, botsingen, de bedrijfsvoering, het pimpen en een hele rit zonder beeld.
 
 ## Mappen
 
@@ -124,4 +136,7 @@ Beeld:
 
 - Luchten, asfalt, gras, stenen, leer en andere materialen: scans en foto's van [ambientCG](https://ambientcg.com/) en [Poly Haven](https://polyhaven.com/), vrij te gebruiken onder [CC0 1.0](https://docs.ambientcg.com/license/)
 - De DAF XF, de auto's en de motoren zijn zelf gemodelleerd en opgemeten uit foto's van de fabrikanten en uit nieuwsfoto's. De foto's zelf zitten niet in het spel.
-- Lettertypen: Overpass, Overpass Mono en Michroma, onder de SIL Open Font License
+- Lettertypen: Overpass, Overpass Mono en Michroma, onder de SIL Open Font License. Voor teksten op de truck ook Alfa Slab One, Anton, Great Vibes, Kaushan Script, Pacifico, Racing Sans One, Rye en UnifrakturCook, onder dezelfde licentie (`public/assets/letters/OFL.txt`)
+- Schilderijen voor de airbrush, vrij van auteursrecht volgens de musea:
+  - Cleveland Museum of Art: [Jean-Léon Gérôme](https://www.clevelandart.org/art/1945.25), [Jacob van Ruisdael](https://www.clevelandart.org/art/1967.19) en [Martin Johnson Heade](https://www.clevelandart.org/art/1970.161)
+  - Art Institute of Chicago: [Pierre Andrieu](https://www.artic.edu/artworks/884), [Katsushika Hokusai](https://www.artic.edu/artworks/24645), [Adolphe Schreyer](https://www.artic.edu/artworks/895), [Thomas Birch](https://www.artic.edu/artworks/120163) en [Frederic Edwin Church](https://www.artic.edu/artworks/76571)

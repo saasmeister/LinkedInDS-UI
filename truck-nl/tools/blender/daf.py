@@ -26,7 +26,7 @@ def daf_letters(h, dik=0.):
 
 def bouw(m, st):
     """zet de hele cabine in mesh m; geeft de cabinegegevens terug voor binnenwerk, spiegels en chassis"""
-    d = SOORT[st['soort']]; S = neus(d); c = Cabine(S); b, k, r = d['bar'], d['kap'], d['ruit']; ya, dl = d['ya'], d['dl']; hoog = Q.fijn == 2
+    d = SOORT[st['soort']]; S = neus(d); c = Cabine(S); c.vast = {ALU: VAK['lat']}; bu = VAK['bumper']; b, k, r = d['bar'], d['kap'], d['ruit']; ya, dl = d['ya'], d['dl']; hoog = Q.fijn == 2
     yk = pch([(1.28, ya - .580), (1.84 + k, ya - .550), (2.52 + r, ya - .520), (2.83 + r, ya - .508), (3.10 + r, ya - .505), (3.56 + r, ya - .525), (3.78 + r, ya - .540)])            # achterrand van de zijkraag
     uy = lambda y, z: float(S.u_y(y, z)); L = lambda P: [(uy(y, z), z) for y, z in P]                                             # zijaanzicht (y, z) -> (u, z)
     zk = lambda z: z + (b if z < 1.80 else k); za = lambda z: z + (k if z < 2.6 else r)                                           # hoogte op motorkap / op het raamdeel
@@ -104,7 +104,7 @@ def bouw(m, st):
     mist = rond(vh([(.838, .473), (.873, .523), (1.011, .548), (1.059, .536), (1.095, .491), (1.085, .480)]), .008); kt = lambda u: np.interp(u, [.70, .778, 1.011, 1.176, 1.5], [.545, .564, .595, .604, .606])
     kuil = lambda u, v: -.038 * np.clip((v - .455) / (kt(u) - .455), 0, 1) * np.clip(1 - (v - kt(u)) / .009, 0, 1) * np.clip((u - .728) / .045, 0, 1) * (1 - gl((u - 1.02) / .30)); kl = [(.60, .530), (.70, .545), (.778, .564), (1.011, .595), (1.176, .604), (1.62, .606)]
     Rm = lambda u, v: .030 - .014 * (1 - gl((np.abs(u) - .45) / .3)) + kuil(u, v); ml = [LineString(kl), LineString([(u, z + .009) for u, z in kl]), LineString([(.3, .455), (1.7, .455)]), LineString([(.728, .3), (.728, .8)]), LineString([(.773, .3), (.773, .8)])]
-    c.z(bmp.difference(mist.buffer(.003)), PAINT, Rm, diep=.055, rnd=.005, lijnen=ml); c.v(heel([(0, .505), (.409, .505), (.409, .405), (0, .405)]), PAINT, Relief(trede([(.6, .458), (-.6, .458)], -.030, .055), basis=.016), diep=.045, rnd=.004)
+    c.z(bmp.difference(mist.buffer(.003)), PAINT, Rm, diep=.055, rnd=.005, lijnen=ml, vak=bu); c.v(heel([(0, .505), (.409, .505), (.409, .405), (0, .405)]), PAINT, Relief(trede([(.6, .458), (-.6, .458)], -.030, .055), basis=.016), diep=.045, rnd=.004, vak=bu)
     c.z(mist, LENS, -.012, wanden=False); c.z(rand(mist, .008), LENS, .018, diep=.03, rnd=.002); c.z(krimp(mist, .013), HEAD, .002, diep=.01, rnd=.003)
     c.v(heel([(0, .56), (.43, .56), (.66, .57), (.66, .50), (.41, .49), (0, .49)]), BLACK, -.020, diep=.02); lip = heel([(0, .409), (.41, .409), (1.10, .388), (uy(4.80, .37), .376), (uy(4.82, .30), .292), (1.05, .250), (0, .258)]); c.v(lip, BLACK, Relief(trede([(9, .335), (-9, .335)], -.05, .09), basis=-.012), diep=.05, rnd=.004)
     # onderhuid: zwart achter alle naden
@@ -155,7 +155,7 @@ def wielrand(c, L, uy, bu, bi, hoog):
     grijs = (.27, .28, .30); c.z(vh([(4.835, 1.04), (4.745, 1.262), (4.30, 1.262), (4.32, 1.20), (4.42, 1.215), (4.575, 1.04)]), VCOL, 0., S=G_(.428), diep=.03, rnd=.004, col=grijs); c.z(vh([(4.835, 1.04), (4.825, 1.26), (4.448, 1.25), (4.40, 1.20), (4.575, 1.04)]), BLACK, 0., S=G_(.722, -1.), wanden=False); c.z(vh([(1.04, .43), (1.255, .43), (1.255, .72), (1.04, .72)]), PAINT, 0., S=Lap(lambda u, v: np.column_stack([u, 4.838 - .09 * np.clip((.60 - v) / .18, 0, 1) * np.clip((u - 1.1) / .15, 0, 1), v]), 1.), wanden=False)
     if hoog:
         for y in np.arange(4.36, 4.76, .030): c.z(sbox(y, 1.07 + .16 * np.clip((4.56 - y) / .2, 0, 1), y + .014, 1.245), VCOL, .005, S=G_(.428), diep=.006, col=(.36, .37, .39))
-    c.z(vh(L([(4.738, .418), (4.295, .418), (4.320, .357), (4.730, .370)])), PAINT, .014, diep=.05, rnd=.004); c.z(vh(L([(4.69, .398), (4.40, .398), (4.38, .386), (4.70, .386)])), BLACK, .016, diep=.004)
+    c.z(vh(L([(4.738, .418), (4.295, .418), (4.320, .357), (4.730, .370)])), PAINT, .014, diep=.05, rnd=.004, vak=VAK['bumper']); c.z(vh(L([(4.69, .398), (4.40, .398), (4.38, .386), (4.70, .386)])), BLACK, .016, diep=.004)
     c.z(vh(L([(4.245, .955), (4.225, .945), (4.262, .845), (4.285, .855)])), IND_R, .034, diep=.02, rnd=.003)
 
 def spoiler(c, S, D0, L, uy, f1, zn, ya, r, hoog):

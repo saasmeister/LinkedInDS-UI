@@ -56,9 +56,10 @@ class Dak:
 
 class Cabine:
     """verzamelt panelen. v = over de hele breedte, z = rechterkant (wordt gespiegeld)"""
-    def __init__(s, S): s.S = S; s.mid = Net(); s.re = Net(); s.rel = Relief(); s.letters_ = []
-    def v(s, P, mat, o=0., S=None, **k): plaat(s.mid, S or s.S, P, mat, o, **k)
-    def z(s, P, mat, o=0., S=None, **k): plaat(s.re, S or s.S, P, mat, o, **k)
+    def __init__(s, S): s.S = S; s.mid = Net(); s.re = Net(); s.rel = Relief(); s.letters_ = []; s.vast = {}   # vast: materiaal -> kleurvak, voor panelen zonder eigen vak
+    def _p(s, N, S, P, mat, o, vak, k): N.vak = vak or s.vast.get(mat, 0); plaat(N, S or s.S, P, mat, o, **k); N.vak = 0
+    def v(s, P, mat, o=0., S=None, vak=0, **k): s._p(s.mid, S, P, mat, o, vak, k)
+    def z(s, P, mat, o=0., S=None, vak=0, **k): s._p(s.re, S, P, mat, o, vak, k)
     def klaar(s, m): s.re.spiegel(0, WISSEL); m.net(s.mid); m.net(s.re)
     def tekst(s, txt, size, u, v, mat, fnt, o=.01, d=.006, breed=1., hoog=1., space=1.05, S=None, spiegel=False, hoek=0., rnd=0.):
         """leesbare tekst op een vlak: van buitenaf gezien loopt u op de voorkant naar links"""
