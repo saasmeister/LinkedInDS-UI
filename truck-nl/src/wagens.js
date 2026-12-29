@@ -10,6 +10,8 @@ export const WAGENS = {
   pol_enyaq: { naam: 'Škoda Enyaq politie', f: 2.27, b: 2.41, w: 1.88, a: 3.4, kg: 2380, H: 1.62, pol: 1 },
   // motoren: gewicht en hoogte zijn met berijder
   r1250rt: { naam: 'BMW R 1250 RT', f: 1.04, b: 1.18, w: .98, a: 3.9, kg: 370, H: 1.72, n: 9, sn: 1.4, moto: 1 },
+  r1250gs: { naam: 'BMW R 1250 GS', f: 1.09, b: 1.17, w: .97, a: 4.1, kg: 345, H: 1.86, n: 25, sn: 1.2, moto: 1 },
+  z900: { naam: 'Kawasaki Z900', f: 1.03, b: 1.09, w: .88, a: 5, kg: 295, H: 1.62, n: 6, sn: 1, moto: 1 },
   pol_r1250rt: { naam: 'BMW R 1250 RT politie', f: 1.04, b: 1.22, w: .98, a: 4.4, kg: 415, H: 1.78, pol: 1, moto: 1 },
 };
 const groep = f => Object.keys(WAGENS).filter(k => f(WAGENS[k]));
@@ -21,5 +23,5 @@ export function kies(r, snel = 0, L = BURGER) { const g = k => WAGENS[k].n ** .7
 // Kleuren met hun aandeel: personenauto's vanaf 2017 volgens de RDW (grijs 33%, zwart 25%, wit 18%, blauw 12%, rood 5%, groen 3%); bestelbussen zijn vooral wit
 const LAK = [[.44, .45, .46, 8], [.20, .21, .22, 9], [.075, .080, .086, 12.4], [.165, .175, .18, 4], [.012, .012, .014, 20], [.022, .024, .029, 5.4], [.80, .80, .79, 14], [.70, .69, .66, 4.2], [.015, .034, .11, 6], [.028, .085, .25, 3.4], [.12, .19, .26, 2.4], [.31, .012, .014, 3], [.14, .010, .012, 2], [.024, .058, .040, 2], [.10, .135, .085, 1.2], [.15, .105, .072, .8], [.35, .31, .24, .5], [.50, .13, .012, .8], [.58, .40, .02, .7]];
 const LAKBUS = [[.80, .80, .79, 62], [.40, .41, .42, 9], [.085, .09, .095, 9], [.012, .012, .014, 8], [.02, .05, .17, 6], [.31, .012, .014, 3], [.58, .38, .02, 2], [.03, .10, .05, 1]];
-const LAKMOTO = { r1250rt: [[.030, .075, .19, 30], [.80, .80, .79, 24], [.014, .014, .016, 26], [.33, .33, .32, 12], [.26, .012, .014, 8]] };
+const LAKMOTO = { r1250rt: [[.030, .075, .19, 30], [.80, .80, .79, 24], [.014, .014, .016, 26], [.33, .33, .32, 12], [.26, .012, .014, 8]], r1250gs: [[.80, .80, .79, 28], [.014, .014, .016, 32], [.024, .095, .36, 14], [.36, .37, .38, 14], [.075, .080, .085, 12]], z900: [[.040, .042, .046, 60], [.15, .155, .16, 25], [.012, .012, .014, 15]] };
 export function lak(r, k) { if (isPol(k)) return [.85, .85, .85]; const L = LAKMOTO[k] || (isBus(k) ? LAKBUS : LAK); let t = 0; for (const c of L) t += c[3]; let q = r * t; for (const c of L) if ((q -= c[3]) <= 0) return c.slice(0, 3); return L[0].slice(0, 3); }

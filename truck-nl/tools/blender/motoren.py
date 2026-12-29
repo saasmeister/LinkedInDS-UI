@@ -22,6 +22,9 @@ class Fiets:
     def w(s, P, glad=1e-6):
         """halve breedte door punten (x, z, w)"""
         return rbf([(x - s.h, z, w) for x, z, w in P], glad)
+    def v(s, P, E=()):
+        """idem, maar met scherpe vouwen"""
+        return K.vouw([(x - s.h, z, w) for x, z, w in P], E)
     def buis(s, P, r, k=0., plat=None): return buis([s.p(*q) for q in P], r, k, plat)
     def zet(s, V, mat, tri=(3000, 800, 200), col=(1, 1, 1), beide=False, **k):
         """beide: ook het spiegelbeeld"""
@@ -141,7 +144,7 @@ def rijder(F, J, S):
     F.zet(brv, STOF, S.get('trib', (4200, 1250, 330)), broek, gebied=BZ)
     # laarzen, handschoenen met vingers om de greep
     for x, (a, b, c), (d_, e_, w_) in zip(X, been, arm):
-        t2 = teen * x; hak = c + np.array([0, -.050, -.090]); v = E(t2 - hak); nz = np.array([0, -v[2], v[1]]); schacht = buis([c + (b - c) * .30, c, c + np.array([0, -.010, -.045])], [.062, .056, .054], .02); voet = buis([hak + v * .020 + nz * .030, hak + v * .12 + nz * .036, t2 - v * .03 + nz * .010, t2], [.044, .046, .038, .030], .03); laars = schacht.plus(voet, k=.035).min(Vorm(lambda P, q=hak - nz * .004, n=nz: (P - q) @ n, (-9, -9, -9), (9, 9, 9)), r=.006); F.zet(laars.ruw(.0016, .04), BLACK, (1100, 300, 80), S.get('laars', (1.1, 1.1, 1.1)))
+        t2 = teen * x; hak = c + np.array([0, -.050, -.090]); v = E(t2 - hak); nz = np.array([0, -v[2], v[1]]); schacht = buis([c + (b - c) * .30, c, c + np.array([0, -.010, -.045])], S.get('schacht', (.068, .062, .056)), .02); voet = buis([hak + v * .020 + nz * .030, hak + v * .12 + nz * .036, t2 - v * .03 + nz * .010, t2], [.044, .046, .038, .030], .03); laars = schacht.plus(voet, k=.035).min(Vorm(lambda P, q=hak - nz * .004, n=nz: (P - q) @ n, (-9, -9, -9), (9, 9, 9)), r=.006); F.zet(laars.ruw(.0016, .04), BLACK, (1100, 300, 80), S.get('laars', (1.1, 1.1, 1.1)))
         zool = Vorm(lambda P, q=hak - nz * .004, n=nz: np.abs((P - q) @ n + .006) - .008, (-9, -9, -9), (9, 9, 9)); vz = voet.dik(.004); F.zet(vz.en(zool, r=.002), RUBBER, (300, 80, 0)) if Q.fijn else None
         ga, gb = np.array(F.p(*J['greep0'])) * x, np.array(F.p(*J['greep1'])) * x; gd = E(gb - ga); g = ga + (gb - ga) * .46; ar = E(e_ - w_); up = E(np.cross(gd, np.cross(E(g - w_), gd))); bo = E(np.cross(gd, up)) * (1 if np.cross(gd, up)[2] > 0 else -1); hand = buis([w_ - E(w_ - e_) * .015, w_ + (g - w_) * .45 + bo * .018, g + bo * .032 - up * .004], [.040, .038, .030], .02).plus(buis([g + bo * .032 - gd * .030, g + bo * .032 + gd * .030], .022), k=.02)
         if Q.fijn == 2:
@@ -295,4 +298,5 @@ def _politie(F, kuip, neus, pan, kf, tank, spb):
     # zwaailicht op de mast
     m.tube([F.p(-.425, .55, .245), F.p(-.425, 1.15, .245)], .015, BLACK, 10); m.tube([F.p(-.425, .95, .245), F.p(-.425, 1.17, .245)], .022, BLACK, 10); m.cyl(.040, .055, F.p(-.425, 1.195, .245), BLACK, 'Z', 18, bevel=.006); m.lathe([(.034, 0), (.036, .02), (.033, .085), (.026, .095), (.001, .097)], F.p(-.425, 1.222, .245), BLUE, 18, 'Z', (1, 1, .6)); m.tube([F.p(-.415, .56, -.235), F.p(-.420, 1.28, -.245)], .0022, BLACK, 5)
 
-ALL = {'r1250rt': lambda: rt(False), 'pol_r1250rt': lambda: rt(True)}
+def _los(n): return getattr(__import__('motor_' + n), n)()   # modellen met een eigen bestand
+ALL = {'r1250rt': lambda: rt(False), 'pol_r1250rt': lambda: rt(True), 'z900': lambda: _los('z900'), 'r1250gs': lambda: _los('r1250gs')}

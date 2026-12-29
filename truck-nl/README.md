@@ -88,7 +88,7 @@ Deze voertuigen in het verkeer zijn opgemeten uit foto's van het echte model:
 
 - Auto's: Kia Picanto, Toyota Yaris, Toyota Yaris Cross, Toyota Corolla Touring Sports, Škoda Enyaq
 - Bestelbus: Toyota Proace
-- Motor: BMW R 1250 RT
+- Motoren: BMW R 1250 GS, BMW R 1250 RT en Kawasaki Z900
 - Politie: Škoda Enyaq en BMW R 1250 RT-P
 
 De grote bestelwagen, de bakwagen, de ambulance, de wagen van Rijkswaterstaat en de bus zijn nog algemene modellen zonder merk. Hoe vaak een model voorbijkomt, volgt de aantallen op kenteken uit de open data van de [RDW](https://opendata.rdw.nl/).

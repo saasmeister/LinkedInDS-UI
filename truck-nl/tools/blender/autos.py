@@ -9,5 +9,5 @@ ALL = {
     'enyaq': lambda: _enyaq(),
     **{n: _los(n) for n in ('picanto', 'yaris', 'corolla', 'ycross', 'proace')},
     'pol_enyaq': lambda: _enyaq(politie=True),
-    **{n: lambda n=n: _motor(n) for n in ('r1250rt', 'pol_r1250rt')},
+    **{n: lambda n=n: _motor(n) for n in ('r1250rt', 'pol_r1250rt', 'z900', 'r1250gs')},
 }

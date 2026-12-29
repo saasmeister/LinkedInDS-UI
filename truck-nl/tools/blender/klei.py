@@ -158,6 +158,18 @@ def rbf(P, glad=1e-6):
         return s
     return f
 
+def vouw(P, E=()):
+    """halve breedte als gevouwen plaat: vlakke stukken tussen de punten (y, z, w); E: paren puntnummers die een vouw moeten zijn"""
+    P = np.array(P, float); V, _, F, O, *_r = geometry.delaunay_2d_cdt([Vector(q) for q in P[:, :2]], list(E), [], 0, 1e-7); D = []
+    for f in F:
+        q = P[[O[i][0] for i in f]]; A = np.column_stack([q[:, :2], np.ones(3)])
+        if abs(np.linalg.det(A)) > 1e-9: B = np.linalg.inv(A); D.append((B, B @ q[:, 2]))
+    def f(y, z):
+        X = np.stack([y, z, np.ones_like(y)], -1); best = np.full(len(y), -1e9); w = np.zeros(len(y))
+        for B, c in D: b = (X @ B).min(1); k = b > best; best[k] = b[k]; w[k] = (X @ c)[k]
+        return w
+    return f
+
 # ---------- van vorm naar driehoeken ----------
 def _huid(V, h):
     """net langs de huid: rasterpunten bij de huid uitrekenen, per cel een punt, daarna precies op de huid schuiven"""
