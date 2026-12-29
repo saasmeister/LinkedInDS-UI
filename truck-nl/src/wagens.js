@@ -7,6 +7,7 @@ export const WAGENS = {
   corolla: { naam: 'Toyota Corolla Touring Sports', f: 2.28, b: 2.37, w: 1.79, a: 2.7, kg: 1400, H: 1.46, n: 116, sn: 1.3, haak: 1 },
   ycross: { naam: 'Toyota Yaris Cross', f: 2.10, b: 2.08, w: 1.77, a: 2.6, kg: 1210, H: 1.60, n: 47, sn: 1, haak: 1 },
   proace: { naam: 'Toyota Proace', f: 2.55, b: 2.44, w: 1.92, a: 2.2, kg: 2050, H: 1.88, n: 60, sn: 1.2, haak: 1, bus: 1 },
+  proacemax: { naam: 'Toyota Proace Max', f: 2.98, b: 3.05, w: 2.05, a: 1.9, kg: 2600, H: 2.46, n: 45, sn: 1.4, bus: 1 },   // zelfde bus als Fiat Ducato, Peugeot Boxer, Citroën Jumper en Opel Movano
   pol_enyaq: { naam: 'Škoda Enyaq politie', f: 2.27, b: 2.41, w: 1.88, a: 3.4, kg: 2380, H: 1.62, pol: 1 },
   // motoren: gewicht en hoogte zijn met berijder
   r1250rt: { naam: 'BMW R 1250 RT', f: 1.04, b: 1.18, w: .98, a: 3.9, kg: 370, H: 1.72, n: 9, sn: 1.4, moto: 1 },

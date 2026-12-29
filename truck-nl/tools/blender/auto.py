@@ -49,17 +49,20 @@ def boven(L, ver=4.):
 def cirkel(y, z, r, n=20): return Point(y, z).buffer(r, quad_segs=n)
 def boogrug(A, y, z, r, h, b):
     """reliëf in zijaanzicht: vlakke band om de wielkuip met een lichte vouw op straal r"""
-    u0 = A.V.u1 + A.V.cy
-    def f(S): w = 1 if S is A.V else -1; return (lambda u, v: h * gl((r - np.hypot((u0 - np.abs(u)) * w - y, v - z)) / b)), [LineString(shapely.get_coordinates(affinity.translate(affinity.scale(cirkel(0, 0, q, 12), w, 1, origin=(0, 0)), u0 - y * w, z).exterior)) for q in (r, r - b)]
+    def f(S): w = 1 if S is A.V else -1; u0 = S.u1 + S.cy; return (lambda u, v: h * gl((r - np.hypot((u0 - np.abs(u)) * w - y, v - z)) / b)), [LineString(shapely.get_coordinates(affinity.translate(affinity.scale(cirkel(0, 0, q, 12), w, 1, origin=(0, 0)), u0 - y * w, z).exterior)) for q in (r, r - b)]
     return f
-def wielrand(r0, r1, h, voor=(42, 127), achter=(51, 129), over=11):
-    """bestelbus: vlakke schuine band boven de wielkuip, van straal r1 (hoogte 0) naar r0 (hoogte h), met scherpe randen; loopt aan de uiteinden weg (hoeken in graden, 90 = recht boven de as)"""
+def ykaart(S, u, v):
+    """echte y van punten op vlak S (op de zijkant is dat bijna u, op de hoeken niet)"""
+    return S.P(np.column_stack([np.ravel(u), np.ravel(v)]))[:, 1].reshape(np.shape(u))
+def wielrand(r0, r1, h, voor=(42, 127), achter=(51, 129), over=11, echt=False):
+    """bestelbus: vlakke schuine band boven de wielkuip, van straal r1 (hoogte 0) naar r0 (hoogte h), met scherpe randen; loopt aan de uiteinden weg (hoeken in graden, 90 = recht boven de as). echt = ook op de ronde hoeken van de carrosserie op maat"""
     def maak(A, y):
-        u0 = A.V.u1 + A.V.cy; z = A.rw; a0, a1 = map(math.radians, voor if y > 0 else achter); o = math.radians(over)
+        z = A.rw; a0, a1 = map(math.radians, voor if y > 0 else achter); o = math.radians(over)
         def g(S):
-            w = 1 if S is A.V else -1; kf = lambda t: np.clip(np.minimum(t - a0, a1 - t) / o, 0, 1); Rf = lambda k: r0 + (r1 - r0) * np.sqrt(k)
-            def f(u, v): dy, dz = (u0 - np.abs(u)) * w - y, v - z; t = np.arctan2(dz, dy); k = np.where(dz > 0, kf(t), 0.); R = Rf(k); return h * k * np.clip((R - np.hypot(dy, dz)) / np.maximum(R - r0, 1e-6), 0, 1)
-            t = np.linspace(a0, a1, 25); lijn = lambda R: LineString(np.column_stack([u0 - (y + R * np.cos(t)) * w, z + R * np.sin(t)])); return f, [lijn(np.full(25, r0)), lijn(Rf(kf(t)))]
+            w = 1 if S is A.V else -1; u0 = S.u1 + S.cy; kf = lambda t: np.clip(np.minimum(t - a0, a1 - t) / o, 0, 1); Rf = lambda k: r0 + (r1 - r0) * np.sqrt(k)
+            Y = (lambda u, v: ykaart(S, u, v)) if echt else (lambda u, v: (u0 - np.abs(u)) * w)
+            def f(u, v): dy, dz = Y(u, v) - y, v - z; t = np.arctan2(dz, dy); k = np.where(dz > 0, kf(t), 0.); R = Rf(k); return h * k * np.clip((R - np.hypot(dy, dz)) / np.maximum(R - r0, 1e-6), 0, 1)
+            t = np.linspace(a0, a1, 25); lijn = (lambda R: LineString(S.uv(A.K.zijde(np.column_stack([y + R * np.cos(t), z + R * np.sin(t)]), None)))) if echt else (lambda R: LineString(np.column_stack([u0 - (y + R * np.cos(t)) * w, z + R * np.sin(t)]))); return f, [lijn(np.full(25, r0)), lijn(Rf(kf(t)))]
         return g
     return maak
 def kom(P, d):
@@ -68,8 +71,8 @@ def kom(P, d):
     return (lambda u, v: -d * np.maximum(0, 1 - ((u - x) / rx) ** 2 - ((v - y) / ry) ** 2) ** 1.5), [affinity.scale(P, k, k, origin=(x, y)).exterior for k in (1., .5)]
 
 class Auto:
-    def __init__(s, K, wb, rw, kern=(.45, 1.55), kap=(.45, ((-2.1, 1.1), (1.0, .8), (1.4, .6), (2.0, .5))), kernR=.45):
-        s.K, s.wb, s.rw = K, wb, rw; s.V = Band(K, kern, kernR); s.A = Band(K, kern, kernR, voor=False); s.T = Kap(K, *kap); s.D = Hoogte(K.Z); s.mi = Net(); s.re = Net(); s.m = M('body'); s.wielen = []; s.lagen = []; s.wissel = []; s.f = {'z': K.zijde, 'v': K.vooraan, 'a': K.achteraan, 'b': K.bovenop}
+    def __init__(s, K, wb, rw, kern=(.45, 1.55), kap=(.45, ((-2.1, 1.1), (1.0, .8), (1.4, .6), (2.0, .5))), kernR=.45, kerna=None, kernRa=None):
+        s.K, s.wb, s.rw = K, wb, rw; s.V = Band(K, kern, kernR); s.A = Band(K, kerna or kern, kernRa or kernR, voor=False); s.T = Kap(K, *kap); s.D = Hoogte(K.Z); s.mi = Net(); s.re = Net(); s.m = M('body'); s.wielen = []; s.lagen = []; s.wissel = []; s.f = {'z': K.zijde, 'v': K.vooraan, 'a': K.achteraan, 'b': K.bovenop}
     # ----- tekenen
     def ring(s, S, *stuk):
         """veelhoek uit stukken lijn in verschillende aanzichten: ('z', [(y, z)...]), ('v', [(x, z)...])"""
@@ -147,9 +150,9 @@ class Auto:
         for kant in (1, -1):
             g = s.om(S, 'z', affinity.translate(affinity.scale(P, kant, 1, origin=(0, 0)), y, z)); g = g if kant > 0 else affinity.scale(g, -1, 1, origin=(0, 0))
             for q in stuk(g.simplify(fijn(.0006, .002, .006))): plaat(s.mi, S, q, mat, o=d, wanden=False, stap=(.2, .2), col=col)
-    def kuip(s, y, r, x_in=.52, z=None, mat=CHASSIS):
+    def kuip(s, y, r, x_in=.52, z=None, mat=CHASSIS, laag=.20):
         """binnenkant van de wielkuip"""
-        z = s.rw if z is None else z; n = fijn(14, 9, 5); a0 = -math.asin(min(.95, (z - .20) / r)); t = np.linspace(a0, math.pi - a0, n + 1); P = np.column_stack([y + r * np.cos(t), z + r * np.sin(t)]); xb = s.K.zijde(np.column_stack([P[:, 0], np.maximum(P[:, 1], .2)]), None)[:, 0] - .012
+        z = s.rw if z is None else z; n = fijn(14, 9, 5); a0 = -math.asin(max(-.95, min(.95, (z - laag) / r))); t = np.linspace(a0, math.pi - a0, n + 1); P = np.column_stack([y + r * np.cos(t), z + r * np.sin(t)]); xb = s.K.zijde(np.column_stack([P[:, 0], np.maximum(P[:, 1], laag)]), None)[:, 0] - .012
         for g in (1, -1): s.m.grid([[(g * x_in, p[0], p[1]) for p in P], [(g * b, p[0], p[1]) for p, b in zip(P, xb)]], mat, flip=g < 0); s.m.poly([(g * x_in, *p) for p in P][::g], mat)
     def bodem(s, z=.23, y0=None, y1=None, x=.70):
         a = s.rw + .09; h = s.wb / 2; s.m.box((x * 2, 2 * h - 2 * a, .06), (0, 0, z + .03), CHASSIS); y0 = y0 or -h - .75; y1 = y1 or h + .62; s.m.box((1.04, 2 * a, .30), (0, h, z + .20), CHASSIS); s.m.box((1.04, 2 * a, .30), (0, -h, z + .20), CHASSIS); [s.m.box((min(1.30, x * 1.86), l, .05), (0, c, z + e), CHASSIS) for l, c, e in ((y1 - h - a + .02, (y1 + h + a) / 2, .045), (-h - a - y0 + .02, (y0 - h - a) / 2, .06)) if l > .05]
@@ -177,7 +180,7 @@ class Auto:
     def wisser(s, a, b, S=None, r=.007):
         """wisserblad van a naar b (bovenaanzicht) op de voorruit"""
         n = 7; P = [(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n) for i in range(n + 1)]; q = s.K.bovenop(P, None); N = np.array([0, .45, .89]); s.m.tube([tuple(p + N * .009) for p in q], r, BLACK, 4)
-    def wiel(s, y, x, w, velg, spaken, dis=None, op=(), mat=ALU, naaf=.034, schijf=.165, band=None, kleur=None, achter=BLACK, lip=.010, naafmat=None, logo=None, dik=.032, rond_=0.):
+    def wiel(s, y, x, w, velg, spaken, dis=None, op=(), mat=ALU, naaf=.034, schijf=.165, band=None, kleur=None, achter=BLACK, lip=.010, naafmat=None, logo=None, dik=.032, rond_=0., ringen=()):
         """x: buitenkant band, w: bandbreedte, velg: straal van de velg, spaken: vorm met straal 1 = velg, dis(r): hoe diep de velg ligt op relatieve straal r"""
         r = s.rw; dis = dis or (lambda q: .012 + .030 * (1 - q) ** 1.5); sg = fijn(40, 24, 14)
         for zij_ in (1, -1):
@@ -186,8 +189,8 @@ class Auto:
             m.lathe([(velg + .003, W * .86), (velg - .004, W * .90), (velg - lip, W - .010 - dis(1.)), (velg - lip - .004, W * .30), (velg - .03, -W * .5), (.05, -W * .55)], (0, 0, 0), [mat, mat, mat, achter, achter], sg, 'X', cap=False)
             if Q.fijn:
                 if schijf: m.lathe([(schijf, W * .02), (schijf, W * .10), (.075, W * .10), (.07, W * .30), (.001, W * .30)], (0, 0, 0), METAL, sg // 2, 'X', cap=False)
-                P = affinity.scale(spaken, velg - lip * .6, velg - lip * .6, origin=(0, 0)).buffer(0).simplify(fijn(.0008, .002, .01)); plaat(n, S, P, mat, diep=dik, stap=(.13, .13), col=kleur); plaat(n, S, Point(0, 0).buffer(naaf, 4), naafmat or (GLANS if mat != GLANS else ALU), o=.002, diep=.012, stap=(.2, .2))
-                for g_, m_, o_ in op: plaat(n, S, affinity.scale(g_, velg - lip * .6, velg - lip * .6, origin=(0, 0)).buffer(0).simplify(fijn(.0008, .002, .01)), m_, o=o_, diep=.012, stap=(.13, .13), wanden=Q.fijn == 2)
+                rl = [Point(0, 0).buffer(q * velg, fijn(8, 5, 3)).exterior for q in ringen]; P = affinity.scale(spaken, velg - lip * .6, velg - lip * .6, origin=(0, 0)).buffer(0).simplify(fijn(.0008, .002, .01)); plaat(n, S, P, mat, diep=dik, stap=(.13, .13), col=kleur, lijnen=rl); plaat(n, S, Point(0, 0).buffer(naaf, 4), naafmat or (GLANS if mat != GLANS else ALU), o=.002, diep=.012, stap=(.2, .2))
+                for g_, m_, o_ in op: plaat(n, S, affinity.scale(g_, velg - lip * .6, velg - lip * .6, origin=(0, 0)).buffer(0).simplify(fijn(.0008, .002, .01)), m_, o=o_, diep=.012, stap=(.13, .13), wanden=Q.fijn == 2, lijnen=rl)
                 if logo is not None and Q.fijn == 2: plaat(n, S, affinity.scale(logo, naaf * 1.5, naaf * 1.5, origin=(0, 0)), CHROME, o=.0035, diep=.001, stap=(.05, .05))
             else: m.lathe([(velg - lip, W - .012), (.001, W - .030)], (0, 0, 0), mat, sg, 'X', cap=False, col=(.55, .55, .56))
             if n.p: m.net(n)

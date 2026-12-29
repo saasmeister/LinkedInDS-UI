@@ -29,6 +29,7 @@ class Koets:
     neus [(z, y)], nk [(z, k)], np: voorkant y = neus - k*|x|^np; kont, kk, kp: achterkant idem. rv, ra: hoekstraal voor/achter [(z, r)], rd: straal bovenrand [(y, r)]"""
     def __init__(s, X, dak, bol, schuif, neus, nk, np_, kont, kk, kp, rv, ra, rd):
         s.X = X if callable(X) else Lijnen(X); s.dak, s.bol, s.sch, s.neus, s.nk, s.kont, s.kk, s.rv, s.ra, s.rd = (tab(q) for q in (dak, bol, schuif, neus, nk, kont, kk, rv, ra, rd)); s.np, s.kp = np_, kp
+        s.yv = max(1.2, max(y for _, y in neus) - 1.4); s.ya = min(-1.5, min(y for _, y in kont) + 1.5); s.zb = max(.5, max(z for _, z in dak) - 1.5)   # hier beginnen de stralen naar voren, naar achteren en omhoog (tref zoekt tot 1,6 m)
     def Z(s, x, y): return s.dak(y + s.sch(y) * x * x) - s.bol(y) * x * x
     def V(s, x, z): return s.neus(z) - s.nk(z) * np.abs(x) ** s.np
     def A(s, x, z): return s.kont(z) + s.kk(z) * np.abs(x) ** s.kp
@@ -42,7 +43,7 @@ class Koets:
             t = lo + (hi - lo) * np.clip(-fl / np.where(fh - fl == 0, 1, fh - fl), 0, 1); f = s.F(o + d * t[:, None]); b = f < 0; lo, hi = np.where(b, t, lo), np.where(b, hi, t); fl2 = np.where(b, f, np.where(kant == -1, fl / 2, fl)); fh2 = np.where(b, np.where(kant == 1, fh / 2, fh), f); fl, fh = fl2, fh2; kant = np.where(b, 1, -1)
             if np.max(np.minimum(np.abs(f), hi - lo)) < 2e-7: break
         return t
-    def bots(s, o, d, doos=((-1.1, -2.9, .05), (1.1, 2.9, 2.9)), n=240):
+    def bots(s, o, d, doos=((-1.1, -3.25, .05), (1.1, 3.25, 2.9)), n=240):
         """eerste treffer van buiten naar binnen (foto -> auto); nan als de straal mist"""
         o = np.broadcast_to(np.asarray(o, float), np.shape(d)).copy(); d = np.asarray(d, float); q = np.stack([(np.array(k) - o) / np.where(np.abs(d) < 1e-9, 1e-9, d) for k in doos]); t0, t1 = q.min(0).max(1), q.max(0).min(1); T = t0[:, None] + (t1 - t0)[:, None] * np.linspace(0, 1, n)
         f = s.F((o[:, None] + d[:, None] * T[..., None]).reshape(-1, 3)).reshape(T.shape); i = np.argmax(f < 0, axis=1); ok = (f.min(1) < 0) & (t1 > t0); k = np.arange(len(d)); lo, hi = T[k, np.maximum(i - 1, 0)], T[k, i]
@@ -51,9 +52,9 @@ class Koets:
     def zijde(s, P, stap=.03):
         """(y, z) in zijaanzicht -> punten op de rechterkant"""
         q = _dicht(P, stap); o = np.column_stack([0 * q[:, 0], q]); d = np.tile([1., 0, 0], (len(q), 1)); return o + d * s.tref(o, d)[:, None]
-    def vooraan(s, P, stap=.03, y0=1.2): q = _dicht(P, stap); o = np.column_stack([q[:, 0], np.full(len(q), y0), q[:, 1]]); d = np.tile([0, 1., 0], (len(q), 1)); return o + d * s.tref(o, d)[:, None]
-    def achteraan(s, P, stap=.03, y0=-1.5): q = _dicht(P, stap); o = np.column_stack([q[:, 0], np.full(len(q), y0), q[:, 1]]); d = np.tile([0, -1., 0], (len(q), 1)); return o + d * s.tref(o, d)[:, None]
-    def bovenop(s, P, stap=.03, z0=.5): q = _dicht(P, stap); o = np.column_stack([q, np.full(len(q), z0)]); d = np.tile([0, 0, 1.], (len(q), 1)); return o + d * s.tref(o, d)[:, None]
+    def vooraan(s, P, stap=.03, y0=None): q = _dicht(P, stap); y0 = s.yv if y0 is None else y0; o = np.column_stack([q[:, 0], np.full(len(q), y0), q[:, 1]]); d = np.tile([0, 1., 0], (len(q), 1)); return o + d * s.tref(o, d)[:, None]
+    def achteraan(s, P, stap=.03, y0=None): q = _dicht(P, stap); y0 = s.ya if y0 is None else y0; o = np.column_stack([q[:, 0], np.full(len(q), y0), q[:, 1]]); d = np.tile([0, -1., 0], (len(q), 1)); return o + d * s.tref(o, d)[:, None]
+    def bovenop(s, P, stap=.03, z0=None): q = _dicht(P, stap); z0 = s.zb if z0 is None else z0; o = np.column_stack([q, np.full(len(q), z0)]); d = np.tile([0, 0, 1.], (len(q), 1)); return o + d * s.tref(o, d)[:, None]
 def _dicht(P, stap):
     P = np.asarray(P, float)
     if not stap or len(P) < 2: return P

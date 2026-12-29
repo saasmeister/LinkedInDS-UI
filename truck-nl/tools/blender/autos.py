@@ -7,7 +7,7 @@ def _los(n):
 def _motor(n): import motoren; return motoren.ALL[n]()
 ALL = {
     'enyaq': lambda: _enyaq(),
-    **{n: _los(n) for n in ('picanto', 'yaris', 'corolla', 'ycross', 'proace')},
+    **{n: _los(n) for n in ('picanto', 'yaris', 'corolla', 'ycross', 'proace', 'proacemax')},
     'pol_enyaq': lambda: _enyaq(politie=True),
     **{n: lambda n=n: _motor(n) for n in ('r1250rt', 'pol_r1250rt', 'z900', 'r1250gs')},
 }

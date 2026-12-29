@@ -55,7 +55,8 @@ export class Werkplaats {
   /** vlak en plek op de lak onder de muis: {p, x, y} */
   _raak(e) {
     const b = this.app.cv.getBoundingClientRect(), r = this.rig.prik(this.app.beeld.cam, (e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2); if (!r) return null; const [x, y, z] = r.p, [nx, ny, nz] = r.n.map(abs);
-    if (nx > .62 || nx > nz && nx > ny) return { p: x < 0 ? 'l' : 'r', x: z + 5.32, y }; if (ny > nz * 1.6) return { p: 'd', x, y: z + 5.40 }; return r.n[2] < 0 ? { p: 'v', x: -x, y } : { p: 'a', x, y };
+    const vv = r.n[2] < 0 && (z < -4.3 || y > 2.9), va = r.n[2] > 0 && z > -3.04 && z < -2.2; /* zelfde verdeling als in sticker() in models.js */
+    if (nx > .62 || nx > nz && nx > ny || !vv && !va && ny < nz * 1.6) return { p: (nx > .3 ? r.n[0] : x) < 0 ? 'l' : 'r', x: z + 5.32, y }; if (ny > nz * 1.6) return { p: 'd', x, y: z + 5.40 }; return vv ? { p: 'v', x: -x, y } : { p: 'a', x, y };
   }
   _onder(v) { for (let i = this.p.st.length - 1; i >= 0; i--) { const q = this.p.st[i], M = this.mt?.get(q); if (!M || q.p !== v.p && !(q.b && 'lr'.includes(q.p) && 'lr'.includes(v.p))) continue; const g = (v.p === 'r' && q.b ? -1 : 1) * q.r * PI / 180, X = (v.p === 'r' ? -1 : 1) * (v.x - q.x), Y = v.p === 'd' ? v.y - q.y : q.y - v.y, c = cos(g), n = sin(g); if (abs(X * c + Y * n) < M[0] / 2 + .03 && abs(Y * c - X * n) < M[1] / 2 + .03) return i; } return -1; }
   _neer(e) { if (e.button || this.rig.cam === 'cabine') return; const v = this._raak(e); if (!v) return; const i = this._onder(v); if (i < 0) return; const q = this.p.st[i]; this.pak = { i, dx: q.x - v.x, dy: q.y - v.y }; this.groep = null; if (this.sel !== i || !this._lijst().includes(i)) { this.sel = i; const tab = q.k === 'beeld' ? 'kunst' : 'tekst'; if (this.tab !== tab) { const z = this.zi; this.tab = tab; this.ga(tab); this.zi = z; this.naar = null; } else { this._vul(); this._pas(); } } }

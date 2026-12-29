@@ -33,10 +33,10 @@ vec3 binnen(vec3 rw, float seed, float ver) {
     #if NUM_SUN_LIGHTS > 0
     uit += kl * RECIPROCAL_PI * sunLights[0].color * cloudSh(vWP) * zn * zo * .62;
     #endif
-  } else { bool achter_ = q.y < w.z + .03, raam = q.z > K.x + .01 && q.z < K.y - .06;
+  } else { bool achter_ = q.y < w.z + .03, dicht = w.z > K.z - .9 /* bestelbus: tussenwand achter de stoelen */, raam = q.z > K.x + .01 && q.z < K.y - .06;
     // stijlen: naast de achterruit, achter de zijruit en tussen de deuren
-    if (achter_ ? abs(q.x) > .60 - (q.z - K.x) * .25 || q.z > K.y - .13 : q.y < K.w && (q.y < w.z + .30 + (q.z - K.x) * .9 || abs(q.y - K.z + .21 + (q.z - K.x) * .16) < .055)) raam = false;
-    if (raam && ver < 60.) { float tr = q.y > K.z + .05 ? .74 : don; uit = textureLod(envMap, envMapRotation * rw, roughnessToMip(.30)).rgb * envMapIntensity * tr * .85; } else uit = (q.z > K.y - .06 ? vec3(.40, .39, .37) * .34 : vec3(.03) * .3) * am; }
+    if (dicht ? achter_ || q.y < w.z + .16 : achter_ ? abs(q.x) > .60 - (q.z - K.x) * .25 || q.z > K.y - .13 : q.y < K.w && (q.y < w.z + .30 + (q.z - K.x) * .9 || abs(q.y - K.z + .21 + (q.z - K.x) * .16) < .055)) raam = false;
+    if (raam && ver < 60.) { float tr = q.y > K.z + .05 ? .74 : don; uit = textureLod(envMap, envMapRotation * rw, roughnessToMip(.30)).rgb * envMapIntensity * tr * .85; } else uit = (q.z > K.y - .06 ? vec3(.40, .39, .37) * .34 : dicht && achter_ ? vec3(.17, .175, .18) * .30 : vec3(.03) * .3) * am; }
   return uit * gl; }
 #endif
 `;
