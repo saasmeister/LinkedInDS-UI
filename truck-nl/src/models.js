@@ -77,7 +77,7 @@ if (id == ${M.PAINT}) { vec3 b_ = fA.rgb; float af = 0., st = 0.;
   float me = 0.; if (kl.w > .5) { b_ = kl.rgb; af = kl.w < 1.5 ? 0. : 9.; } else if (mijn) { af = uAf.w; if (uSti > .5) { vec4 s = sticker(vP, no); b_ = b_ * (1. - s.a) + s.rgb; st = s.a; me = folie(s); } }
   if (af > 2.5 && af < 3.5) b_ = mix(b_, uAf.rgb, (1. - st) * smoothstep(.15, .85, 1. - abs(dot(n, normalize(cameraPosition - vWP)))));
 #endif
-  c = b_ * vC.rgb * vC.rgb; lak(c, af, st);
+  c = b_ * vC.rgb * vC.rgb; lak(b_, af, st); /* de soort lak volgt uit de kleur zelf, niet uit de schaduw eroverheen */
 #ifdef EIGEN
   if (me > .01) { gMetal = mix(gMetal, .95, me); gRough = mix(gRough, .27, me); gSpec = mix(gSpec, 1., me); }
 #endif

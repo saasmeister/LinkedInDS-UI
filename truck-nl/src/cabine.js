@@ -100,7 +100,7 @@ export class Cabine {
   /** M: cabine in de wereld, draai: stand van het stuur in radialen */
   zet(M, draai, lak, dr = 0, ds = 1, D = null) {
     const D_ = this.cab.geometry.userData; if (D_.buiten) this.cab.geometry.setDrawRange(0, V.uIn.value > .5 ? D_.binnen : D_.buiten); // de binnenschil steekt van buiten gezien door het dak
-    const u = this.u; u.uKM.value.copy(M); u.uLak.value.setRGB(...lak); _a.makeRotationX(this.hoek).multiply(_b.makeRotationY(draai)).setPosition(this.plek); u.uSM.value.copy(_a); u.uDe.value.set(dr, ds); if (D) { const p = this.plek, [dx, dz] = schuif(D, p.x, p.y, p.z, ds); _a.elements[12] += dx; _a.elements[14] += dz; } for (const m of this.sch) if (m) m.castShadow = !dr || ds < 1; const f = ((draai / (PI / 2)) % 4 + 4) % 4, i = floor(f) % 4, t = f - floor(f), w = [0, 0, 0, 0]; w[i] = 1 - t; w[(i + 1) % 4] += t; u.uSt.value.set(...w);
+    const u = this.u; u.uKM.value.copy(M); u.uLak.value.setRGB(...lak); _a.makeRotationX(this.hoek).multiply(_b.makeRotationY(draai)).setPosition(this.plek); u.uSM.value.copy(_a); u.uDe.value.set(dr, ds); if (D) { const p = this.plek, [dx, dz] = schuif(D, p.x, p.y, p.z, ds); _a.elements[12] += dx; _a.elements[14] += dz; } for (const m of this.sch) if (m) m.castShadow = V.uIn.value > .5 && (!dr || ds < 1); /* van buiten zou deze schaduw dwars door de deur heen op de lak vallen */ const f = ((draai / (PI / 2)) % 4 + 4) % 4, i = floor(f) % 4, t = f - floor(f), w = [0, 0, 0, 0]; w[i] = 1 - t; w[(i + 1) % 4] += t; u.uSt.value.set(...w);
     _b.multiplyMatrices(M, _a); for (const [m, X] of [[this.cab, M], [this.st, _b], [this.sch[0], M], [this.sch[1], _b]]) { if (!m) continue; m.matrix.copy(X); m.matrixWorld.copy(X); }
   }
   /** airbag uit het stuur (nu: op dit moment) of weer weg */
