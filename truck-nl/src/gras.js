@@ -10,7 +10,8 @@ import { BOMEN } from './bomen.js';
 import { GRAS as VEL } from './grasdata.js';
 import { K } from './vlak.js';
 const { hypot, round, ceil } = Math;
-const C = Object.fromEntries(VEL.map((e, i) => [e.naam, i])), GV = { uGs: { value: null }, uGsn: { value: null }, uCe: { value: VEL.map(e => new T.Vector4(...e.uv)) }, uCm: { value: VEL.map(e => new T.Vector2(e.b, e.h)) } };
+const C = Object.fromEntries(VEL.map((e, i) => [e.naam, i]));
+export const GV = { uGs: { value: null }, uGsn: { value: null }, uCe: { value: VEL.map(e => new T.Vector4(...e.uv)) }, uCm: { value: VEL.map(e => new T.Vector2(e.b, e.h)) } };
 /** het vel met alle pollen inladen */
 export async function laadGras(base, renderer, tick = () => {}) {
   const tex = async (f, srgb) => { const a = await fetch(`${base}groen/${f}`); if (!a.ok) throw new Error(`Bestand ${f} ontbreekt (${a.status})`); const t = new T.Texture(await createImageBitmap(await a.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })); t.flipY = false; t.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy()); t.minFilter = T.LinearMipmapLinearFilter; if (srgb) t.colorSpace = T.SRGBColorSpace; t.needsUpdate = true; tick(); return t; };
@@ -33,7 +34,8 @@ const KROON_F = 'varying vec2 vU; void main() { float d = length(vU); gl_FragCol
 
 // lantaarn: lichtvlek op de grond, het felst vlak naast de voet van de paal
 const LAMP_V = 'attribute vec4 iL; varying vec2 vU; void main() { vU = vec2(position.x * 2., position.y * 2. - 1.) * 3.; vec4 w = modelMatrix * vec4(iL.xyz + vec3(vU.x, 0., vU.y) * iL.w, 1.); gl_Position = projectionMatrix * viewMatrix * w; }';
-const LAMP_F = 'varying vec2 vU; void main() { float r = length(vU); gl_FragColor = vec4(0., pow(1. + r * r, -1.5) * (1. + 1.1 * min(r, 1.)) * smoothstep(3., 1.8, r), 0., 0.); }';
+// g = licht op de grond, ba = licht van opzij: wijst naar de paal en is langer naarmate het licht schuiner invalt
+const LAMP_F = 'varying vec2 vU; void main() { float r = length(vU), k = pow(1. + r * r, -1.5) * (1. + 1.1 * min(r, 1.)) * smoothstep(3., 1.8, r); gl_FragColor = vec4(0., k, vU * -k); }';
 
 export class Bodem {
   constructor(renderer) {
@@ -74,7 +76,8 @@ const KIES = /* glsl */`
     else if (s < 7.5) {
       if (wg < .7 && ho > .75) { k = int(h.z * 2.99); hg *= .75; } else if (wg < .9 && kies > 1. - .30 * smoothstep(.57, .70, pl)) { k = ${C.madelief}; hg = .9 + .4 * h2.y; } else if (kies > 1. - .11 * smoothstep(.57, .70, 1. - pl)) { k = ${C.paardenbloem}; hg = .75 + .4 * h2.y; } else k = ${C.kort1} + int(h.z * 2.99);
       if (wg > .9) br = .5; }
-    else if (s < 8.5) { float v = h21v(floor(p / 6.5)); k = ${C.struik}; keep = wg > .9 ? 1.4 : 3.4; hg = .7 + .7 * v + .3 * h2.y; br = wg > .9 ? .6 : 1.1; ti = (v < .62 ? vec3(1.) : v < .80 ? vec3(1.42, 1.22, .8) : v < .94 ? vec3(.85, 1.02, 1.15) : vec3(1.5, .62, .9)) * (.8 + .4 * h2.z); }
+    else if (s < 8.5) { vec2 pv = p + (h2.xy - .5) * 1.6; float v = h21v(floor((pv + 1.7 * sin(pv.yx * .37)) / 7.5)); // plantvakken met een rafelige rand
+      k = ${C.struik}; keep = wg > .9 ? 1.4 : 3.4; hg = .7 + .7 * v + .3 * h2.y; br = wg > .9 ? .6 : 1.1; ti = (v < .62 ? vec3(1.) : v < .80 ? vec3(1.42, 1.22, .8) : v < .97 ? vec3(.85, 1.02, 1.15) : vec3(1.55, .92, .86)) * (.8 + .4 * h2.z); }
     else { k = ${C.dor}; hg = 1.0 + .6 * h2.y; keep = 5.5; ti *= vec3(1.08, 1.06, 1.05); }`;
 const mat = u => foliage(surface({ key: 'pol', def: { THRU: 1, BLAD: 1 }, u: { ...u, ...GV }, vh: /* glsl */`attribute vec2 iC; uniform sampler2D uBod, uNoise; uniform vec4 uBo, uGr, uRi, uZog[4], uCe[${VEL.length}]; uniform vec3 uMi; uniform vec2 uCm[${VEL.length}]; varying vec4 vG; varying vec3 vTi; varying vec2 vU2;
 float h21v(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973)); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }

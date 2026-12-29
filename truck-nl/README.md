@@ -90,8 +90,11 @@ Er is nog met geen enkele partner een overeenkomst. Regel vóór een openbare la
 
 ## Wat is echt en wat niet
 
-- Echt: het wegennet (snelwegen, provinciale wegen en doorgaande wegen), wegnummers, straatnamen, wegvlakken, strepen, vangrails, gebouwen, water, bos, spoor, hoogte en de plek van de bedrijven, op schaal 1:1.
-- Benaderd: het aantal rijstroken en de strepen op wegen waar de officiële kaart ze niet heeft, het verloop van diepe tunnels, en het uiterlijk van gebouwen en bedrijfsterreinen.
+- Echt: het wegennet (snelwegen, provinciale wegen en doorgaande wegen), wegnummers, straatnamen, wegvlakken, parkeervakken, strepen, vangrails, heggen en muren die in de kaart staan, water, bos, spoor, hoogte en de plek van de bedrijven, op schaal 1:1.
+- Echt per gebouw: de plek, de vorm van muren en dak, de hoogte, het bouwjaar en het gebruik (woning, winkel, kantoor, bedrijf, school of kerk).
+- Benaderd: ramen, deuren, stenen en kleuren van gebouwen. Die kiest het spel op basis van het soort gebouw en het bouwjaar. Welke auto in een parkeervak staat, is toeval. Hoogte en soort van heggen en muren zijn geschat.
+- Ook benaderd: het aantal rijstroken en de strepen op wegen waar de officiële kaart ze niet heeft, en het verloop van diepe tunnels.
+- Verzonnen: de terreinen waar je laadt, lost, tankt en wast, met hun hallen, kantoren, pompen en vlaggen. Ze liggen bij het echte adres, maar zien er niet uit zoals het bedrijf in het echt.
 - Verzonnen: vrachtprijzen, polissen, voorwaarden en het rijgedrag van het verkeer.
 
 Van de trucks is nu de nieuwe DAF XF klaar. Andere merken volgen.
@@ -124,17 +127,19 @@ Dit controleert het wegennet, het rijgedrag van de truck, botsingen, de bedrijfs
 
 Kaart:
 
-- Wegvlakken, bermen, water, borden en lantaarnpalen: Basisregistratie Grootschalige Topografie (BGT), via [PDOK](https://www.pdok.nl/)
+- Wegvlakken, parkeervakken, heggen, muren, bermen, water, borden en lantaarnpalen: Basisregistratie Grootschalige Topografie (BGT), via [PDOK](https://www.pdok.nl/)
 - Strepen, pijlen en vangrails van de rijkswegen: Digitaal Topografisch Bestand (DTB) van Rijkswaterstaat
 - Hoogtes: Actueel Hoogtebestand Nederland (AHN4), en op grotere afstand Terrain Tiles (Mapzen, op AWS)
 - Wegennet, straatnamen en maximumsnelheden: © OpenStreetMap-bijdragers, onder de [Open Database License](https://opendatacommons.org/licenses/odbl/)
-- Gebouwen, bedrijven en landgebruik: © OpenStreetMap-bijdragers via Overture Maps, onder dezelfde licentie
+- Vorm en hoogte van gebouwen: © [3DBAG](https://docs.3dbag.nl/en/copyright/) by tudelft3d and 3DGI, onder [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). De vormen zijn voor het spel vereenvoudigd en samengevoegd.
+- Bouwjaar en gebruik van gebouwen: Basisregistratie Adressen en Gebouwen (BAG) van het Kadaster, via [PDOK](https://www.pdok.nl/)
+- Bedrijven en landgebruik: © OpenStreetMap-bijdragers via Overture Maps, onder de Open Database License
 
 De luchtfoto's van PDOK zijn alleen gebruikt om de wegen te controleren. Ze zitten niet in het spel.
 
 Beeld:
 
-- Luchten, asfalt, stenen, leer, bladeren, boomschors, gras, bloemen en andere materialen: scans en foto's van [ambientCG](https://ambientcg.com/) en [Poly Haven](https://polyhaven.com/), vrij te gebruiken onder [CC0 1.0](https://docs.ambientcg.com/license/)
+- Luchten, asfalt, baksteen, dakpannen, leer, bladeren, boomschors, gras, bloemen en andere materialen: scans en foto's van [ambientCG](https://ambientcg.com/) en [Poly Haven](https://polyhaven.com/), vrij te gebruiken onder [CC0 1.0](https://docs.ambientcg.com/license/)
 - De DAF XF, de auto's en de motoren zijn zelf gemodelleerd en opgemeten uit foto's van de fabrikanten en uit nieuwsfoto's. De foto's zelf zitten niet in het spel.
 - Lettertypen: Overpass, Overpass Mono en Michroma, onder de SIL Open Font License. Voor teksten op de truck ook Alfa Slab One, Anton, Great Vibes, Kaushan Script, Pacifico, Racing Sans One, Rye en UnifrakturCook, onder dezelfde licentie (`public/assets/letters/OFL.txt`)
 - Schilderijen voor de airbrush, vrij van auteursrecht volgens de musea:

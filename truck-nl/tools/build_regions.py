@@ -1,4 +1,5 @@
-"""Landschap per 10x10 km: water, bos, akkers, bebouwing, bomen, lantaarns, windmolens, masten, geluidsschermen.
+"""Landschap per 10x10 km: water, bos, akkers, bebouwde kom, bomen, lantaarns, windmolens, masten, geluidsschermen.
+De gebouwen zelf komen uit tools/panden.
 Stap 1 (parallel): elke bron filteren op afstand tot de weg en naar RD omzetten. Stap 2 (parallel): per regio inpakken."""
 from common import *
 import sys, json, gzip, time, struct, collections, pickle
@@ -132,36 +133,6 @@ def small():
         if D('dist', c[:, 0], c[:, 1]).min() < 1500: L.append((23, 0, c))
     save('lines', L); log('lijnen', collections.Counter(l[0] for l in L))
 
-BT = {'house': 1, 'detached': 1, 'terrace': 1, 'residential': 1, 'semidetached_house': 1, 'bungalow': 1, 'houseboat': 0, 'static_caravan': 0, 'apartments': 2, 'dormitory': 2, 'hotel': 2, 'industrial': 3, 'warehouse': 3, 'manufacture': 3, 'factory': 3, 'hangar': 3, 'office': 4, 'commercial': 4, 'government': 4, 'retail': 5, 'supermarket': 5, 'kiosk': 5,
-      'farm': 6, 'farm_auxiliary': 6, 'barn': 6, 'stable': 6, 'cowshed': 6, 'sty': 6, 'greenhouse': 7, 'glasshouse': 7, 'church': 8, 'chapel': 8, 'cathedral': 8, 'shed': 9, 'garage': 9, 'garages': 9, 'hut': 9, 'carport': 0, 'roof': 0, 'bridge_structure': 0,
-      'school': 10, 'hospital': 10, 'university': 10, 'college': 10, 'kindergarten': 10, 'civic': 10, 'public': 10, 'sports_hall': 10, 'sports_centre': 10, 'fire_station': 10, 'train_station': 10, 'parking': 11, 'transportation': 0, 'bunker': 0}
-def bld(a):
-    f, rg = a; t = pq.ParquetFile(f).read_row_group(rg); raw = shapely.from_wkb(np.array(t['geometry'].to_pylist(), dtype=object)); b = shapely.bounds(raw)
-    from common import _t
-    x, y = _t.transform((b[:, 0] + b[:, 2]) / 2, (b[:, 1] + b[:, 3]) / 2); w = (b[:, 2] - b[:, 0]) * 68500; h = (b[:, 3] - b[:, 1]) * 111200; ar = w * h
-    d = D('dist', x, y) - np.maximum(w, h) / 2; dm = D('dmw', x, y) - np.maximum(w, h) / 2
-    hh = np.array([v or 0 for v in t['height'].to_pylist()]); fl = np.array([v or 0 for v in t['num_floors'].to_pylist()])
-    tall = np.maximum(hh, fl * 3)
-    lim = np.select([(ar > 9000) | (tall > 40), (ar > 2500) | (tall > 20), ar > 500, ar > 120], [1500, 800, 260, 120], 0)
-    lim = np.where((dm < 500) & (ar > 120), np.maximum(lim, 260), lim)
-    k = np.nonzero(d < lim)[0]
-    if not len(k): return None
-    ty = np.array([BT.get(c, 12) if c else 12 for c in t['class'].take(k).to_pylist()], 'u1'); g = rd(raw[k]); hh = tall[k]; ok = (ty > 0) & (shapely.area(g) > 45); g, ty, hh = g[ok], ty[ok], hh[ok]
-    ok = off_road(g, 1.); g, ty, hh = g[ok], ty[ok], hh[ok]
-    if not len(g): return None
-    o = shapely.oriented_envelope(g); good = shapely.get_type_id(o) == 3; g, ty, hh, o = g[good], ty[good], hh[good], o[good]
-    c = shapely.get_coordinates(o).reshape(-1, 5, 2); e1, e2 = c[:, 1] - c[:, 0], c[:, 2] - c[:, 1]; w, dp = np.hypot(*e1.T), np.hypot(*e2.T); th = np.arctan2(e1[:, 1], e1[:, 0]); s = w < dp
-    w, dp, th = np.where(s, dp, w), np.where(s, w, dp), np.where(s, th + np.pi / 2, th) % np.pi; A = shapely.area(g); fill = A / (w * dp)
-    un = ty == 12; ty[un & (A < 230)] = 1; ty[un & (A >= 230) & (A < 700)] = 5; ty[un & (A >= 700)] = 3; ty[un & (A >= 230) & (hh > 13)] = 2
-    ce = shapely.get_coordinates(shapely.centroid(o)); pr = (fill < .8) & (A > 350); ring = {int(i): shapely.get_coordinates(shapely.get_exterior_ring(shapely.simplify(g[i], 1.2)))[:-1] for i in np.nonzero(pr)[0] if shapely.get_type_id(g[i]) == 3}
-    ip = np.zeros(len(g), bool); ip[list(ring)] = True
-    # te lege omhullende van kleine panden iets krimpen
-    k2 = np.where(~ip, np.sqrt(np.clip(fill, .6, 1)), 1)
-    return np.column_stack([ce, w * k2, dp * k2, th, hh, ty])[~ip].astype('f4'), [(int(ty[i]), float(hh[i]), r) for i, r in ring.items() if len(r) > 3]
-def bld_all(part):
-    fs = [(os.path.join(SRC, f'allb{k}.parquet'), r) for k in range(4) for r in range(pq.ParquetFile(os.path.join(SRC, f'allb{k}.parquet')).num_row_groups)]
-    return fs[part[0]::part[1]]
-
 def enc(rings):
     n = np.array([len(r) for r in rings], '<u2'); a = np.concatenate(rings) if len(rings) else np.zeros((0, 2)); first = np.concatenate([[0], np.cumsum(n.astype(int))[:-1]]).astype(int) if len(n) else []
     q = np.round(a / U).astype('i8'); d = np.vstack([[0, 0], np.diff(q, axis=0)]) if len(q) else q
@@ -174,7 +145,6 @@ def init():
         for dim, (ty, g) in p.items(): W[n, dim] = (ty, g, shapely.STRtree(g))
     L = pickle.load(open(f'{TMP}/lines.pkl', 'rb'))[0]; W['L'] = (L, np.array([[*l[2].min(0), *l[2].max(0), *l[2].mean(0)] for l in L]))
     W['trees'] = pickle.load(open(f'{TMP}/trees.pkl', 'rb')); W['lamps'] = pickle.load(open(f'{TMP}/lamps.pkl', 'rb'))[0]; W['points'] = pickle.load(open(f'{TMP}/points.pkl', 'rb'))[0]
-    b = pickle.load(open(f'{TMP}/bld.pkl', 'rb')); W['B'], W['PR'] = b; W['PRc'] = np.array([p[2].mean(0) for p in W['PR']])
 def region(a):
     rx, ry = a; x0, y0 = X0 + rx * RS, Y0 + ry * RS; bx = (x0 - 60, y0 - 60, x0 + RS + 60, y0 + RS + 60); o = np.array([x0 - OFF, y0 - OFF]); box = shapely.box(*bx)
     pt, pr, rings = [], [], []; lt, lw, lines = [], [], []
@@ -201,21 +171,18 @@ def region(a):
         for q in shapely.get_parts(shapely.clip_by_rect(shapely.LineString(c), *bx)):
             if q.geom_type == 'LineString' and q.length > 2: lt.append(t); lw.append(w); lines.append(shapely.get_coordinates(q) - o)
     def inside(c): return (c[:, 0] >= x0) & (c[:, 0] < x0 + RS) & (c[:, 1] >= y0) & (c[:, 1] < y0 + RS)
-    b = W['B'][inside(W['B'])]; b = b[np.lexsort((b[:, 0] // 1000, b[:, 1] // 1000))]; pk = [W['PR'][i] for i in np.nonzero(inside(W['PRc']))[0]] if len(W['PR']) else []
     tc, tk = W['trees']; m = inside(tc); tc, tk = tc[m], tk[m]; lc = W['lamps'][inside(W['lamps'])]; p = W['points'][inside(W['points'][:, 1:3])]
-    if not (len(pt) or len(b)): return a, 0, 0
+    if not len(pt): return a, 0
     u = lambda v: np.round(v / U).astype('<u2').tobytes()
-    n1, ax, ay = enc(rings); n2, bx_, by_ = enc(lines); n3, cx, cy = enc([q[2] - o for q in pk])
-    head = np.array([0x4e4c5231, len(pt), len(n1), len(ax), len(n2), len(bx_), len(b), len(n3), len(cx), len(tc), len(lc), len(p)], '<u4')
+    n1, ax, ay = enc(rings); n2, bx_, by_ = enc(lines)
+    head = np.array([0x4e4c5232, len(pt), len(n1), len(ax), len(n2), len(bx_), len(tc), len(lc), len(p)], '<u4')
     out = b''.join([head.tobytes(),
         np.array(pr, '<u2').tobytes(), n1.tobytes(), ax.tobytes(), ay.tobytes(), n2.tobytes(), bx_.tobytes(), by_.tobytes(),
-        u(b[:, 0] - o[0]), u(b[:, 1] - o[1]), np.round(b[:, 2] * 10).clip(0, 65535).astype('<u2').tobytes(), np.round(b[:, 3] * 10).clip(0, 65535).astype('<u2').tobytes(),
-        n3.tobytes(), cx.tobytes(), cy.tobytes(), u(tc[:, 0] - o[0]), u(tc[:, 1] - o[1]), u(lc[:, 0] - o[0]), u(lc[:, 1] - o[1]), u(p[:, 1] - o[0]), u(p[:, 2] - o[1]),
+        u(tc[:, 0] - o[0]), u(tc[:, 1] - o[1]), u(lc[:, 0] - o[0]), u(lc[:, 1] - o[1]), u(p[:, 1] - o[0]), u(p[:, 2] - o[1]),
         np.array(pt, 'u1').tobytes(), np.array(lt, 'u1').tobytes(), np.array(lw, 'u1').tobytes(),
-        (np.round(b[:, 4] / np.pi * 256).astype(int) & 255).astype('u1').tobytes(), np.round(b[:, 5] * 2).clip(0, 255).astype('u1').tobytes(), b[:, 6].astype('u1').tobytes(),
-        np.array([q[0] for q in pk], 'u1').tobytes(), np.array([min(255, round(q[1] * 2)) for q in pk], 'u1').tobytes(), tk.astype('u1').tobytes(),
+        tk.astype('u1').tobytes(),
         p[:, 0].astype('u1').tobytes(), np.round(p[:, 3]).clip(0, 255).astype('u1').tobytes(), np.round(p[:, 4] * 2).clip(0, 255).astype('u1').tobytes()])
-    z = gzip.compress(out, 9); open(f'{OUT}/r/{rx}_{ry}.bin', 'wb').write(z); return a, len(z), len(b)
+    z = gzip.compress(out, 9); open(f'{OUT}/r/{rx}_{ry}.bin', 'wb').write(z); return a, len(z)
 
 if __name__ == '__main__':
     step = sys.argv[1]
@@ -224,19 +191,10 @@ if __name__ == '__main__':
     elif step == 'land': polys('land', LAND, minfar=6000, minnear=350, near=500, far=2600, split=True)
     elif step == 'use': polys('use', USE, minfar=5000, minnear=500, near=500, far=2200, simp=2.)
     elif step == 'small': small()
-    elif step == 'bld':
-        part = (int(sys.argv[2]), int(sys.argv[3])); jobs = bld_all(part); A, R = [], []
-        with Pool(3, maxtasksperchild=2) as p:
-            for i, r in enumerate(p.imap_unordered(bld, jobs)):
-                if r is not None: A.append(r[0]); R += r[1]
-        pickle.dump((np.concatenate(A), R), open(f'{TMP}/bld_{part[0]}.pkl', 'wb')); log('gebouwen', part, len(jobs), 'groepen', sum(map(len, A)), 'dozen', len(R), 'grondvlakken')
     elif step == 'pack':
-        if not os.path.exists(f'{TMP}/bld.pkl') or len(sys.argv) > 2:
-            fs = sorted(f for f in os.listdir(TMP) if f.startswith('bld_')); q = [pickle.load(open(f'{TMP}/{f}', 'rb')) for f in fs]
-            pickle.dump((np.concatenate([a for a, _ in q]), sum((b for _, b in q), [])), open(f'{TMP}/bld.pkl', 'wb'))
         P = graph()[0]; cells = sorted({(int(a), int(b)) for a, b in ((P - (X0, Y0)) // RS)}); cells = sorted({(a + i, b + j) for a, b in cells for i in (-1, 0, 1) for j in (-1, 0, 1) if a + i >= 0 and b + j >= 0})
-        init(); log('regio\'s', len(cells)); idx = []; tot = nb = 0
+        init(); log('regio\'s', len(cells)); idx = []; tot = 0
         with Pool(4) as p:
-            for a, s, n in p.imap_unordered(region, cells, chunksize=4):
-                if s: idx.append(f'{a[0]}_{a[1]}'); tot += s; nb += n
-        json.dump(sorted(idx), open(f'{OUT}/regions.json', 'w')); log('klaar', len(idx), 'regio\'s', round(tot / 1e6, 1), 'MB', nb, 'gebouwen')
+            for a, s in p.imap_unordered(region, cells, chunksize=4):
+                if s: idx.append(f'{a[0]}_{a[1]}'); tot += s
+        json.dump(sorted(idx), open(f'{OUT}/regions.json', 'w')); log('klaar', len(idx), 'regio\'s', round(tot / 1e6, 1), 'MB')

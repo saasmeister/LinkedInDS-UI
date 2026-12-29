@@ -89,7 +89,7 @@ export class Hoogte {
   z(x, y, weg = false) {
     let z = this._z(x, y, weg); if (this.erf.length) for (const b of this.erf) {
       const dx = x - b.x, dy = y - b.y, u = dx * b.tx + dy * b.ty, v = dx * b.rx + dy * b.ry, [u0, u1, v0, v1] = b.yard, du = max(u0 - u, u - u1), dv = max(v0 - v, v - v1); if (du > 7 || dv > 7) continue; const h = b.z + b.su * clamp(u, u0, u1) - .03, d = max(du, dv);
-      if (d < 0) { if (this.ov > .3) z = min(z, h - .3 * min(1, -d * 4)); } else { const w = this.ov < 9 && v < v0 ? d / (d + max(0, this.ov - .4) + 1e-6) : glad(0, 7, hypot(max(0, du), max(0, dv))); z = h + (z - h) * w; }
+      if (d < 0) { if (this.ov > .3) z = min(z, h - .6 * min(1, -d * 2)); } else { const w = this.ov < 9 && v < v0 ? d / (d + max(0, this.ov - .4) + 1e-6) : glad(0, 7, hypot(max(0, du), max(0, dv))); z = h + (z - h) * w; }
     } return z;
   }
   _z(x, y, weg) {
@@ -117,13 +117,15 @@ export class Hoogte {
 
 // ---------- driehoeken ----------
 const M = 100000;
+/** draairichting van een vierhoek: 1 = tegen de klok in */
+const draai = Q => Math.sign((Q[1][0] - Q[0][0]) * (Q[2][1] - Q[1][1]) - (Q[1][1] - Q[0][1]) * (Q[2][0] - Q[1][0]));
 /** v = inhoud van een vak (lees), H = Hoogte, F = veld. Geeft het net waar beeld en wielen allebei op rusten */
 export function net(v, H, F, X0, Y0, lod = 0) {
-  const x = [], y = [], z = [], A = v?.A, E = []; const punt = (a, b, h) => { x.push(a); y.push(b); z.push(h ?? H.z(X0 + a / 100, Y0 + b / 100)); return x.length - 1; };
+  const x = [], y = [], z = [], A = v?.A, E = [], erf = H.erf.map(b => { const [u0, u1, v0, v1] = b.yard; return [[u0, v0], [u1, v0], [u1, v1], [u0, v1]].map(([u, w]) => [(b.x + b.tx * u + b.rx * w - X0) * 100, (b.y + b.ty * u + b.ry * w - Y0) * 100]); }).filter(Q => Q.some(q => q[0] > 0 && q[1] > 0 && q[0] < M && q[1] < M)); const punt = (a, b, h) => { x.push(a); y.push(b); z.push(h ?? H.z(X0 + a / 100, Y0 + b / 100)); return x.length - 1; };
   if (A && !lod) {
     for (let i = 0; i < A.nn; i++) punt(clamp(A.x[i] * 2, 0, M), clamp(A.y[i] * 2, 0, M)); let k = 0;
     // lange rechte randen extra punten geven waar de weg of de grond bol of hol loopt
-    const rand = (a, b, l, r) => { const L = hypot(x[a] - x[b], y[a] - y[b]); if (L > 700) { const p = Math.round((x[a] + x[b]) / 2), q = Math.round((y[a] + y[b]) / 2), h = H.z(X0 + p / 100, Y0 + q / 100); if (L > 3600 || abs(h - (z[a] + z[b]) / 2) > .015) { const m = punt(p, q, h); rand(a, m, l, r); rand(m, b, l, r); return; } } E.push(a, b, l, r); };
+    const rand = (a, b, l, r) => { const L = hypot(x[a] - x[b], y[a] - y[b]); for (const Q of erf) for (let i = 0; i < 4; i++) { const [px, py] = Q[i], [qx, qy] = Q[(i + 1) % 4], dx = x[b] - x[a], dy = y[b] - y[a], ex = qx - px, ey = qy - py, D = dx * ey - dy * ex; if (abs(D) < 1) continue; const f = ((px - x[a]) * ey - (py - y[a]) * ex) / D, g = ((px - x[a]) * dy - (py - y[a]) * dx) / D; if (f * L < 12 || (1 - f) * L < 12 || g <= 0 || g >= 1) continue; const m = punt(Math.round(x[a] + dx * f), Math.round(y[a] + dy * f)); rand(a, m, l, r); rand(m, b, l, r); return; } if (L > 700) { const p = Math.round((x[a] + x[b]) / 2), q = Math.round((y[a] + y[b]) / 2), h = H.z(X0 + p / 100, Y0 + q / 100); if (L > 3600 || abs(h - (z[a] + z[b]) / 2) > .015) { const m = punt(p, q, h); rand(a, m, l, r); rand(m, b, l, r); return; } } E.push(a, b, l, r); };
     for (let i = 0; i < A.n; i++) { const l = A.l[i] === 255 ? K.buiten : A.l[i] || K.gras, r = A.r[i] === 255 ? K.buiten : A.r[i] || K.gras; let p = A.a[i], X = A.x[p] * 2, Y = A.y[p] * 2; for (let j = 0; j < A.c[i]; j++, k++) { X += A.dx[k] * 2; Y += A.dy[k] * 2; const q = punt(clamp(X, 0, M), clamp(Y, 0, M)); if (l !== r) rand(p, q, l, r); p = q; } if (l !== r) rand(p, A.b[i], l, r); }
   }
   // maaiveld: grof waar het vlak is, fijn waar het hobbelt
@@ -132,12 +134,16 @@ export function net(v, H, F, X0, Y0, lod = 0) {
     const rnd = i === 0 || j === 0 || i === 100 || j === 100; let ja = i % n === 0 && j % n === 0 || rnd && (!lod || i % 5 === 0 && j % 5 === 0); if (!ja && (!lod || i % 2 === 0 && j % 2 === 0)) { const a = min(floor(i / n) * n, 100 - n), b = min(floor(j / n) * n, 100 - n), f = (i - a) / n, g = (j - b) / n, p = b * 101 + a; ja = abs(hz[k] - ((hz[p] * (1 - f) + hz[p + n] * f) * (1 - g) + (hz[p + n * 101] * (1 - f) + hz[p + n * 102] * f) * g)) > gr; }
     if (ja) punt(i * 1000, j * 1000, hz[k]);
   }
+  // rand van elk bedrijfsterrein: om de paar meter een punt, dan steekt de grond ernaast nergens door de bestrating
+  for (const Q of erf) for (let i = 0; i < 4; i++) { const [px, py] = Q[i], [qx, qy] = Q[(i + 1) % 4], n = Math.ceil(hypot(qx - px, qy - py) / (lod ? 800 : 200)); for (let j = 0; j < n; j++) { const a = Math.round(px + (qx - px) * j / n), b = Math.round(py + (qy - py) * j / n); if (a > 0 && b > 0 && a < M && b < M) punt(a, b); } }
   // voet van het talud en, op afstand, de rand van het asfalt
   const B = H.B; for (let b = 0; b < B.length; b += BS) { if (B[b + 13]) continue; const l = B[b + 4], m = max(1, Math.round(l / (lod ? 40 : 14))); for (let i = 0; i < m; i++) { const u = (i + .5) / m, s = u * l, lo = B[b + 9] + (B[b + 10] - B[b + 9]) * u, hi = B[b + 11] + (B[b + 12] - B[b + 11]) * u; for (const t of lod ? [lo, hi, lo - 5, hi + 5] : B[b + 14] ? [lo - .7, hi + .7] : [lo - 1.6, hi + 1.6, lo - 4, hi + 4]) { const px = B[b] + B[b + 2] * s + B[b + 3] * t - X0, py = B[b + 1] + B[b + 3] * s - B[b + 2] * t - Y0; if (px <= .5 || py <= .5 || px >= 999.5 || py >= 999.5) continue; const h = H.z(X0 + px, Y0 + py); if (!lod && !B[b + 14] && (H.ov < abs(t > 0 ? t - hi : lo - t) - .3 || abs(h - F0(F, px, py)) < .10 && abs(H.zr - h) < .10)) continue; punt(Math.round(px * 100), Math.round(py * 100), lod && H.ov < .5 ? h - .45 : h); } } }
   const W = v?.W, w0 = x.length; if (W && !lod) for (let i = 0; i < W.n; i++) punt(clamp(W.x[i] * 2, 1, M - 1), clamp(W.y[i] * 2, 1, M - 1), W.z[i] * .05);
-  const bouw = () => { const c = new CDT(x, y, M); for (let i = 0; i < E.length; i += 4) c.rand(E[i], E[i + 1], E[i + 2], E[i + 3]); const S = lod || !A ? new Uint8Array(c.nt).fill(K.buiten) : c.soorten(); if (!lod && A) dicht({ c, S }); const Z = new Float32Array(c.nv); for (let i = 0; i < x.length; i++) if (c.id[i] === i) Z[i] = z[i]; const hk = [[0, 0], [M, 0], [M, M], [0, M]]; for (let i = 0; i < 4; i++) Z[c.n + i] = H.z(X0 + hk[i][0] / 100, Y0 + hk[i][1] / 100); const N = { c, S, Z, Zs: Z, n: x.length, O: null }; if (!lod && A) hoogtes(N, H, X0, Y0); return N; };
+  const bouw = () => { const c = new CDT(x, y, M); for (let i = 0; i < E.length; i += 4) c.rand(E[i], E[i + 1], E[i + 2], E[i + 3]); const S = lod || !A ? new Uint8Array(c.nt).fill(K.buiten) : c.soorten(); if (!lod && A) dicht({ c, S }); if (erf.length) terrein({ c, S }); const Z = new Float32Array(c.nv); for (let i = 0; i < x.length; i++) if (c.id[i] === i) Z[i] = z[i]; const hk = [[0, 0], [M, 0], [M, M], [0, M]]; for (let i = 0; i < 4; i++) Z[c.n + i] = H.z(X0 + hk[i][0] / 100, Y0 + hk[i][1] / 100); const N = { c, S, Z, Zs: Z, n: x.length, O: null }; if (!lod && A) hoogtes(N, H, X0, Y0); return N; };
   // een gat in de kaart (tunnel eronder) waar volgens het wegennet gewoon een weg ligt: asfalt
   const dicht = N => { const { c, S } = N; for (let q = 0; q < c.nt; q++) if (S[q] === K.gat) { const a = c.v[3 * q], b = c.v[3 * q + 1], d = c.v[3 * q + 2]; if (H.grondweg(X0 + (c.X[a] + c.X[b] + c.X[d]) / 300, Y0 + (c.Y[a] + c.Y[b] + c.Y[d]) / 300)) S[q] = K.asfalt; } };
+  // onder een bedrijfsterrein groeit niets
+  const terrein = ({ c, S }) => { for (let q = 0; q < c.nt; q++) { if (S[q] === K.terrein || S[q] === K.gat) continue; const a = c.v[3 * q], b = c.v[3 * q + 1], d = c.v[3 * q + 2], mx = (c.X[a] + c.X[b] + c.X[d]) / 3, my = (c.Y[a] + c.Y[b] + c.Y[d]) / 3; if (erf.some(Q => Q.every(([px, py], i) => { const [qx, qy] = Q[(i + 1) % 4]; return ((qx - px) * (my - py) - (qy - py) * (mx - px)) * draai(Q) > 0; })) && !H.grondweg(X0 + mx / 100, Y0 + my / 100)) S[q] = K.terrein; } };
   const klaar = () => { const N = bouw(); if (!lod && A) { verhard(N, H, X0, Y0); water(N, W, w0); } hoogte(N); return N; };
   let N = klaar(); if (!lod) for (let ronde = 0; ronde < 4; ronde++) { const nw = naast(N, H, X0, Y0, ronde); if (!nw.length) break; for (let i = 0; i < nw.length; i += 3) { x.push(nw[i]); y.push(nw[i + 1]); z.push(nw[i + 2]); } N = klaar(); } return N;
 }

@@ -1,8 +1,10 @@
 // Laadt Nederland in blokken van 1 km rond de truck. Dichtbij alle details, verder weg een eenvoudige versie.
 // Het nulpunt schuift mee, zodat de grafische kaart nooit met grote getallen hoeft te rekenen.
 import * as T from 'three';
-import { solidMat, houseMat, prismMat, houseDepth, houseGeo, signMat, wireMat, rotorGeo, rotorMat, surface, U } from './materials.js';
+import { solidMat, glasMat, signMat, wireMat, rotorGeo, rotorMat, surface, U } from './materials.js';
 import { grondMat, landMat, waterMat, roadMat, streepMat, BASIS } from './grondmat.js';
+import { gevelMat } from './gevel.js';
+import { haagGeo, haagKernMat, haagBladMat } from './haagmat.js';
 import { Vloer } from './vlak.js';
 import { Trees, farTreeGeo } from './trees.js';
 import { Bodem, Gras } from './gras.js';
@@ -10,10 +12,13 @@ import { Bodem, Gras } from './gras.js';
 const KM = 1000, key = (x, y) => x * 4096 + y;
 const at = (a, n, norm = false) => new T.BufferAttribute(a, n, norm);
 
+/** gevels en daken: elke hoek van een muurvak weet welke opening erin zit */
+const gevelGeo = s => { const g = new T.BufferGeometry(); for (const [n, a, k, norm] of [['position', s.pos, 3], ['normal', s.nor, 4, true], ['u', s.u, 2], ['op', s.op, 4], ['rp', s.rp, 2], ['st', s.st, 4], ['kl', s.kl, 4, true]]) g.setAttribute(n, at(a, k, norm)); g.setIndex(at(s.idx, 1)); return g; };
+
 export class World {
   constructor({ renderer, scene, base, q, firm, graph, overview, onCams }) {
     Object.assign(this, { r: renderer, scene, base, q, g: graph, ov: overview }); this.o = { x: 0, y: 0 }; this.ch = new Map(); this.job = new Map(); this.wait = new Set(); this.inbox = []; this.id = 0; this.shiftCb = []; this.dirty = true; this.pool = { land: [], water: [], sign: [] }; this.none = new Set(); this.w = [];
-    this.m = { grond: grondMat(), meer: waterMat(false), road: roadMat(), streep: streepMat(), solid: solidMat(BASIS), house: houseMat(), prism: prismMat(), wire: wireMat(), rotor: rotorMat() }; this.hd = houseDepth(); this.hg = houseGeo(); this.rg = rotorGeo(); this.trees = new Trees(renderer, scene, q); this.gras = new Gras(scene, q); this.bodem = new Bodem(renderer); this.bodem.gras = this.gras.aan;
+    this.m = { grond: grondMat(), meer: waterMat(false), road: roadMat(), streep: streepMat(), solid: solidMat(BASIS), glas: glasMat(), gevel: gevelMat(), haag: haagKernMat(), haagblad: haagBladMat(), wire: wireMat(), rotor: rotorMat() }; this.rg = rotorGeo(); this.trees = new Trees(renderer, scene, q); this.gras = new Gras(scene, q); this.bodem = new Bodem(renderer); this.bodem.gras = this.gras.aan;
     this.ready = Promise.all([0, 1].map(i => new Promise((ok, no) => { const w = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }); this.w.push(w); w.busy = 0; w.onerror = e => no(new Error('Wereldbouwer start niet: ' + (e.message || 'onbekende fout'))); w.onmessage = ({ data: d }) => { if (d.t === 'ready') { if (d.cams) onCams?.(d.cams, d.traj); ok(); } else if (d.t === 'err' && !d.id) no(new Error(d.m)); else this._got(w, d); }; w.postMessage({ t: 'init', base, firm, cams: i === 0 }); })));
     this.far = this._far();
   }
@@ -33,6 +38,8 @@ export class World {
     if ((this.tick = (this.tick || 0) + 1) % 6 === 1 || instant) { const need = [], cx0 = Math.floor(x / KM), cy0 = Math.floor(y / KM), n = Math.ceil(R1 / KM); for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) { const cx = cx0 + i, cy = cy0 + j, k = key(cx, cy), d = Math.min(dist(cx, cy, x, y), dist(cx, cy, px, py)); if (d > R1 || this.none.has(k)) continue; const c = this.ch.get(k), lod = d < R0 ? 0 : c && c.lod === 0 && d < R0 + 350 ? 0 : 1; if (c && c.lod === lod && !c.old) continue; if (this.wait.has(k)) continue; need.push({ cx, cy, lod, d: d + (c ? 700 : 0) - (lod ? 0 : 900) }); }
       need.sort((a, b) => a.d - b.d); this.need = need.length; for (const q of need) { const w = this.w[0].busy <= this.w[1].busy ? this.w[0] : this.w[1]; if (w.busy > (instant ? 3 : 1)) break; w.busy++; const id = ++this.id; this.job.set(id, q); this.wait.add(key(q.cx, q.cy)); w.postMessage({ t: 'chunk', id, cx: q.cx, cy: q.cy, lod: q.lod }); }
       for (const [k, c] of this.ch) if (dist(c.cx, c.cy, x, y) > R1 + 900) { this._drop(c); this.ch.delete(k); } }
+    // goten, pijpen en schoorstenen alleen dichtbij tekenen
+    if (this.tick % 10 === 1 || instant) { const X = this.sx(x), Z = this.sz(y); for (const c of this.ch.values()) for (const [L, R] of [[c.klein, this.q.klein], [c.blad, this.q.klein * .4]]) if (L) for (const m of L) { const b = m.geometry.boundingSphere; m.visible = Math.hypot(b.center.x + c.ox - X, b.center.z + c.oz - Z) - b.radius < R; } }
     this.trees.update(camS, this._near(), this.dirty); this.bodem.update(camS, this.gras.vx, this.gras.vz, this.dirty); this.dirty = false; if ((this.far.t += 1) > 40 && Math.hypot(x - this.far.x, y - this.far.y) > 2500 || this.far.t > 1e8) this._farUpdate(x, y);
   }
   /** hoogte en soort van de grond (RD, meters) uit het geladen net; null als dat stuk er niet is */
@@ -55,16 +62,20 @@ export class World {
     if (o.road) this._mesh(c, B.road = net(o.road, [['r', o.road.r, 4], ['q', o.road.q, 4], ['c', o.road.c, 4]]), this.m.road, { ro: 5 });
     if (o.streep) { const m = this._mesh(c, net(o.streep, [['o', o.streep.o, 4, true], ['u', o.streep.u, 4], ['d', o.streep.d, 2]]), this.m.streep, { ro: -5 }); m.receiveShadow = true; }
     if (o.vloer) c.vloer = new Vloer(o.vloer);
-    if (o.solid?.pos?.length) { const g = new T.BufferGeometry(), s = o.solid; g.setAttribute('position', at(s.pos, 3)); g.setAttribute('normal', at(s.nor, 4, true)); g.setAttribute('col', at(s.col, 4, true)); g.setAttribute('m', at(s.m, 1)); g.setIndex(at(s.idx, 1)); this._mesh(c, g, this.m.solid, { cast: true }); }
-    if (o.prism) { const g = new T.BufferGeometry(), s = o.prism; g.setAttribute('position', at(s.pos, 3)); g.setAttribute('normal', at(s.nor, s.nor.length / (s.pos.length / 3), true)); g.setAttribute('u', at(s.u, 2)); g.setAttribute('b', at(s.b, 4)); g.setIndex(at(s.idx, 1)); this._mesh(c, g, this.m.prism, { cast: true, ro: 1 }); }
-    if (o.nBld) { const g = new T.InstancedBufferGeometry(); g.setAttribute('position', this.hg.attributes.position); g.setAttribute('normal', this.hg.attributes.normal); g.setIndex(this.hg.index); g.setAttribute('bA', new T.InstancedBufferAttribute(o.bldA, 4)); g.setAttribute('bB', new T.InstancedBufferAttribute(o.bldB, 4)); g.instanceCount = o.nBld; this._mesh(c, g, this.m.house, { cast: true, ro: 1, depth: this.hd }); }
+    const vast = s => { const g = new T.BufferGeometry(); g.setAttribute('position', at(s.pos, 3)); g.setAttribute('normal', at(s.nor, 4, true)); g.setAttribute('col', at(s.col, 4, true)); g.setAttribute('m', at(s.m, 1)); g.setIndex(at(s.idx, 1)); return g; };
+    if (o.solid?.pos?.length) this._mesh(c, vast(o.solid), this.m.solid, { cast: true }); if (o.glas) this._mesh(c, vast(o.glas), this.m.glas, { ro: 9 });
+    const los = (s, geo, mat, k) => { const m = this._mesh(c, geo(s), mat, k); m.geometry.boundingSphere = new T.Sphere(new T.Vector3(s.bol[0], s.bol[1], s.bol[2]), s.bol[3]); return m; };
+    if (o.gevel) for (const s of o.gevel) los(s, gevelGeo, this.m.gevel, { cast: true, ro: 1 });
+    if (o.gevelklein) c.klein = o.gevelklein.map(s => { const m = los(s, gevelGeo, this.m.gevel, { cast: true, ro: 1 }); m.visible = false; return m; });
+    if (o.haag) this._mesh(c, haagGeo(o.haag), this.m.haag, { cast: true, ro: 1 });
+    if (o.haagblad) c.blad = o.haagblad.map(s => { const m = los(s, haagGeo, this.m.haagblad, { ro: 3 }); m.visible = false; return m; });
     if (o.trees?.length) this._mesh(c, B.trees = farTreeGeo(o.trees), this.trees.farM, { cast: true, ro: 3, depth: this.trees.farD });
     if (o.sign) { const s = o.sign, g = new T.BufferGeometry(), t = this._tex(s.img); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; c.tex.push(t); g.setAttribute('position', at(s.pos, 3)); g.setAttribute('normal', at(s.nor, 4, true)); g.setAttribute('suv', at(s.uv, 3)); g.setIndex(at(s.idx, 1)); const m = this._take('sign', signMat); m.userData.u.uMap.value = t; c.mats.push(['sign', m]); this._mesh(c, g, m, { cast: true, ro: 2 }); }
     if (o.wires) { const g = new T.BufferGeometry(); g.setAttribute('position', at(o.wires, 3)); g.boundingSphere = this._sph(c); const l = new T.LineSegments(g, this.m.wire); l.matrixAutoUpdate = false; c.g.add(l); c.geo.push(g); }
     if (o.turbines) { const g = new T.InstancedBufferGeometry(); g.setAttribute('position', this.rg.attributes.position); g.setAttribute('normal', this.rg.attributes.normal); g.setIndex(this.rg.index); const b = new T.InstancedInterleavedBuffer(o.turbines, 6); g.setAttribute('tP', new T.InterleavedBufferAttribute(b, 3, 0)); g.setAttribute('tQ', new T.InterleavedBufferAttribute(b, 3, 3)); g.instanceCount = o.turbines.length / 6; this._mesh(c, g, this.m.rotor, { ro: 1 }); }
     this._place(c); this.bodem.blok(c, B); this.scene.add(c.g); this.ch.set(key(cx, cy), c); if (!lod) this.dirty = true; this.onChunk?.(c, true); return c;
   }
-  _drop(c) { if (!c) return; this.onChunk?.(c, false); this.bodem.weg(c); this.scene.remove(c.g); for (const g of c.geo) { if (g.isInstancedBufferGeometry) { for (const n of ['position', 'normal']) if (g.attributes[n] === this.hg.attributes[n] || g.attributes[n] === this.rg.attributes[n]) g.deleteAttribute(n); g.setIndex(null); } g.dispose(); } for (const [k, m] of c.mats) this.pool[k].push(m); for (const t of c.tex) { t.dispose(); t.image?.close?.(); } if (!c.lod) this.dirty = true; }
+  _drop(c) { if (!c) return; this.onChunk?.(c, false); this.bodem.weg(c); this.scene.remove(c.g); for (const g of c.geo) { if (g.isInstancedBufferGeometry) { for (const n of ['position', 'normal']) if (g.attributes[n] === this.rg.attributes[n]) g.deleteAttribute(n); g.setIndex(null); } g.dispose(); } for (const [k, m] of c.mats) this.pool[k].push(m); for (const t of c.tex) { t.dispose(); t.image?.close?.(); } if (!c.lod) this.dirty = true; }
   // ---------- verre horizon ----------
   _far() { const n = 72, g = new T.PlaneGeometry(1, 1, n, n); g.rotateX(-Math.PI / 2); this.fc = new OffscreenCanvas(512, 512); const t = new T.CanvasTexture(this.fc); t.colorSpace = T.SRGBColorSpace; t.flipY = false; const m = surface({ key: 'verte', u: { uF: { value: t } }, vh: 'varying vec2 vU2;', v: 'vU2 = uv;', vn: 'objectNormal = vec3(0., 1., 0.);', fh: 'uniform sampler2D uF; varying vec2 vU2;', f: 'if (length(vWP.xz - cameraPosition.xz) < 1200.) discard; vec4 l = texture2D(uF, vU2); vec2 p = vWP.xz; float a = texture2D(uNoise, p / 2600.).g, b = texture2D(uNoise, p / 700.).b; vec3 c = l.rgb * l.rgb * mix(.62, 1.35, a) * mix(.7, 1.2, b); gRough = .95; diffuseColor.rgb = c;' }); const me = new T.Mesh(g, m); me.frustumCulled = false; me.renderOrder = 40; me.matrixAutoUpdate = false; this.scene.add(me); return { g, n, t, me, x: 1e9, y: 1e9, T: 1e9, tx: t, S: 44000, t: 1e9 }; }
   _farUpdate(x, y) {

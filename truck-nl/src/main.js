@@ -26,14 +26,13 @@ import { Obstakels } from './plek.js';
 import { CAMS } from './rig.js';
 import { OPEN } from './drive.js';
 import { KLEUR } from './econ.js';
+import { OPLEG } from './poi.js';
 const { min, max, abs, ceil, exp, round } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 /** de truck van het hoofdmenu */
 const HUIS = { k: OPEN[0], kleur: KLEUR[0][1], kt: 'TR-00-NL', pimp: schoon(HUISSTIJL) };
 
 const INST0 = { hulp: 1, makkelijk: true, noodrem: true, licht: true, raar: true, kwal: 'auto', fov: 62, mini: false, geluid: true, stem: true, vol: .8, tips: true, cam: 'cabine', cal: null, veeg: !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches, diep: true, klap: !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches };
 const VERKEER = { laag: 60, middel: 90, hoog: 110, ultra: 130 }, HULP = ['uit', 'strook houden', 'automatisch rijden'], CAMNAAM = { cabine: 'Cabine', achter: 'Achter de truck', motorkap: 'Voor op de truck', wiel: 'Bij het wiel', langs: 'Langs de weg' };
-/** opleggers van het verkeer: laag 1 tot en met 21 */
-const NAMEN = [null, 'PostNL', 'Albert Heijn', 'Jumbo', 'DHL', 'Lidl', 'bol', 'Action', 'Coolblue', 'IKEA', 'HEMA', 'Heineken', 'Grolsch', 'FrieslandCampina', 'Royal FloraHolland', 'McCain', 'Sligro', 'Wehkamp', 'Zalando', 'PLUS', 'Aldi', 'Nutricia'];
 const STIL = { gas: 0, brake: 0, steer: 0, direct: false };
 /** kleine opslag zonder schijf: voor het menu, en als de browser opslag blokkeert */
 const geheugen = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => { m.set(k, String(v)); }, removeItem: k => { m.delete(k); } }; };
@@ -58,10 +57,10 @@ class App {
       const { beeld } = this, pj = fetch(this.base + 'partners.json').then(r => { if (!r.ok) throw new Error(`Bestand partners.json ontbreekt (${r.status})`); return r.json(); });
       this.geluid = new Geluid(); const los = opslag.getItem('trucknl.spel'); let firma = 'Truck NL'; try { firma = JSON.parse(los)?.bedrijf || firma; } catch { /* geen spel bewaard */ } this.firma = firma;
       const [partners] = await Promise.all([pj, beeld.laad(this.base, firma, (v, t) => L.stap(v * .78, t))]); this.partners = partners; this.poi = beeld.poi;
-      NAMEN.forEach((n, i) => { if (n) beeld.liv.set(i, n); }); beeld.liv.plate(31, 'OX-41-NL'); beeld.liv.set(0, 'Truck NL', { bg: '#0a56a3', fg: '#ffffff', style: 1 });
+      OPLEG.forEach((n, i) => { if (n) beeld.liv.set(i, n); }); beeld.liv.plate(31, 'OX-41-NL'); beeld.liv.set(0, 'Truck NL', { bg: '#0a56a3', fg: '#ffffff', style: 1 });
       this.game = new Game({ poi: this.poi, partners, store: opslag }); if (this.game.heeft && this.game.laad_()) this._bij(this.game.s);
       this.demo = new Game({ poi: this.poi, partners, store: geheugen() }); this.demo.nieuw({ bedrijf: 'Truck NL', vest: max(0, this.poi.depots.findIndex(d => d.n === 'Utrecht')), truck: OPEN[0], kleur: KLEUR[0][1], polis: 'basis-wa' });
-      const sim = this.sim = new Sim({ G: beeld.G, poi: this.poi, game: this.demo, cams: beeld.cams, traj: beeld.traj, cap: VERKEER[beeld.qn], names: NAMEN }); sim.eigenWeer = false; sim.obst = new Obstakels(beeld.G, sim.pk, () => beeld.w.ch.values()); beeld.koppel(sim);
+      const sim = this.sim = new Sim({ G: beeld.G, poi: this.poi, game: this.demo, cams: beeld.cams, traj: beeld.traj, cap: VERKEER[beeld.qn], names: OPLEG }); sim.eigenWeer = false; sim.obst = new Obstakels(beeld.G, sim.pk, () => beeld.w.ch.values()); beeld.koppel(sim);
       this.inv = this.invoer = new Invoer(this.cv, (a, m) => this.doe(a, m), () => this.vrij()); this.inv.cal = this.inst.cal; this.dlg = new Dialogen(this); this.hud = new Hud(this); this.hud.zie(false); this.kantoor = new Kantoor(this); this.menu = new Menu(this); this.wp = new Werkplaats(this); beeld.rig.pi.S.eigen = id => this.fotoVan(id);
       beeld.onTraag = () => { const K = Object.keys(KWAL), n = K.indexOf(beeld.qn); if (this.inst.kwal !== 'auto' || n < 1) return; this.inst.lager = beeld.advies = K[n - 1]; this.instellen('kwal'); this.hud.meld('info', `Beeldkwaliteit op ${KWAL[K[n - 1]].naam.toLowerCase()} gezet, zodat het soepel loopt`); };
       beeld.sky.thunder = d => this.geluid.speel('donder', clamp(1 - d / 6000, .08, 1)); beeld.onWeg = () => { this._veilig(); this._laadscherm().fout('Het beeld is gestopt', 'De videokaart gaf het op. Je spel is bewaard. Laad de pagina opnieuw om verder te rijden.'); };

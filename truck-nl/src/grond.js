@@ -1,4 +1,5 @@
 // Eén vierkante kilometer ondergrond in de wereldbouwer: het net uit vlak.js, de hoogte op elke plek en de kleuren.
+import { parkeren } from './parkeer.js';
 import { K, HARD, ZACHT, VELD, veld, inVeld, Hoogte, net, beeld, normalen, Vloer, vloer } from './vlak.js';
 const { floor, min, max, abs, round, ceil } = Math, KM = 1000;
 
@@ -9,7 +10,7 @@ export class Grond {
   /** v = inhoud van het vak (lees) of null waar geen officiële kaart is; erven = terreinen in en rond dit vak */
   constructor(G, v, X0, Y0, lod, erven, panden) {
     Object.assign(this, { G, v, X0, Y0, lod }); const F = this.F = veld(G, X0, Y0, v?.H); this.H = new Hoogte(G, X0, Y0, X0 + KM, Y0 + KM, (x, y) => inVeld(F.h, x - X0, y - Y0), erven);
-    this.N = net(v, this.H, F, X0, Y0, lod); if (v && !lod) this._erven(panden || []); normalen(this.N); this.V = new Vloer(vloer(this.N)); this.q = {};
+    this.N = net(v, this.H, F, X0, Y0, lod); if (v && !lod) { this.auto = parkeren(this.N, (x, y) => !this.H.raak(X0 + x, Y0 + y, -90, 400, -.6, true) && !(erven || []).some(B => { const dx = X0 + x - B.x, dy = Y0 + y - B.y, u = dx * B.tx + dy * B.ty, v = dx * B.rx + dy * B.ry; return u > B.site[0] - 3 && u < B.site[1] + 3 && v > B.site[2] - 3 && v < B.site[3] + 3; })); this._erven(panden || []); } normalen(this.N); this.V = new Vloer(vloer(this.N)); this.q = {};
   }
   /** de kaart kent maar één soort erf. Rond huizen maken we er tuin van, rond grote panden bestrating. panden: [[x, y, m2, soort], ...], soort 0 huis, 1 bedrijf, 2 flat of school */
   _erven(panden) {
