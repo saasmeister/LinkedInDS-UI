@@ -217,9 +217,21 @@ def schrijf(R, naar=UIT):
             if k in D: T[k] = o, len(D[k]); o += len(D[k]); body.append(D[k])
         open(f'{naar}{rx}_{ry}.bin', 'wb').write(struct.pack('<II', 0x314B4156, len(D)) + T.tobytes() + b''.join(body)); tot += o
     return len(per), tot
+def lees_oud(naar=UIT):
+    """bestaande bestanden terug naar {(cx, cy): bytes}"""
+    uit = {}
+    for f in os.listdir(naar):
+        b = open(naar + f, 'rb').read(); rx, ry = map(int, f[:-4].split('_')); T = np.frombuffer(b, 'u4', 200, 8).reshape(100, 2)
+        for k in np.nonzero(T[:, 1])[0]: uit[(rx * 10 + int(k) % 10, ry * 10 + 300 + int(k) // 10)] = b[T[k, 0]:T[k, 0] + T[k, 1]]
+    return uit
 if __name__ == '__main__':
-    V.laden(); log('kaartlagen'); WK['R'] = randen(); WK['dtm'] = hoogte.open_('dtm'); WK['peil'] = peil(); log('waterpeil m p5/50/95', np.nanpercentile(WK['peil'], [5, 50, 95]).round(2)); WK['L'], WK['P'] = lijnen(); WK['AAN'] = collections.defaultdict(list); [WK['AAN'][int(k)].append(e) for e in range(G.E) for k in G.ab[e]]; arg = [tuple(map(int, a.split(','))) for a in sys.argv[1:]]; D = arg or sorted(((v % 300, v // 300 + 300) for v in WK['R']), key=lambda c: (c[1] // 5, c[0]))
-    if arg:
+    V.laden(); log('kaartlagen'); WK['R'] = randen(); WK['dtm'] = hoogte.open_('dtm'); WK['peil'] = peil(); log('waterpeil m p5/50/95', np.nanpercentile(WK['peil'], [5, 50, 95]).round(2)); WK['L'], WK['P'] = lijnen(); WK['AAN'] = collections.defaultdict(list); [WK['AAN'][int(k)].append(e) for e in range(G.E) for k in G.ab[e]]; bij = sys.argv[1:2] == ['bij']; arg = [tuple(map(int, a.split(','))) for a in (open(sys.argv[2]).read().split() if bij else sys.argv[1:])]; D = arg or sorted(((v % 300, v // 300 + 300) for v in WK['R']), key=lambda c: (c[1] // 5, c[0]))
+    if bij:                                                       # pak.py bij <lijst.txt>: alleen deze vakken ("cx,cy" per regel) opnieuw, de rest blijft
+        O = lees_oud(); log('bestaande vakken', len(O))
+        with Pool(4) as p:
+            for c, b in p.imap_unordered(vak, D, chunksize=2): O[c] = b
+        log('bijgewerkt', len(D), 'bestanden, bytes', schrijf(O.items()))
+    elif arg:
         r = []
         for c in D: t = time.time(); r.append(vak(c)); log(c, 'KB', len(r[-1][1] or b'') / 1024, '%.1fs' % (time.time() - t))
         print(schrijf(r, TMP + 'v/'))

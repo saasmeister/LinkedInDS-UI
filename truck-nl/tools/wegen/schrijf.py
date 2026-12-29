@@ -111,12 +111,74 @@ def vlaggen(X, Y, Z, TX, TY, c0, B0, lv):
         for i in range(1, len(g_) - 2):
             if g_[i + 1] - g_[i] < 2 or w[g_[i]] == 0 and g_[i + 1] - g_[i] < 4 and w[g_[i] - 1] == w[g_[i + 1]]: w[g_[i]:g_[i + 1]] = w[g_[i] - 1]
     return v
+def water(X, Y, Z, c0, lv, VL):
+    """wegen zonder brugvlag boven officieel water: brug waar de kaart er een brug van maakt (ook een heel korte), tunnel waar de weg onder het waterpeil ligt (aquaduct).
+    De rest is een dam met een duiker eronder of een gedempte sloot: daar maakt het spel gewoon weg van"""
+    import hoogte, shapely
+    from bron import Laag
+    Q = Laag('waterdeel'); R0, RL, RK, P = np.asarray(Q.R0), np.asarray(Q.RL), np.asarray(Q.RK), Q.P; i = np.nonzero(np.asarray(Q.h) == 0)[0]; rr = np.concatenate([np.arange(R0[j], R0[j + 1]) for j in i]); ln = RL[rr + 1] - RL[rr]; ok = (ln > 3) & (RK[rr] < 3); rr, ln = rr[ok], ln[ok]
+    C = P[np.repeat(RL[rr], ln) + np.arange(ln.sum()) - np.repeat(np.cumsum(ln) - ln, ln)] / 100.; pol = shapely.polygons(shapely.linearrings(C, indices=np.repeat(np.arange(len(rr)), ln))); a = np.r_[0, np.cumsum(ln)]
+    k = np.nonzero(VL == 0)[0]; q = shapely.STRtree(pol).query(shapely.points(X[k], Y[k]), predicate='within'); w = np.zeros(len(k), 'i4'); np.add.at(w, q[0], np.where(RK[rr[q[1]]] == 2, -1, 1)); D = hoogte.open_('dtm'); peil = {}; nieuw = VL.copy(); n1 = n2 = 0
+    ser = np.repeat(np.arange(len(c0) - 1), np.diff(c0))
+    for i, o in zip(*q):
+        if w[i] < 1 or RK[rr[o]] == 2: continue
+        if o not in peil:
+            c = C[a[o]:a[o + 1]]; h = D[np.clip(((hoogte.Y1 - c[:, 1]) / 5).astype(int), 0, hoogte.H - 1), np.clip((c[:, 0] / 5).astype(int), 0, hoogte.W - 1)]; h = h[h != 0] / 100.; peil[o] = float(np.percentile(h, 10)) if len(h) > 3 else None
+        p = k[i]; f = 2 if peil[o] is not None and Z[p] < peil[o] - 2.2 else 1 if lv[p] >= 1 else 0
+        if f: j = [t for t in (p - 1, p, p + 1) if 0 <= t < len(X) and ser[t] == ser[p] and VL[t] == 0]; nieuw[j] = f; n1 += f == 1; n2 += f == 2
+    log('boven water zonder brug', int((w > 0).sum()), 'punten; alsnog brug', n1, 'aquaduct', n2); return nieuw
+def kruisend(X, Y, Z, TX, TY, c0, U, ro, rs, rk, VL):
+    """liggen de rijstroken van twee wegen over elkaar met hoogteverschil, dan is de bovenste een brug, vanaf ruim voor de rand van de onderste weg tot erna"""
+    from scipy.spatial import cKDTree
+    n = len(X); iu = ro[rk] - rs[rk] + np.arange(n); l, r = U[iu, 0] / 100., U[iu, 3] / 100.; ok = VL != 2; C = 12.; ix, iy = (X / C).astype('i8'), (Y / C).astype('i8'); br = int(ix.max()) + 3; M = np.full((int(iy.max()) + 3) * br, 1e9, 'f4'); np.minimum.at(M, (iy * br + ix)[ok], Z[ok].astype('f4')); laag = np.full(n, 1e9, 'f4')
+    for dy in (-2, -1, 0, 1, 2):
+        for dx in (-2, -1, 0, 1, 2): laag = np.minimum(laag, M[np.maximum((iy + dy) * br + ix + dx, 0)])
+    k = np.nonzero((VL == 0) & (Z - laag > 1.2))[0]; j = np.nonzero(ok)[0]; B = cKDTree(np.column_stack([X[j], Y[j]])); zaad = np.zeros(n, bool); ruim = np.zeros(n, bool)
+    for a in range(0, len(k), 60000):
+        p = k[a:a + 60000]; d, q = B.query(np.column_stack([X[p], Y[p]]), k=70, distance_upper_bound=24., workers=-1); vol = np.isfinite(d); i, _ = np.nonzero(vol); o = j[q[vol]]; u = p[i]; m = Z[o] < Z[u] - 1.2; i, o, u = i[m], o[m], u[m]
+        for f in (.03, .25, .5, .75, .97):
+            la = l[u] + (r[u] - l[u]) * f; dx, dy = X[u] + TY[u] * la - X[o], Y[u] - TX[u] * la - Y[o]; langs = np.abs(dx * TX[o] + dy * TY[o]) < 3.; lt = dx * TY[o] - dy * TX[o]; zaad[u[langs & (lt > l[o] + .2) & (lt < r[o] - .2)]] = True; ruim[u[langs & (lt > l[o] - 1.6) & (lt < r[o] + 1.6)]] = True
+    v = VL.copy(); ser = np.repeat(np.arange(len(c0) - 1), np.diff(c0)); aan = ruim | zaad | (VL == 1); g = np.r_[0, np.nonzero((aan[1:] != aan[:-1]) | (ser[1:] != ser[:-1]))[0] + 1, n]; vast = np.add.reduceat((zaad | (VL == 1)).astype('i4'), g[:-1]) > 0; doe = np.repeat(vast & aan[g[:-1]], np.diff(g)) & (VL == 0); e = np.zeros(n, bool); e[:-1] = doe[1:] & (ser[1:] == ser[:-1]); doe |= e & (VL == 0); v[doe] = 1; log('rijstroken over elkaar: bovenste weg alsnog brug, km', round(doe.sum() * 5 / 1000, 1), 'plekken', int(((np.diff(doe.astype('i1')) == 1)).sum())); return v
+def gemeten(X, Y, Z, VL, bestand='gaten.json'):
+    """stukken waar de opgebouwde grond (controle van het hele land) toch niet onder de weg past: [x, y, z, soort] met soort 1 brug, 2 tunnel, 3 wat hierboven loopt is een brug"""
+    from scipy.spatial import cKDTree
+    f = os.path.join(os.path.dirname(os.path.abspath(__file__)), bestand); v = VL.copy()
+    if not os.path.exists(f): return v
+    P = np.array(json.load(open(f)), 'f8'); L_ = cKDTree(np.column_stack([X, Y])).query_ball_point(P[:, :2], np.where(P[:, 3] == 3, 9.5, 5.2), workers=-1); m = 0
+    for p, q in zip(P, L_): q = np.array(q, 'i8'); q = q[((Z[q] > p[2] + 1.5) if p[3] == 3 else np.abs(Z[q] - p[2]) < .8) & (v[q] == 0)] if len(q) else q; v[q] = 1 if p[3] == 3 else int(p[3]); m += len(q)
+    log('gemeten gaten', len(P), 'punten; brug of tunnel gemaakt', m); return v
+def effen(X, Y, Z, BK, TX, TY, c0, U, ro, rs, rk, VL, drempel=.18, rondes=10):
+    """twee wegen die elkaars asfalt delen liggen even hoog: waar de metingen verschillen (nieuwe weg op oude hoogtekaart) schuiven ze vloeiend naar elkaar toe"""
+    from scipy.spatial import cKDTree
+    from scipy.linalg import solveh_banded
+    n = len(X); iu = ro[rk] - rs[rk] + np.arange(n); l, r = U[iu, 0] / 100., U[iu, 3] / 100.; ser = np.repeat(np.arange(len(c0) - 1), np.diff(c0)); br = (r - l > .5) & (VL != 2)
+    def paren(k, j, B):
+        a_, b_, f_, g_ = [], [], [], []
+        for s in range(0, len(k), 60000):
+            p = k[s:s + 60000]; d, q = B.query(np.column_stack([X[p], Y[p]]), k=48, distance_upper_bound=22., workers=-1); vol = np.isfinite(d); i, _ = np.nonzero(vol); o = j[q[vol]]; u = p[i]; m = ((ser[o] != ser[u]) | (np.abs(o - u) > 60)) & (np.abs(Z[o] - Z[u]) < 1.6); o, u = o[m], u[m]
+            for f in (.03, .25, .5, .75, .97):
+                la = l[u] + (r[u] - l[u]) * f; dx, dy = X[u] + TY[u] * la - X[o], Y[u] - TX[u] * la - Y[o]; lt = dx * TY[o] - dy * TX[o]; w = (np.abs(dx * TX[o] + dy * TY[o]) < 2.6) & (lt > l[o] - 1.6) & (lt < r[o] + 1.6); a_.append(u[w]); b_.append(o[w]); f_.append(la[w]); g_.append(np.clip(lt[w], l[o[w]], r[o[w]]))
+        return (np.concatenate(q) for q in (a_, b_, f_, g_))
+    j = np.nonzero(br)[0]; B = cKDTree(np.column_stack([X[j], Y[j]])); u, o, la, lt = paren(j, j, B); dz = (Z[o] + BK[o] * lt) - (Z[u] + BK[u] * la); m = np.abs(dz) < 1.25; u, o, la, lt, dz = u[m], o[m], la[m], lt[m], dz[m]
+    z0 = np.unique(u[np.abs(dz) > drempel]); 
+    if not len(z0): return Z
+    raakt = np.zeros(n, bool); L_ = cKDTree(np.column_stack([X[z0], Y[z0]])); d, _ = L_.query(np.column_stack([X, Y]), distance_upper_bound=170., workers=-1); raakt = np.isfinite(d) & (d < 170); vast = np.isfinite(d) & (d > 150); m = raakt[u] & raakt[o]; u, o, la, lt = u[m], o[m], la[m], lt[m]; Z = Z.copy(); Z1 = Z.copy(); idx = np.nonzero(raakt)[0]; g = np.r_[0, np.nonzero((np.diff(idx) > 1) | (np.diff(ser[idx]) != 0))[0] + 1, len(idx)]
+    log('zelfde asfalt, ander hoogte: punten', len(z0), 'gebied', len(idx), 'stukken', len(g) - 1)
+    for ronde in range(rondes):
+        dz = (Z[o] + BK[o] * lt) - (Z[u] + BK[u] * la); s = np.bincount(u, dz, n); w = np.bincount(u, minlength=n).astype('f8'); doel = np.where(w > 0, s / np.maximum(w, 1) / 2, 0.); c = np.zeros(n)
+        for q in range(len(g) - 1):
+            i = idx[g[q]:g[q + 1]]; m_ = len(i); W_ = np.where(w[i] > 0, 1., .004) + np.where(vast[i], 50., 0.); b = np.where(w[i] > 0, doel[i], 0.)
+            if m_ < 3: c[i] = b if not vast[i].any() else 0; continue
+            lam = 60.; A = np.zeros((3, m_)); D = np.zeros(m_); D[:-2] += 1; D[1:-1] += 4; D[2:] += 1; A[2] = W_ + lam * D; E1 = np.zeros(m_); E1[1:-1] += -2; E1[2:] += -2; A[1] = lam * E1; A[0, 2:] = lam; c[i] = solveh_banded(A, W_ * b, overwrite_ab=True, overwrite_b=True)
+        Z += c
+    dz = np.abs((Z[o] + BK[o] * lt) - (Z[u] + BK[u] * la)); log('na effenen: verschil m p50/99/max', np.percentile(dz, [50, 99, 100]).round(3), 'verschoven punten', int((np.abs(Z - Z1) > .03).sum()), 'grootste', round(float(np.abs(Z - Z1).max()), 2)); return Z
 if __name__ == '__main__':
-    S = {k: v for k, v in np.load(TMP + 'stroken.npz').items()}; L = pickle.load(open(TMP + 'ketens2.pkl', 'rb')); D = pickle.load(open(TMP + 'basis.pkl', 'rb')); ed = D['ed']; c0, rs, re, rc, ro, U = (S[k] for k in ('c0', 'rs', 're', 'rc', 'ro', 'U')); X, Y, Z, BK = S['X'], S['Y'], S['z'], S['bank']; n = len(X); log('geladen')
+    S = {k: v for k, v in np.load(TMP + 'naden.npz').items()}; L = pickle.load(open(TMP + 'ketens2.pkl', 'rb')); D = pickle.load(open(TMP + 'basis.pkl', 'rb')); ed = D['ed']; c0, rs, re, rc, ro, U = (S[k] for k in ('c0', 'rs', 're', 'rc', 'ro', 'U')); X, Y, Z, BK = S['X'], S['Y'], S['z'], S['bank']; n = len(X); log('geladen')
     R, nn = stukken(S, L, ed, D['nkn']); E = len(R); log('wegen', E, 'knopen', nn, 'kortste stuk (punten)', np.bincount(np.minimum(R[:, 5] - R[:, 4], 9)).tolist())
     rk = np.zeros(n, 'i8')
     for q in R: rk[q[4]:q[5]] = q[6]
-    lv = np.clip(S['LV'].astype('i2'), -1, 2); VL = vlaggen(X, Y, Z, S['TX'], S['TY'], c0, np.array([r_[16] for r_ in D['ra']], 'u1')[S['sec']], lv); NV = np.where(VL == 1, np.maximum(1, lv), np.where(VL == 2, -1, 0)).astype('i1'); km = lambda q: round(q.sum() * 5 / 1000, 1); log('km brug', km(VL == 1), 'tunnel', km(VL == 2))
+    opgrond = lambda v: np.where(S['nep'] & (v == 2), 0, v).astype(v.dtype)                       # 'tunnels' die gewoon op de grond liggen (zie profiel.py)
+    lv = np.clip(S['LV'].astype('i2'), -1, 2); soort_ = lambda Z: gemeten(X, Y, Z, kruisend(X, Y, Z, S['TX'], S['TY'], c0, U.astype('f8'), ro, rs, rk, water(X, Y, Z, c0, lv, opgrond(vlaggen(X, Y, Z, S['TX'], S['TY'], c0, np.array([r_[16] for r_ in D['ra']], 'u1')[S['sec']], lv))))); Z = effen(X, Y, Z, BK, S['TX'], S['TY'], c0, U.astype('f8'), ro, rs, rk, soort_(Z)); np.save(TMP + 'z_effen.npy', Z); VL = soort_(Z); NV = np.where(VL == 1, np.maximum(1, lv), np.where(VL == 2, -1, 0)).astype('i1'); km = lambda q: round(q.sum() * 5 / 1000, 1); log('km brug', km(VL == 1), 'tunnel', km(VL == 2))
     keep = np.zeros(n, 'u1'); keep[R[:, 4]] = 1; keep[R[:, 5]] = 1; keep[np.nonzero(np.diff(VL.astype('i2')) | np.diff(NV.astype('i2')))[0] + 1] = 1; rond = np.array([q for _, q in L]); kies(c0, rond, X, Y, Z, BK, U.astype('f8'), ro, rs, rk, keep); log('punten', int(keep.sum()), 'van', n)
     # --- knopen en kruisingen ---
     kn = R[:, :2].ravel(); adj = np.argsort(kn, kind='stable'); adj0 = np.r_[0, np.cumsum(np.bincount(kn, minlength=nn))]; deg = np.diff(adj0); TR = np.zeros(2 * E); KR = np.zeros(2 * E, 'u1'); trims(adj0, adj, R, X, Y, S['TX'], S['TY'], U.astype('f8'), ro, rs, TR, KR)

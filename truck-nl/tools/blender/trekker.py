@@ -4,7 +4,7 @@ import daf
 ZIJ_X = 1.235
 MODELS = {
     'daf_cf':  dict(brand='DAF', name='XD 450', bouw=daf.bouw, soort='xd', type_='XD', pk_='450', skirt=True),
-    'daf_xf':  dict(brand='DAF', name='XF 480', bouw=daf.bouw, soort='xf', type_='XF', pk_='480', skirt=True),
+    'daf_xf':  dict(brand='DAF', name='XF 480', bouw=daf.bouw, soort='xf', type_='XF', pk_='480', skirt=True, cams=True),
     'daf_xgp': dict(brand='DAF', name='XG+ 530', bouw=daf.bouw, soort='xgp', type_='XG+', pk_='530', skirt=True, cams=True, sky=True, lux=True),
 }
 
@@ -118,4 +118,4 @@ def voering(g):
 def maten(key):
     """maten die het spel nodig heeft: voorruit, ogen, lampen, camera op de neus (assen van het spel: y omhoog, z naar achteren)"""
     import json; st = MODELS[key]; g = st['bouw'](M('x'), st); S = g['S']; dz = min(.12, max(-.20, g['gb'] - 2.0)); Z = np.linspace(g['gb'], g['gt'], 12); y = np.array([float(S.y0(z)) for z in Z]); a, b = np.polyfit(Z, -y, 1); f = lambda *v: [round(float(q), 4) for q in v]
-    return dict(ruit=f(a, b, g['gb'] - .02), breed=round(float(S.w(g['gb'])) - .06, 3), oog=f(-.62, 2.43 + dz, -3.48), bol=round(float(S.sec(np.array([2.3]))[1][0]), 4), lamp=round(-float(S.y0(.8)), 3), neus=f(0, 2.02 + g['k'], -float(S.y0(2.0 + g['k'])) - .10), dz=round(dz, 4))
+    return dict(ruit=f(a, b, g['gb'] - .02), breed=round(float(S.w(g['gb'])) - .06, 3), oog=f(-.775, 2.74, -3.80) if key == 'daf_xf' else f(-.62, 2.43 + dz, -3.48), **(dict(binnen=key, spiegelcam=f(1.61, 3.185 + g['r'], -3.97)) if key == 'daf_xf' else {}), bol=round(float(S.sec(np.array([2.3]))[1][0]), 4), lamp=round(-float(S.y0(.8)), 3), neus=f(0, 2.02 + g['k'], -float(S.y0(2.0 + g['k'])) - .10), dz=round(dz, 4))

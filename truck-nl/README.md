@@ -72,8 +72,8 @@ Er is nog met geen enkele partner een overeenkomst. Regel vóór een openbare la
 
 ## Wat is echt en wat niet
 
-- Echt: het wegennet (snelwegen, provinciale wegen en doorgaande wegen), wegnummers, straatnamen, gebouwen, water, bos, spoor, hoogte en de plek van de bedrijven, op schaal 1:1.
-- Benaderd: het aantal rijstroken waar de kaart dat niet vermeldt, de precieze plek van flitspalen en trajectcontroles, en het uiterlijk van bedrijfsterreinen.
+- Echt: het wegennet (snelwegen, provinciale wegen en doorgaande wegen), wegnummers, straatnamen, wegvlakken, strepen, vangrails, gebouwen, water, bos, spoor, hoogte en de plek van de bedrijven, op schaal 1:1.
+- Benaderd: het aantal rijstroken en de strepen op wegen waar de officiële kaart ze niet heeft, het verloop van diepe tunnels, en het uiterlijk van gebouwen en bedrijfsterreinen.
 - Verzonnen: vrachtprijzen, polissen, voorwaarden en het rijgedrag van het verkeer.
 
 Van de trucks is nu de nieuwe DAF XF klaar. Andere merken volgen.
@@ -95,7 +95,18 @@ Dit controleert het wegennet, het rijgedrag van de truck, de bedrijfsvoering en 
 
 ## Bronnen
 
-- Luchten: foto's van [ambientCG](https://ambientcg.com/), vrij te gebruiken onder [CC0 1.0](https://docs.ambientcg.com/license/)
-- Kaart: © OpenStreetMap-bijdragers via Overture Maps, onder de [Open Database License](https://opendatacommons.org/licenses/odbl/)
-- Hoogte: Terrain Tiles (Mapzen, op AWS), met onder meer AHN
-- Lettertypen: Overpass en Overpass Mono, onder de SIL Open Font License
+Kaart:
+
+- Wegvlakken, bermen, water, borden en lantaarnpalen: Basisregistratie Grootschalige Topografie (BGT), via [PDOK](https://www.pdok.nl/)
+- Strepen, pijlen en vangrails van de rijkswegen: Digitaal Topografisch Bestand (DTB) van Rijkswaterstaat
+- Hoogtes: Actueel Hoogtebestand Nederland (AHN4), en op grotere afstand Terrain Tiles (Mapzen, op AWS)
+- Wegennet, straatnamen en maximumsnelheden: © OpenStreetMap-bijdragers, onder de [Open Database License](https://opendatacommons.org/licenses/odbl/)
+- Gebouwen, bedrijven en landgebruik: © OpenStreetMap-bijdragers via Overture Maps, onder dezelfde licentie
+
+De luchtfoto's van PDOK zijn alleen gebruikt om de wegen te controleren. Ze zitten niet in het spel.
+
+Beeld:
+
+- Luchten, asfalt, gras, stenen, leer en andere materialen: scans en foto's van [ambientCG](https://ambientcg.com/) en [Poly Haven](https://polyhaven.com/), vrij te gebruiken onder [CC0 1.0](https://docs.ambientcg.com/license/)
+- Het interieur van de DAF XF is zelf gemodelleerd en opgemeten uit persfoto's van DAF. De foto's zelf zitten niet in het spel.
+- Lettertypen: Overpass, Overpass Mono en Michroma, onder de SIL Open Font License

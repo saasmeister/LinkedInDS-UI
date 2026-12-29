@@ -6,7 +6,8 @@ from scipy.sparse import csr_matrix
 from scipy.sparse.csgraph import connected_components
 from bron import TMP, MAP
 T0 = time.time(); log = lambda *a: print('%.0fs' % (time.time() - T0), *a, flush=True)
-S = {k: v for k, v in np.load(TMP + 'stroken.npz').items()}; Q = {k: v for k, v in np.load(TMP + 'keuze.npz').items()}; D = pickle.load(open(TMP + 'basis.pkl', 'rb')); ed, ra, strs, p0, xy = (D[k] for k in ('ed', 'ra', 'strs', 'p0', 'xy')); R, keep, TR, KR, adj0, adj, len_, cs = (Q[k] for k in ('R', 'keep', 'TR', 'KR', 'adj0', 'adj', 'len_', 'cs')); nn = int(Q['nn'])
+S = {k: v for k, v in np.load(TMP + 'naden.npz').items()}; S['z'] = np.load(TMP + 'z_effen.npy'); Q = {k: v for k, v in np.load(TMP + 'keuze.npz').items()}; D = pickle.load(open(TMP + 'basis.pkl', 'rb')); ed, ra, strs, p0, xy = (D[k] for k in ('ed', 'ra', 'strs', 'p0', 'xy')); R, keep, TR, KR, adj0, adj, len_, cs = (Q[k] for k in ('R', 'keep', 'TR', 'KR', 'adj0', 'adj', 'len_', 'cs')); nn = int(Q['nn'])
+_i = np.nonzero(R[:, 7] == 2)[0]; _b = np.searchsorted(S['c0'], R[_i, 4], 'right') - 1; _g = np.hypot(S['X'][R[_i, 5]] - S['X'][S['c0'][_b]], S['Y'][R[_i, 5]] - S['Y'][S['c0'][_b]]) > .1; R[_i[_g], 7] = 0; log('ronde die geen ronde is (twee takken van een andere weg)', int(_g.sum()), 'van', len(_i))
 X, Y, Z, TX, TY, rc, ro, rs, U, sec, rg = (S[k] for k in ('X', 'Y', 'z', 'TX', 'TY', 'rc', 'ro', 'rs', 'U', 'sec', 'rg')); E = len(R); src, om = R[:, 2], R[:, 3]; OW = ed[src, 4]; CL = ed[src, 2]; LK = ed[src, 3]; RO = ed[src, 12] & 1; NF, NB = rc[R[:, 6]].T; deg = np.diff(adj0); W = S['AB'][:, 1] - S['AB'][:, 0]; log('geladen', E)
 # oude weg -> nieuwe stukken in volgorde van de keten
 van = collections.defaultdict(list)
@@ -205,14 +206,32 @@ def delta(v):
     d = np.diff(v, prepend=0); d[eerst] = 0 if v is qx or v is qy else v[eerst]; assert np.abs(d).max() < 32767, np.abs(d).max(); return d
 qx = np.round((X[ix] - X0) * 100).astype('i8'); qy = np.round((Y[ix] - Y0) * 100).astype('i8'); v16 = lambda a: np.frombuffer(np.asarray(a).astype('<i2').tobytes(), 'u1').reshape(-1, 2).T.tobytes()
 qu = np.round(U[lx]).astype('i8'); iz = np.minimum(ix, R[we, 5] - 1); brug = Q['VL'][iz]; vl = (Q['NV'][iz] + 1).astype('u1')
+# rondes: begin en eind van een gesloten rijbaan op dezelfde hoogte, het verschil loopt over hoogstens zestig meter uit
+ZO = Z[ix].copy()
+def rondes():
+    for e in np.nonzero((R[:, 7] & 3) == 2)[0]:
+        f = e
+        while f > 0 and (R[f - 1, 7] & 3) == 1: f -= 1
+        a, b = fst[f], fst[e + 1] - 1; d = ZO[a] - ZO[b]
+        if abs(d) < .015: continue
+        s = np.r_[0, np.cumsum(np.hypot(np.diff(X[ix[a:b + 1]]), np.diff(Y[ix[a:b + 1]])))]; L = min(60, s[-1] / 2); ZO[a:b + 1] += -d / 2 * np.clip(1 - s / L, 0, 1) + d / 2 * np.clip(1 - (s[-1] - s) / L, 0, 1); log('ronde dicht', e, round(float(d), 2))
+# Koning Willem-Alexandertunnel in Maastricht: twee lagen boven elkaar, de A2 onder de N2. De hoogtemeting ziet alleen het dak, dus hier een eigen
+# verloop op noordcoordinaat: (naam, richting, [(y, z)]), None = de gemeten hoogte
+from scipy.ndimage import gaussian_filter1d
+def maastricht():
+    for naam, ri, kn in [('N2', -1, [(316940, None), (317150, 40.), (318640, 40.), (318888, 44.6), (318975, None)]), ('N2', 1, [(316908, None), (316957, 46.6), (317150, 40.), (318480, 40.), (318636, 43.5), (318690, None)]),
+            ('A2', -1, [(316616, None), (316748, 45.), (316882, 41.4), (317017, 37.6), (317220, 33.4), (318640, 33.4), (318781, 36.9), (318895, 41.3), (319009, 46.4), (319090, None)]), ('A2', 1, [(316546, None), (316680, 46.), (316813, 42.3), (316947, 38.9), (317082, 35.8), (317220, 33.4), (318604, 33.4), (318720, 35.4), (318833, 39.6), (318947, 44.4), (319060, None)])]:
+        Xo, Yo = X[ix], Y[ix]; ok = np.array([strs[ed[src[e], 7]] == naam and not LK[e] and np.sign(Yo[fst[e + 1] - 1] - Yo[fst[e]]) == ri and Xo[fst[e]] > 177700 and Xo[fst[e]] < 178700 and Yo[fst[e]] > 316300 and Yo[fst[e]] < 319900 for e in range(E)])[we]
+        m = ok & (Yo >= kn[0][0]) & (Yo <= kn[-1][0]); i = np.nonzero(m)[0]; i = i[np.argsort(Yo[i])]; y, z = Yo[i], ZO[i]; ky = np.array([k[0] for k in kn], float); kz = np.array([np.interp(k[0], y, z) if k[1] is None else k[1] for k in kn]); g = np.arange(ky[0], ky[-1] + 5, 5.); v = np.interp(g, ky, kz); w = gaussian_filter1d(np.r_[2 * v[0] - v[60:0:-1], v, 2 * v[-1] - v[-2:-62:-1]], 5)[60:-60]; ZO[i] = np.interp(y, g, w); log('Maastricht', naam, ri, len(i), 'punten, wegen', sorted(set(we[i].tolist())))
+rondes(); maastricht()
 nz = [i for i in range(len(strs)) if strs[i]]; ST = {}; st = lambda i: 0 if not strs[i] else ST.setdefault(strs[i], len(ST) + 1); sid = np.array([[st(ed[e, c]) for c in (7, 8, 9, 10, 11)] for e in src], 'i8'); assert len(ST) < 65535
 mid = (R[:, 4] + R[:, 5]) // 2; rm = [ra[sec[t]] for t in mid]; kom = np.array([r[12] == 1 for r in rm]); lit = np.array([r[13] == 1 or r[13] == 0 and r[12] == 1 for r in rm]); vlak = np.array([r[18] for r in rm]); fl = ed[src, 12]
 at = np.column_stack([CL | LK << 2 | OW << 3 | (fl >> 3 & 1) << 4 | RO << 5 | kom << 6 | lit << 7, NF | NB << 4, ed[src, 5], ed[src, 6], R[:, 7] | (fl >> 1 & 1) << 2 | (fl >> 2 & 1) << 3 | vlak << 4 | eil << 6 | (fl >> 4 & 1) << 7]).astype('u1')
 fe, fy, fd, fs = np.array(F_).T; tr8 = np.clip(np.round(TR * 4), 0, 255).astype('u1'); st8 = np.clip(np.round(STOP * 4), 0, 255).astype('u1')
 B = b''.join([R[:, :2].astype('<u4').tobytes(), qx[fst[:-1]].astype('<i4').tobytes(), qy[fst[:-1]].astype('<i4').tobytes(), fe.astype('<u4').tobytes(), np.round(fs * 10).astype('<u4').tobytes(), ban.astype('<u4').tobytes(),
     sid.astype('<u2').T.tobytes(), TU.astype('<u2').T.tobytes(), npt.astype('<u2').tobytes(),
-    v16(delta(qx)), v16(delta(qy)), v16(delta(np.round(Z[ix] * 100).astype('i8'))), *[v16(delta(qu[:, k])) for k in range(6)], np.clip(np.round(S['bank'][ix] * 400), -127, 127).astype('i1').tobytes(), (brug | vl << 2).astype('u1').tobytes(),
-    at.T.tobytes(), tr8.tobytes(), st8.tobytes(), (fy.astype(int) * 2 + (fd > 0)).astype('u1').tobytes()])
+    v16(delta(qx)), v16(delta(qy)), v16(delta(np.round(ZO * 100).astype('i8'))), *[v16(delta(qu[:, k])) for k in range(6)], np.clip(np.round(S['bank'][ix] * 400), -127, 127).astype('i1').tobytes(), (brug | vl << 2).astype('u1').tobytes(),
+    at.T.tobytes(), tr8.tobytes(), st8.tobytes(), (fy.astype(int) * 2 + (fd > 0)).astype('u1').tobytes(), S['TK'].astype('u1').tobytes(), np.clip(np.round(S['TT'] * 2), 0, 255).astype('u1').tobytes()])
 J = {str(int(k)): v for k, v in D['junc'].items()}
 hdr = dict(v=2, x0=X0, y0=Y0, nodes=nn, edges=E, points=P, feats=len(F_), ban=len(ban), dem=[50, 625000 - h * 100 + 50, 100, w, h, 10, 10], junctions=J, turns=[list(t) for t in TB], strings=[''] + list(ST))
 open(f'{MAP}/graph.bin', 'wb').write(gzip.compress(B, 9)); json.dump(hdr, open(f'{MAP}/graph.json', 'w'), ensure_ascii=False, separators=(',', ':')); json.dump(dict(cam=cam, traj=traj), open(f'{MAP}/flits.json', 'w'), ensure_ascii=False, separators=(',', ':'))

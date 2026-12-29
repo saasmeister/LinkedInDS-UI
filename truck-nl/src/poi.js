@@ -13,7 +13,7 @@ const hex = s => { const n = parseInt(s.length === 4 ? s[1] + s[1] + s[2] + s[2]
 export const SERV = { wash: 'w', band: 'b', dealer: 'm', verz: 'v' };
 /** plaats en afmetingen van een laadvak of terrein; wordt door de wereldbouwer én het spel gebruikt */
 export function bayOf(G, p, t) {
-  const q = G.pos(p.e, p.s, 0, {}), d = p.d, tx = q.tx * d, ty = q.ty * d, c = t !== 'd' && t !== 'f', [L, D] = t === 'd' ? [80, 30] : t === 'f' ? p.m ? [130, 16] : [70, 16] : [70, 20], deep = c ? 46 : t === 'd' ? 30 : 12;
+  const q = G.pos(p.e, p.s, 0, {}), d = p.d, tx = q.tx * d, ty = q.ty * d, c = t !== 'd' && t !== 'f', [L, D] = t === 'd' ? [80, 30] : t === 'f' ? [70, 16] : [70, 20], deep = c ? 46 : t === 'd' ? 30 : 12;
   return { x: p.x, y: p.y, z: q.z, su: q.slope * d, tx, ty, rx: ty, ry: -tx, a: Math.atan2(ty, tx), L, D, deep, t, yard: [-L / 2 - 3, L / 2 + 3, -D / 2 - 1.6, D / 2 + (c ? 6 : 2)], site: [-L / 2 - 6, L / 2 + 6, -D / 2 - 2, D / 2 + deep], walls: t === 'w' ? [[-9, 21, 1.1, 1.5], [-9, 21, 8.5, 8.9]] : t === 'f' ? Array.from({ length: p.m ? 3 : 2 }, (_, i) => { const u = (i - ((p.m ? 3 : 2) - 1) / 2) * 11; return [u - 3.9, u + 3.9, D / 2 - 6, D / 2 - 4.8]; }) : [] };
 }
 export const servBrand = (t, p) => t === 'w' ? 'Truckwas' : t === 'b' ? 'Heuver' : t === 'v' ? 'TVM' : t === 'm' || t === 'f' ? p.b : p.n;

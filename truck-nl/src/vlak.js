@@ -3,12 +3,12 @@
 import { CDT } from './cdt.js';
 
 /** soorten ondergrond; dezelfde nummers als in tools/wegen/bron.py */
-export const K = { niets: 0, zoab: 1, asfalt: 2, steen: 3, klinker: 4, beton: 5, drempel: 6, drempelsteen: 7, zandweg: 8, busbaan: 9, fietsrood: 10, fietstegel: 11, fietsbeton: 12, tegel: 13, stoepsteen: 14, stoepasfalt: 15, pad: 16, parkeer: 17, parkeerklinker: 18, parkeerasfalt: 19, parkeergras: 20, inrit: 21, inritasfalt: 22, inritpad: 23, berm: 24, grasbeton: 25, eilandsteen: 26, eilandbeton: 27, gras: 28, perk: 29, bos: 30, naaldbos: 31, weiland: 32, akker: 33, ruig: 34, erf: 35, plein: 36, terrein: 37, grind: 38, zand: 39, water: 40, oever: 41, spoor: 42, kunstwerk: 44, overweg: 45, vliegveld: 46, trap: 47, gat: 48, buiten: 60 };
+export const K = { niets: 0, zoab: 1, asfalt: 2, steen: 3, klinker: 4, beton: 5, drempel: 6, drempelsteen: 7, zandweg: 8, busbaan: 9, fietsrood: 10, fietstegel: 11, fietsbeton: 12, tegel: 13, stoepsteen: 14, stoepasfalt: 15, pad: 16, parkeer: 17, parkeerklinker: 18, parkeerasfalt: 19, parkeergras: 20, inrit: 21, inritasfalt: 22, inritpad: 23, berm: 24, grasbeton: 25, eilandsteen: 26, eilandbeton: 27, gras: 28, perk: 29, bos: 30, naaldbos: 31, weiland: 32, akker: 33, ruig: 34, erf: 35, plein: 36, terrein: 37, grind: 38, zand: 39, water: 40, oever: 41, spoor: 42, kunstwerk: 44, overweg: 45, vliegveld: 46, trap: 47, gat: 48, tuin: 49, buiten: 60 };
 const vlag = (...n) => { const a = new Uint8Array(64); for (const k of n) a[K[k]] = 1; return a; };
 /** rijbaan: hier hoor je te rijden */
 export const RIJ = vlag('zoab', 'asfalt', 'steen', 'klinker', 'beton', 'drempel', 'drempelsteen', 'zandweg', 'busbaan', 'overweg', 'inrit', 'inritasfalt', 'parkeer', 'parkeerklinker', 'parkeerasfalt', 'vliegveld');
 export const HARD = vlag('zoab', 'asfalt', 'steen', 'klinker', 'beton', 'drempel', 'drempelsteen', 'busbaan', 'overweg', 'inrit', 'inritasfalt', 'parkeer', 'parkeerklinker', 'parkeerasfalt', 'vliegveld', 'fietsrood', 'fietstegel', 'fietsbeton', 'tegel', 'stoepsteen', 'stoepasfalt', 'eilandsteen', 'eilandbeton', 'plein', 'trap', 'kunstwerk', 'erf');
-export const ZACHT = vlag('berm', 'grasbeton', 'gras', 'perk', 'bos', 'naaldbos', 'weiland', 'akker', 'ruig', 'terrein', 'grind', 'zand', 'oever', 'spoor', 'pad', 'zandweg', 'inritpad', 'parkeergras', 'buiten', 'niets');
+export const ZACHT = vlag('tuin', 'berm', 'grasbeton', 'gras', 'perk', 'bos', 'naaldbos', 'weiland', 'akker', 'ruig', 'terrein', 'grind', 'zand', 'oever', 'spoor', 'pad', 'zandweg', 'inritpad', 'parkeergras', 'buiten', 'niets');
 /** hoeveel hoger dan de rijbaan (m) */
 export const OP = (() => { const a = new Float32Array(64); for (const [n, h] of Object.entries({ tegel: .11, stoepsteen: .11, stoepasfalt: .10, eilandsteen: .12, eilandbeton: .12, trap: .12, inrit: .035, inritasfalt: .03, drempel: .07, drempelsteen: .07 })) a[K[n]] = h; return a; })();
 const { floor, min, max, abs, hypot, sqrt } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v, glad = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
@@ -49,6 +49,7 @@ export function veld(G, X0, Y0, H) {
 export const inVeld = (h, u, v) => { const x = clamp(u / 10, 0, 99.9999), y = clamp(v / 10, 0, 99.9999), i = floor(x), j = floor(y), f = x - i, g = y - j, k = j * 101 + i; return (h[k] * (1 - f) + h[k + 1] * f) * (1 - g) + (h[k + 101] * (1 - f) + h[k + 102] * f) * g; };
 
 // ---------- hoogte van weg en berm samen ----------
+const BS = 21;   // getallen per stuk weg in Hoogte.B
 /** tunnelmonden: hoe ver zijn we (langs de weg) van een tunnel? Daar staan rechte wanden in plaats van taluds */
 export function kuilen(G) {
   if (G._kuil) return G._kuil; const K = G._kuil = new Map(), rij = [];
@@ -56,26 +57,59 @@ export function kuilen(G) {
   for (const [e, d] of rij) { if ((K.get(e) ?? 1e9) <= d) continue; K.set(e, d); if (d > 260) continue; for (const n of [0, 1]) for (const q of G.at(G.node(e, n))) { const f = q >> 1; if (f !== e) rij.push([f, d ? d + G.len[e] : 1]); } } return K;
 }
 export class Hoogte {
-  /** wegen binnen dit gebied; maai(x, y) = maaiveld */
-  constructor(G, x0, y0, x1, y1, maai) {
-    this.maai = maai; this.C = 20; this.x0 = x0; this.y0 = y0; this.w = Math.ceil((x1 - x0) / this.C) + 1; this.h = Math.ceil((y1 - y0) / this.C) + 1; this.c = new Array(this.w * this.h); const B = this.B = [], P = kuilen(G), S = {}; this.ov = 99; this.zr = 0; this.f = 0;
+  /** wegen binnen dit gebied; maai(x, y) = maaiveld; erven = terreinen (zie bayOf in poi.js) */
+  constructor(G, x0, y0, x1, y1, maai, erven = []) {
+    this.erf = erven; this.maai = maai; this.C = 20; this.G = G; this.x0 = x0; this.y0 = y0; this.x1 = x1; this.y1 = y1; this.w = Math.ceil((x1 - x0) / this.C) + 1; this.h = Math.ceil((y1 - y0) / this.C) + 1; this.c = new Array(this.w * this.h); const B = this.B = [], P = kuilen(G), S = {}; this.ov = 99; this.zr = 0; this.f = 0;
     for (const e of G.edgesIn(x0 - 30, y0 - 30, x1 + 30, y1 + 30)) {
       const L = G.line(e), kuil = P.get(e); let A = {}, C = {}; G.section(e, L.s[0], A); for (let i = 0; i < L.n - 1; i++) {
         G.section(e, L.s[i + 1], C); const a = A, c = C; A = c; C = a;
         const dx = L.x[i + 1] - L.x[i], dy = L.y[i + 1] - L.y[i], l = hypot(dx, dy); if (l < .02) continue; const f = L.f[i], lo0 = a.lo, hi0 = a.hi, lo1 = c.lo, hi1 = c.hi, m = max(-lo0, -lo1, hi0, hi1, 0) + 13; let wand = 0;
         if (kuil !== undefined && !f) { const mx = (L.x[i] + L.x[i + 1]) / 2, my = (L.y[i] + L.y[i + 1]) / 2, z = (L.z[i] + L.z[i + 1]) / 2, zij = (t) => maai(clamp(mx + L.ty[i] * t, x0, x1), clamp(my - L.tx[i] * t, y0, y1)); if (max(zij(hi0 + 7), zij(lo0 - 7)) > z + .8) wand = 1; }
-        const b = B.length; B.push(L.x[i], L.y[i], dx / l, dy / l, l, L.z[i], L.z[i + 1], G.bank(e, L.s[i]), G.bank(e, L.s[i + 1]), lo0, lo1, hi0, hi1, f, wand, e, a.l, c.l, a.r, c.r);
+        const b = B.length; B.push(L.x[i], L.y[i], dx / l, dy / l, l, L.z[i], L.z[i + 1], G.bank(e, L.s[i]), G.bank(e, L.s[i + 1]), lo0, lo1, hi0, hi1, f, wand, e, a.l, c.l, a.r, c.r, L.s[i]);
         const i0 = max(0, floor((min(L.x[i], L.x[i + 1]) - m - x0) / this.C)), i1 = min(this.w - 1, floor((max(L.x[i], L.x[i + 1]) + m - x0) / this.C)), j0 = max(0, floor((min(L.y[i], L.y[i + 1]) - m - y0) / this.C)), j1 = min(this.h - 1, floor((max(L.y[i], L.y[i + 1]) + m - y0) / this.C)); for (let j = j0; j <= j1; j++) for (let k = i0; k <= i1; k++) (this.c[j * this.w + k] ||= []).push(b);
       }
     }
   }
+  /** ligt dit punt midden op een rijstrook? (RD, z = hoogte; m = zoveel meter binnen de rand van de rijstroken) */
+  rijstrook(x, y, z, m = .35, lager = 1.4) { return this.raak(x, y, z - lager, z + 1.4, m, true); }
+  /** loopt hier tussen de hoogtes z0 en z1 een rijstrook? (m = zoveel meter binnen de rand van de rijstroken; ook net voorbij het eind van een stuk, in de knik van een bocht) */
+  raak(x, y, z0, z1, m = .35, tunnel = false) {
+    if (x < this.x0 || y < this.y0 || x >= this.x1 || y >= this.y1) return this._buur(x, y).raak(x, y, z0, z1, m, tunnel); const L = this.c[floor((y - this.y0) / this.C) * this.w + floor((x - this.x0) / this.C)], B = this.B; if (L) for (const b of L) { if (B[b + 13] === 2 && !tunnel) continue; const h = this._doe(b, x, y); if (this._o > 3 || h < z0 || h > z1) continue; const ex = x - B[b], ey = y - B[b + 1], u = clamp((ex * B[b + 2] + ey * B[b + 3]) / B[b + 4], 0, 1), lat = ex * B[b + 3] - ey * B[b + 2]; if (lat > B[b + 16] + (B[b + 17] - B[b + 16]) * u + m && lat < B[b + 18] + (B[b + 19] - B[b + 18]) * u - m) return true; } return false; }
+  /** de wegen in het vak hiernaast, voor gebouwen, muren en vangrails die over de rand van dit vak heen lopen */
+  _buur(x, y) {
+    const w = this.x1 - this.x0, h = this.y1 - this.y0, i = floor((x - this.x0) / w), j = floor((y - this.y0) / h), B = this.B_ ||= new Map(), k = i * 100 + j; let H = B.get(k);
+    if (!H) { const a = this.x0 + i * w, b = this.y0 + j * h; B.set(k, H = new Hoogte(this.G, a, b, a + w, b + h, (u, v) => this.maai(clamp(u, this.x0, this.x1 - .01), clamp(v, this.y0, this.y1 - .01)))); } return H;
+  }
+  /** ligt hier asfalt van een weg op de grond (geen brug of tunnel)? */
+  grondweg(x, y) { const L = this.c[floor((y - this.y0) / this.C) * this.w + floor((x - this.x0) / this.C)], B = this.B; if (L) for (const b of L) { if (B[b + 13]) continue; this._doe(b, x, y); if (!this._o) return true; } return false; }
   _doe(b, x, y) {   // zet u (langs), ov (buiten het asfalt) en z op de weg
     const B = this.B, ex = x - B[b], ey = y - B[b + 1], l = B[b + 4], s = ex * B[b + 2] + ey * B[b + 3], lat = ex * B[b + 3] - ey * B[b + 2], u = clamp(s / l, 0, 1), lo = B[b + 9] + (B[b + 10] - B[b + 9]) * u, hi = B[b + 11] + (B[b + 12] - B[b + 11]) * u, o = s < 0 ? -s : s > l ? s - l : 0, d = max(0, lat - hi, lo - lat); this._l = clamp(lat, lo - .6, hi + .6); this._o = o ? hypot(o, d) : d; const st = max(0, B[b + 16] + (B[b + 17] - B[b + 16]) * u - lat, lat - B[b + 18] - (B[b + 19] - B[b + 18]) * u); this._s = o ? hypot(o, st) : st; return B[b + 5] + (B[b + 6] - B[b + 5]) * u + this._l * (B[b + 7] + (B[b + 8] - B[b + 7]) * u);
   }
   /** hoogte van de grond (geen bruggen of tunnels): de weg waarvan de rijstroken het dichtst bij liggen weegt het zwaarst; daarna staat in ov hoe ver het dichtstbijzijnde asfalt is */
   z(x, y, weg = false) {
-    const g = this.maai(x, y), L = this.c[floor((y - this.y0) / this.C) * this.w + floor((x - this.x0) / this.C)]; this.ov = 99; this.wand = 0; if (!L) return g; let A = 0, Z = 0, d = 99, laag = 1e9; for (const b of L) { if (this.B[b + 13]) continue; const z = this._doe(b, x, y); if (this._o < .35 && z < laag) laag = z; } laag += 1.4; for (const b of L) { if (this.B[b + 13]) continue; const z = this._doe(b, x, y), o = this._o; if (o > 13 || z > laag) continue; if (o < d) { d = o; this.wand = this.B[b + 14]; } const a = 1 / ((this._s + .15) * (this._s + .15) * (this._s + .15)); A += a; Z += a * z; }
-    if (d > 13) return g; this.ov = d; const zr = this.zr = Z / A, R = this.wand ? .5 : clamp(2.4 + 1.7 * abs(zr - g), 3.4, 13); return d <= (weg ? 4 : .4) ? zr : g + (zr - g) * (1 - glad(.4, R, d));
+    let z = this._z(x, y, weg); if (this.erf.length) for (const b of this.erf) {
+      const dx = x - b.x, dy = y - b.y, u = dx * b.tx + dy * b.ty, v = dx * b.rx + dy * b.ry, [u0, u1, v0, v1] = b.yard, du = max(u0 - u, u - u1), dv = max(v0 - v, v - v1); if (du > 7 || dv > 7) continue; const h = b.z + b.su * clamp(u, u0, u1) - .03, d = max(du, dv);
+      if (d < 0) { if (this.ov > .3) z = min(z, h - .3 * min(1, -d * 4)); } else { const w = this.ov < 9 && v < v0 ? d / (d + max(0, this.ov - .4) + 1e-6) : glad(0, 7, hypot(max(0, du), max(0, dv))); z = h + (z - h) * w; }
+    } return z;
+  }
+  _z(x, y, weg) {
+    const g = this.maai(x, y), L = this.c[floor((y - this.y0) / this.C) * this.w + floor((x - this.x0) / this.C)], B = this.B, T = this.t3 ||= []; this.ov = 99; this.wand = 0; if (!L) return g; let A = 0, Z = 0, d = 99, laag = 1e9, lr = 1e9, n = 0;
+    for (const b of L) { if (B[b + 13]) continue; const z = this._doe(b, x, y), o = this._o; if (o > 13) continue; if (o < .35 && z < laag) laag = z; if (o < .35 && this._s < .35 && z < lr) lr = z; T[n++] = z; T[n++] = o; T[n++] = this._s; T[n++] = b; } laag = (lr < 1e9 ? lr : laag) + 1.4;   // liggen hier wegen op verschillende hoogte, dan telt de laagste met een rijstrook op deze plek
+    let zn = 0, sn = 1e9; for (let i = 0; i < n; i += 4) { if (T[i] > laag) continue; if (T[i + 1] < d) { d = T[i + 1]; this.wand = B[T[i + 3] + 14]; } const s = T[i + 2] + max(0, T[i + 1] - .35) * 4; if (s < sn) { sn = s; zn = T[i]; } } if (d > 13) return g;
+    const op = 1 - glad(.3, 2.5, d);   // op het asfalt van een weg telt een andere weg alleen mee als die daar ook ligt en ongeveer even hoog is; ertussenin wegen ze naar afstand
+    for (let i = 0; i < n; i += 4) { if (T[i] > laag) continue; const s = T[i + 2] + .15, a = (1 - op * max(glad(.3, 2.5, T[i + 1]), glad(.5, 1.3, abs(T[i] - zn)))) / (s * s * s); A += a; Z += a * T[i]; }
+    this.ov = d; const zr = this.zr = A > 0 ? Z / A : g, R = this.wand ? .5 : clamp(2.4 + 1.7 * abs(zr - g), 3.4, 13); return d <= (weg ? 4 : .4) ? zr : g + (zr - g) * (1 - glad(.4, R, d));
+  }
+  /** stuk weg op de grond met hier een rijstrook (marge m), of -1 */
+  strook(x, y, m) { const L = this.c[floor((y - this.y0) / this.C) * this.w + floor((x - this.x0) / this.C)]; let r = -1, d = m; if (L) for (const b of L) { if (this.B[b + 13]) continue; this._doe(b, x, y); if (this._s <= d) { d = this._s; r = b; } } return r; }
+  /** midden van de rijstroken van stuk b, op de hoogte van dit punt langs de weg */
+  midden(b, x, y) { const B = this.B, l = B[b + 4], s = clamp((x - B[b]) * B[b + 2] + (y - B[b + 1]) * B[b + 3], 0, l), u = s / l, la = (B[b + 16] + (B[b + 17] - B[b + 16]) * u + B[b + 18] + (B[b + 19] - B[b + 18]) * u) / 2; return [B[b] + B[b + 2] * s + B[b + 3] * la, B[b + 1] + B[b + 3] * s - B[b + 2] * la]; }
+  /** dichtstbijzijnde weg op de grond: plaats in B, of -1 */
+  stuk(x, y) { const L = this.c[floor((y - this.y0) / this.C) * this.w + floor((x - this.x0) / this.C)]; let r = -1, d = 13; if (L) for (const b of L) { if (this.B[b + 13]) continue; this._doe(b, x, y); if (this._o + .01 * this._s < d) { d = this._o + .01 * this._s; r = b; } } return r; }
+  /** meters dwars op en langs de weg van stuk b; zo loopt een steenpatroon met de weg mee */
+  langs(b, x, y) {
+    const B = this.B, e = B[b + 15], L = this.c[floor((y - this.y0) / this.C) * this.w + floor((x - this.x0) / this.C)]; let r = b, d = 1e9; if (L) for (const q of L) { if (B[q + 15] !== e) continue; const l = B[q + 4], ex = x - B[q], ey = y - B[q + 1], s = clamp(ex * B[q + 2] + ey * B[q + 3], 0, l), D = hypot(ex - B[q + 2] * s, ey - B[q + 3] * s); if (D < d) { d = D; r = q; } }
+    const ex = x - B[r], ey = y - B[r + 1], s = ex * B[r + 2] + ey * B[r + 3], eerst = B[r + 20] === 0, laatst = B[r + BS + 15] !== e; return [ex * B[r + 3] - ey * B[r + 2], B[r + 20] + clamp(s, eerst ? -99 : 0, laatst ? 99 : B[r + 4])];
   }
   /** hoogte van het wegvlak dat het dichtst bij z0 ligt, ook op bruggen en in tunnels */
   bij(x, y, z0, marge = 1.2) { const L = this.c[floor((y - this.y0) / this.C) * this.w + floor((x - this.x0) / this.C)]; let best = this.z(x, y), v = abs(best - z0); this.f = 0; if (L) for (const b of L) { const f = this.B[b + 13]; if (!f) continue; const z = this._doe(b, x, y); if (this._o < marge && abs(z - z0) < v) { v = abs(z - z0); best = z; this.f = f; } } return best; }
@@ -93,24 +127,44 @@ export function net(v, H, F, X0, Y0, lod = 0) {
     for (let i = 0; i < A.n; i++) { const l = A.l[i] === 255 ? K.buiten : A.l[i] || K.gras, r = A.r[i] === 255 ? K.buiten : A.r[i] || K.gras; let p = A.a[i], X = A.x[p] * 2, Y = A.y[p] * 2; for (let j = 0; j < A.c[i]; j++, k++) { X += A.dx[k] * 2; Y += A.dy[k] * 2; const q = punt(clamp(X, 0, M), clamp(Y, 0, M)); if (l !== r) rand(p, q, l, r); p = q; } if (l !== r) rand(p, A.b[i], l, r); }
   }
   // maaiveld: grof waar het vlak is, fijn waar het hobbelt
-  const q = F.q, st = lod ? 50 : 40, gr = lod ? .25 : .05; const hz = new Float32Array(101 * 101); for (let j = 0, k = 0; j <= 100; j++) for (let i = 0; i <= 100; i++, k++) hz[k] = q[k] || !lod ? H.z(X0 + i * 10, Y0 + j * 10) : F.h[k];
+  const q = F.q, st = lod ? 50 : 40, gr = lod ? .25 : .05; const hz = new Float32Array(101 * 101); for (let j = 0, k = 0; j <= 100; j++) for (let i = 0; i <= 100; i++, k++) { hz[k] = q[k] || !lod ? H.z(X0 + i * 10, Y0 + j * 10) : F.h[k]; if (lod && (q[k] || !lod) && H.ov < .5) hz[k] -= .45; }
   const n = st / 10; for (let j = 0, k = 0; j <= 100; j++) for (let i = 0; i <= 100; i++, k++) {
     const rnd = i === 0 || j === 0 || i === 100 || j === 100; let ja = i % n === 0 && j % n === 0 || rnd && (!lod || i % 5 === 0 && j % 5 === 0); if (!ja && (!lod || i % 2 === 0 && j % 2 === 0)) { const a = min(floor(i / n) * n, 100 - n), b = min(floor(j / n) * n, 100 - n), f = (i - a) / n, g = (j - b) / n, p = b * 101 + a; ja = abs(hz[k] - ((hz[p] * (1 - f) + hz[p + n] * f) * (1 - g) + (hz[p + n * 101] * (1 - f) + hz[p + n * 102] * f) * g)) > gr; }
     if (ja) punt(i * 1000, j * 1000, hz[k]);
   }
   // voet van het talud en, op afstand, de rand van het asfalt
-  const B = H.B; for (let b = 0; b < B.length; b += 20) { if (B[b + 13]) continue; const l = B[b + 4], m = max(1, Math.round(l / (lod ? 40 : 14))); for (let i = 0; i < m; i++) { const u = (i + .5) / m, s = u * l, lo = B[b + 9] + (B[b + 10] - B[b + 9]) * u, hi = B[b + 11] + (B[b + 12] - B[b + 11]) * u; for (const t of lod ? [lo, hi, lo - 5, hi + 5] : B[b + 14] ? [lo - .7, hi + .7] : [lo - 1.6, hi + 1.6, lo - 4, hi + 4]) { const px = B[b] + B[b + 2] * s + B[b + 3] * t - X0, py = B[b + 1] + B[b + 3] * s - B[b + 2] * t - Y0; if (px <= .5 || py <= .5 || px >= 999.5 || py >= 999.5) continue; const h = H.z(X0 + px, Y0 + py); if (!lod && !B[b + 14] && (H.ov < abs(t > 0 ? t - hi : lo - t) - .3 || abs(h - F0(F, px, py)) < .10 && abs(H.zr - h) < .10)) continue; punt(Math.round(px * 100), Math.round(py * 100), h); } } }
+  const B = H.B; for (let b = 0; b < B.length; b += BS) { if (B[b + 13]) continue; const l = B[b + 4], m = max(1, Math.round(l / (lod ? 40 : 14))); for (let i = 0; i < m; i++) { const u = (i + .5) / m, s = u * l, lo = B[b + 9] + (B[b + 10] - B[b + 9]) * u, hi = B[b + 11] + (B[b + 12] - B[b + 11]) * u; for (const t of lod ? [lo, hi, lo - 5, hi + 5] : B[b + 14] ? [lo - .7, hi + .7] : [lo - 1.6, hi + 1.6, lo - 4, hi + 4]) { const px = B[b] + B[b + 2] * s + B[b + 3] * t - X0, py = B[b + 1] + B[b + 3] * s - B[b + 2] * t - Y0; if (px <= .5 || py <= .5 || px >= 999.5 || py >= 999.5) continue; const h = H.z(X0 + px, Y0 + py); if (!lod && !B[b + 14] && (H.ov < abs(t > 0 ? t - hi : lo - t) - .3 || abs(h - F0(F, px, py)) < .10 && abs(H.zr - h) < .10)) continue; punt(Math.round(px * 100), Math.round(py * 100), lod && H.ov < .5 ? h - .45 : h); } } }
   const W = v?.W, w0 = x.length; if (W && !lod) for (let i = 0; i < W.n; i++) punt(clamp(W.x[i] * 2, 1, M - 1), clamp(W.y[i] * 2, 1, M - 1), W.z[i] * .05);
-  const bouw = () => { const c = new CDT(x, y, M); for (let i = 0; i < E.length; i += 4) c.rand(E[i], E[i + 1], E[i + 2], E[i + 3]); const S = lod || !A ? new Uint8Array(c.nt).fill(K.buiten) : c.soorten(), Z = new Float32Array(c.nv); for (let i = 0; i < x.length; i++) if (c.id[i] === i) Z[i] = z[i]; const hk = [[0, 0], [M, 0], [M, M], [0, M]]; for (let i = 0; i < 4; i++) Z[c.n + i] = H.z(X0 + hk[i][0] / 100, Y0 + hk[i][1] / 100); const N = { c, S, Z, Zs: Z, n: x.length, O: null }; if (!lod && A) hoogtes(N, H, X0, Y0); return N; };
-  let N = bouw(); if (!lod && A) { for (let ronde = 0; ronde < 2; ronde++) { const nw = naast(N, H, X0, Y0); if (!nw.length) break; for (let i = 0; i < nw.length; i += 3) { x.push(nw[i]); y.push(nw[i + 1]); z.push(nw[i + 2]); } N = bouw(); } water(N, W, w0); } const { c, S, Z } = N;
-  // stoep hoger dan de rijbaan; zachte grond sluit aan op de hoogste buur; water bepaalt de oever
-  const op = new Float32Array(c.nv); for (let q = 0; q < c.nt; q++) { const o = OP[S[q]]; if (o > .05 && !RIJ[S[q]]) for (let i = 0; i < 3; i++) op[c.v[3 * q + i]] = max(op[c.v[3 * q + i]], o); }
-  const O = N.O, Zs = N.Zs; N.hoog = (p, k) => { if (O && O[p] === O[p]) { if (k === K.water) return O[p]; if (ZACHT[k]) return min(Zs[p], O[p] + .05); } return ZACHT[k] ? Zs[p] + (Zs[p] - Z[p] < .3 ? op[p] : 0) : Z[p] + OP[k]; }; return N;
+  const bouw = () => { const c = new CDT(x, y, M); for (let i = 0; i < E.length; i += 4) c.rand(E[i], E[i + 1], E[i + 2], E[i + 3]); const S = lod || !A ? new Uint8Array(c.nt).fill(K.buiten) : c.soorten(); if (!lod && A) dicht({ c, S }); const Z = new Float32Array(c.nv); for (let i = 0; i < x.length; i++) if (c.id[i] === i) Z[i] = z[i]; const hk = [[0, 0], [M, 0], [M, M], [0, M]]; for (let i = 0; i < 4; i++) Z[c.n + i] = H.z(X0 + hk[i][0] / 100, Y0 + hk[i][1] / 100); const N = { c, S, Z, Zs: Z, n: x.length, O: null }; if (!lod && A) hoogtes(N, H, X0, Y0); return N; };
+  // een gat in de kaart (tunnel eronder) waar volgens het wegennet gewoon een weg ligt: asfalt
+  const dicht = N => { const { c, S } = N; for (let q = 0; q < c.nt; q++) if (S[q] === K.gat) { const a = c.v[3 * q], b = c.v[3 * q + 1], d = c.v[3 * q + 2]; if (H.grondweg(X0 + (c.X[a] + c.X[b] + c.X[d]) / 300, Y0 + (c.Y[a] + c.Y[b] + c.Y[d]) / 300)) S[q] = K.asfalt; } };
+  const klaar = () => { const N = bouw(); if (!lod && A) { verhard(N, H, X0, Y0); water(N, W, w0); } hoogte(N); return N; };
+  let N = klaar(); if (!lod) for (let ronde = 0; ronde < 4; ronde++) { const nw = naast(N, H, X0, Y0, ronde); if (!nw.length) break; for (let i = 0; i < nw.length; i += 3) { x.push(nw[i]); y.push(nw[i + 1]); z.push(nw[i + 2]); } N = klaar(); } return N;
 }
-/** plekken op het asfalt waar het net meer dan een paar centimeter naast de weg ligt */
-function naast(N, H, X0, Y0) {
-  const B = H.B, uit = [], V = new Vloer({ X: N.c.X, Y: N.c.Y, v: N.c.v, t: N.c.t, S: N.S, Z: null }), Zp = N.Z, gehad = new Set();
-  for (let b = 0; b < B.length; b += 20) { if (B[b + 13]) continue; const l = B[b + 4], m = max(1, Math.round(l / 7)); for (let i = 0; i <= m; i++) { const u = i / m, s = u * l, lo = B[b + 9] + (B[b + 10] - B[b + 9]) * u, hi = B[b + 11] + (B[b + 12] - B[b + 11]) * u; for (const f of [.02, .5, .98]) { const la = lo + (hi - lo) * f, px = B[b] + B[b + 2] * s + B[b + 3] * la - X0, py = B[b + 1] + B[b + 3] * s - B[b + 2] * la - Y0; if (px < .3 || py < .3 || px > 999.7 || py > 999.7) continue; const q = V.zoek(px, py); if (q < 0 || N.S[q] === K.gat) continue; const h = V.vlakke(q, px, py, Zp), z = H.z(X0 + px, Y0 + py, true); if (abs(h - z) < .05) continue; const X = Math.round(px * 100), Y = Math.round(py * 100), k = Math.round(X / 60) * 4096 + Math.round(Y / 60); if (gehad.has(k)) continue; gehad.add(k); uit.push(X, Y, z); } } } return uit;
+/** hoogte van een punt van het net, gezien vanuit een soort: stoep hoger dan de rijbaan, zachte grond sluit aan op de hoogste buur, water bepaalt de oever */
+function hoogte(N) {
+  const { c, S, Z, O, Zs } = N, op = new Float32Array(c.nv); for (let q = 0; q < c.nt; q++) { const o = OP[S[q]]; if (o > .05 && !RIJ[S[q]]) for (let i = 0; i < 3; i++) op[c.v[3 * q + i]] = max(op[c.v[3 * q + i]], o); }
+  N.hoog = (p, k) => { if (O && O[p] === O[p]) { if (k === K.water) return O[p]; if (ZACHT[k]) return min(Zs[p], O[p] + .05); } return ZACHT[k] ? Zs[p] + (Zs[p] - Z[p] < .3 ? op[p] : 0) : Z[p] + OP[k]; };
+}
+/** onder een rijstrook ligt altijd verharding: waar de officiële kaart gras of een slootje heeft, loopt het wegdek gewoon door */
+function verhard(N, H, X0, Y0) {
+  const { c, S } = N; let V = null; N.oud = S.slice(); for (let q = 0; q < c.nt; q++) {
+    const k = S[q]; if (!ZACHT[k] && k !== K.water || k === K.zandweg) continue; const a = c.v[3 * q], b = c.v[3 * q + 1], d = c.v[3 * q + 2], x = (c.X[a] + c.X[b] + c.X[d]) / 300, y = (c.Y[a] + c.Y[b] + c.Y[d]) / 300, r = H.strook(X0 + x, Y0 + y, .15); if (r < 0) continue;
+    V ||= new Vloer({ X: c.X, Y: c.Y, v: c.v, t: c.t, S: N.oud, Z: null }); const [mx, my] = H.midden(r, X0 + x, Y0 + y), u = mx - X0, w = my - Y0, m = u > 0 && w > 0 && u < 1000 && w < 1000 ? V.zoek(u, w) : -1, km = m >= 0 ? V.S[m] : 0; S[q] = km && RIJ[km] && km !== K.zandweg ? km : K.asfalt;
+  }
+}
+/** plekken op het asfalt waar het net meer dan een paar centimeter naast de weg ligt; de eerste ronde ook de randen van rijstroken die op zachte grond liggen */
+function naast(N, H, X0, Y0, ronde) {
+  const B = H.B, uit = [], { c, S, Z } = N, V = new Vloer({ X: c.X, Y: c.Y, v: c.v, t: c.t, S, Z: null }), gehad = new Set();
+  const zet = (px, py, z) => { const X = Math.round(px * 100), Y = Math.round(py * 100), k = Math.round(X / 60) * 4096 + Math.round(Y / 60); if (gehad.has(k)) return; gehad.add(k); uit.push(X, Y, z); };
+  const toon = new Float32Array(3), hoog = (q, px, py) => { const k = S[q], o = OP[k]; for (let i = 0; i < 3; i++) { const p = c.v[3 * q + i]; toon[i] = N.hoog(p, k) - o; } const a = c.v[3 * q], b = c.v[3 * q + 1], d = c.v[3 * q + 2], x = px * 100, y = py * 100, D = (c.X[b] - c.X[a]) * (c.Y[d] - c.Y[a]) - (c.Y[b] - c.Y[a]) * (c.X[d] - c.X[a]), u = ((x - c.X[a]) * (c.Y[d] - c.Y[a]) - (y - c.Y[a]) * (c.X[d] - c.X[a])) / D, w = ((c.X[b] - c.X[a]) * (y - c.Y[a]) - (c.Y[b] - c.Y[a]) * (x - c.X[a])) / D; return toon[0] * (1 - u - w) + toon[1] * u + toon[2] * w; };
+  // naast een veel lagere of hogere weg staan driehoeken bijna rechtop: daar krijgt de rand van elke rijstrook om de meter een eigen punt, zodat de helling er buiten blijft
+  let steil = null; for (let q = 0; q < c.nt; q++) { const k = S[q]; if (k === K.water || k === K.gat) continue; const a = c.v[3 * q], b = c.v[3 * q + 1], d = c.v[3 * q + 2], h = max(Z[a], Z[b], Z[d]) - min(Z[a], Z[b], Z[d]); if (h < .35) continue; const x0 = min(c.X[a], c.X[b], c.X[d]) / 400, x1 = max(c.X[a], c.X[b], c.X[d]) / 400, y0 = min(c.Y[a], c.Y[b], c.Y[d]) / 400, y1 = max(c.Y[a], c.Y[b], c.Y[d]) / 400; if (h < (ZACHT[k] ? .22 : .07) * 4 * max(x1 - x0, y1 - y0)) continue; steil ||= new Uint8Array(62500); for (let j = floor(y0); j <= min(249, floor(y1)); j++) for (let i = floor(x0); i <= min(249, floor(x1)); i++) steil[j * 250 + i] = 1; }
+  for (let b = 0; b < B.length; b += BS) {
+    if (B[b + 13]) continue; const l = B[b + 4], m = max(1, Math.round(l / 7)); for (let i = 0; i <= m; i++) { const u = i / m, s = u * l, lo = B[b + 9] + (B[b + 10] - B[b + 9]) * u, hi = B[b + 11] + (B[b + 12] - B[b + 11]) * u; for (const f of [.02, .5, .98]) { const la = lo + (hi - lo) * f, px = B[b] + B[b + 2] * s + B[b + 3] * la - X0, py = B[b + 1] + B[b + 3] * s - B[b + 2] * la - Y0; if (px < .3 || py < .3 || px > 999.7 || py > 999.7) continue; const q = V.zoek(px, py); if (q < 0 || S[q] === K.gat || S[q] === K.water) continue; const z = H.z(X0 + px, Y0 + py, true); if (abs(hoog(q, px, py) - z) < .05) continue; zet(px, py, z); } }
+    if (steil) for (let s = .1 + (ronde & 1) * .5; s < l; s += 1) { const u = s / l, lo = B[b + 9] + (B[b + 10] - B[b + 9]) * u, hi = B[b + 11] + (B[b + 12] - B[b + 11]) * u; const l0 = B[b + 16] + (B[b + 17] - B[b + 16]) * u, l1 = B[b + 18] + (B[b + 19] - B[b + 18]) * u; for (const la of [l0 - .25, l0, l0 * .75 + l1 * .25, (l0 + l1) / 2, l0 * .25 + l1 * .75, l1, l1 + .25]) { const px = B[b] + B[b + 2] * s + B[b + 3] * la - X0, py = B[b + 1] + B[b + 3] * s - B[b + 2] * la - Y0; if (px < .3 || py < .3 || px > 999.7 || py > 999.7 || !steil[floor(py / 4) * 250 + floor(px / 4)]) continue; const q = V.zoek(px, py); if (q < 0 || S[q] === K.gat || S[q] === K.water) continue; let z = H.z(X0 + px, Y0 + py, true); const zb = H._doe(b, X0 + px, Y0 + py); if (zb < z - .5) z = zb; if (abs(hoog(q, px, py) - z) >= .05) zet(px, py, z); } }
+    if (ronde || !N.oud) continue; const n = max(1, Math.round(l / 2.5)); for (let i = 0; i <= n; i++) { const u = i / n, s = u * l; for (const la of [B[b + 16] + (B[b + 17] - B[b + 16]) * u - .3, B[b + 18] + (B[b + 19] - B[b + 18]) * u + .3]) { const px = B[b] + B[b + 2] * s + B[b + 3] * la - X0, py = B[b + 1] + B[b + 3] * s - B[b + 2] * la - Y0; if (px < .3 || py < .3 || px > 999.7 || py > 999.7) continue; const q = V.zoek(px, py), k = q < 0 ? 0 : N.oud[q]; if (!k || !ZACHT[k] && k !== K.water || k === K.zandweg) continue; zet(px, py, H.z(X0 + px, Y0 + py, true)); } }
+  } return uit;
 }
 /** punten van het wegdek volgen altijd de weg, ook als de officiële rand iets buiten onze band valt */
 function hoogtes(N, H, X0, Y0) {
@@ -128,19 +182,34 @@ function water(N, W, w0) {
 }
 
 // ---------- van net naar beeld ----------
-/** vlakken per soort (water en buiten apart), stoepranden en keermuren */
-export function beeld(N, H, X0, Y0, S3) {
-  const { c, S, Z } = N, { v, t, X, Y, nt } = c, nv = c.nv, R = {};
-  // vloeiende normaal per punt
-  const nx = new Float32Array(nv), ny = new Float32Array(nv), nz = new Float32Array(nv); for (let q = 0; q < nt; q++) { const a = v[3 * q], b = v[3 * q + 1], d = v[3 * q + 2], x1 = (X[b] - X[a]) / 100, y1 = (Y[b] - Y[a]) / 100, z1 = Z[b] - Z[a], x2 = (X[d] - X[a]) / 100, y2 = (Y[d] - Y[a]) / 100, z2 = Z[d] - Z[a], p = y1 * z2 - z1 * y2, r = z1 * x2 - x1 * z2, s = x1 * y2 - y1 * x2, l = sqrt(p * p + r * r + s * s) || 1, w = min(1, s) / l; for (const i of [a, b, d]) { nx[i] += p * w; ny[i] += r * w; nz[i] += s * w; } }
-  const hoog = N.hoog;
-  const maak = keus => { const ix = new Map(), P = [], C = [], Q = [], I = []; const pt = (p, k) => { const s = p * 64 + k; let i = ix.get(s); if (i === undefined) { ix.set(s, i = C.length); P.push(X[p] / 100, hoog(p, k), -Y[p] / 100); const l = hypot(nx[p], ny[p], nz[p]) || 1; Q.push(nx[p] / l * 127, nz[p] / l * 127, -ny[p] / l * 127, 0); C.push(k); } return i; }; for (let q = 0; q < nt; q++) { const k = S[q]; if (!keus(k)) continue; I.push(pt(v[3 * q], k), pt(v[3 * q + 1], k), pt(v[3 * q + 2], k)); } return C.length ? { pos: new Float32Array(P), nor: new Int8Array(Q), k: new Uint8Array(C), idx: C.length > 65535 ? new Uint32Array(I) : new Uint16Array(I) } : null; };
-  R.vlak = maak(k => k !== K.water && k !== K.buiten && k !== K.gat); R.water = maak(k => k === K.water); R.land = maak(k => k === K.buiten);
+/** steenpatronen lopen met de weg mee */
+const RICHTING = vlag('tuin', 'steen', 'klinker', 'beton', 'drempelsteen', 'fietstegel', 'fietsbeton', 'tegel', 'stoepsteen', 'parkeer', 'parkeerklinker', 'inrit', 'eilandsteen', 'grasbeton', 'parkeergras', 'overweg');
+/** deze soorten krijgen het uiterlijk van het landschap eromheen (gewassen, weiland) */
+export const VELD = vlag('buiten', 'weiland', 'akker');
+/** vloeiende normaal per punt van het net */
+export function normalen(N) {
+  const { c, Z } = N, { v, X, Y, nt, nv } = c, n = N.nor = new Float32Array(3 * nv); for (let q = 0; q < nt; q++) { const a = v[3 * q], b = v[3 * q + 1], d = v[3 * q + 2], x1 = (X[b] - X[a]) / 100, y1 = (Y[b] - Y[a]) / 100, z1 = Z[b] - Z[a], x2 = (X[d] - X[a]) / 100, y2 = (Y[d] - Y[a]) / 100, z2 = Z[d] - Z[a], p = y1 * z2 - z1 * y2, r = z1 * x2 - x1 * z2, s = x1 * y2 - y1 * x2, l = sqrt(p * p + r * r + s * s) || 1, w = min(1, s) / l; for (const i of [a, b, d]) { n[3 * i] += p * w; n[3 * i + 1] += r * w; n[3 * i + 2] += s * w; } }
+  for (let i = 0; i < nv; i++) { const l = hypot(n[3 * i], n[3 * i + 1], n[3 * i + 2]) || 1; n[3 * i] /= l; n[3 * i + 1] /= l; n[3 * i + 2] = l === 1 && !n[3 * i + 2] ? 1 : n[3 * i + 2] / l; } return n;
+}
+/** vlakken: 'vlak' (verharding en berm), 'land' (akkers en alles buiten de officiële kaart) en 'water'; S3 krijgt stoepranden en keermuren */
+export function beeld(N, H, X0, Y0, S3, lod = 0) {
+  const { c, S } = N, { v, t, X, Y, nt } = c, nor = N.nor || normalen(N), hoog = N.hoog, diep = lod ? 6 : 3.5;
+  const maak = (keus, uv) => {
+    const ix = new Map(), P = [], C = [], Q = [], I = [], T = []; const zet = (x, y, z, p, k, a, b) => { P.push(x, z, -y); Q.push(nor[3 * p] * 127, nor[3 * p + 2] * 127, -nor[3 * p + 1] * 127, 0); C.push(k); if (uv) T.push(a, b); return C.length - 1; };
+    const pt = (p, k, st) => { const s = (p * 64 + k) * 1048576 + (st < 0 ? 0 : H.B[st + 15] + 1); let i = ix.get(s); if (i === undefined) { const x = X[p] / 100, y = Y[p] / 100, [a, b] = st < 0 ? [x, y] : H.langs(st, X0 + x, Y0 + y); ix.set(s, i = zet(x, y, hoog(p, k), p, k, a, b)); } return i; };
+    for (let q = 0; q < nt; q++) {
+      const k = S[q]; if (!keus(k)) continue; const a = v[3 * q], b = v[3 * q + 1], d = v[3 * q + 2], st = uv && RICHTING[k] ? H.stuk(X0 + (X[a] + X[b] + X[d]) / 300, Y0 + (Y[a] + Y[b] + Y[d]) / 300) : -1; const o = [pt(a, k, st), pt(b, k, st), pt(d, k, st)]; I.push(...o);
+      // aan de rand van het vak een schort naar beneden, dan zie je geen kier als de buren een andere versie hebben
+      if (k !== K.water) for (let i = 0; i < 3; i++) if (t[3 * q + i] < 0) { const p = o[i], r = o[(i + 1) % 3], m = [p, r].map(w => zet(P[3 * w], -P[3 * w + 2], P[3 * w + 1] - diep, v[3 * q + (w === p ? i : (i + 1) % 3)], k, uv ? T[2 * w] : 0, uv ? T[2 * w + 1] : 0)); I.push(r, p, m[0], r, m[0], m[1]); }
+    }
+    return C.length ? { pos: new Float32Array(P), nor: new Int8Array(Q), k: new Uint8Array(C), ...(uv ? { uv: new Float32Array(T) } : {}), idx: C.length > 65535 ? new Uint32Array(I) : new Uint16Array(I) } : null;
+  };
+  const R = { vlak: maak(k => k !== K.water && k !== K.gat && !VELD[k], true), water: maak(k => k === K.water), land: maak(k => VELD[k]) };
   // hoogteverschil tussen twee soorten: stoeprand, kademuur of wand
   if (S3) for (let h = 0; h < 3 * nt; h++) {
     const g = t[h]; if (g < 0) continue; const k = S[floor(h / 3)], m = S[floor(g / 3)]; if (k === m || k === K.water || k === K.gat || m === K.gat) continue; const a = v[h], b = v[h % 3 === 2 ? h - 2 : h + 1], ha = hoog(a, k), hb = hoog(b, k), la = hoog(a, m), lb = hoog(b, m); if (ha - la < .012 && hb - lb < .012) continue;
     // k (links van a -> b) ligt hoger: vlak naar rechts gericht
-    const A = [X[a] / 100, 0, -Y[a] / 100], B = [X[b] / 100, 0, -Y[b] / 100], d = max(ha - la, hb - lb), diep = m === K.water ? .6 : .03; S3.rand(A, B, min(la, ha) - diep, min(lb, hb) - diep, ha, hb, d, k, m);
+    const A = [X[a] / 100, 0, -Y[a] / 100], B = [X[b] / 100, 0, -Y[b] / 100], d = max(ha - la, hb - lb), onder = m === K.water ? .6 : .03; S3.rand(A, B, min(la, ha) - onder, min(lb, hb) - onder, ha, hb, d, k, m);
   } return R;
 }
 

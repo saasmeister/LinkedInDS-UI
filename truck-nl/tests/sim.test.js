@@ -1,7 +1,7 @@
 // speelt het spel zonder beeld: rit rijden, laden, lossen, overslaan, flitsen, politie en opslaan
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
 import { Graph, gunzip } from '../src/graph.js'; import { Sim } from '../src/sim.js'; import { Game } from '../src/game.js'; import { cameras } from '../src/law-data.js'; import { CARGO } from '../src/econ.js'; import { limit } from '../src/traffic.js';
-const rd = f => fs.readFileSync(new URL('../public/' + f, import.meta.url)), js = f => JSON.parse(rd(f)); const G = new Graph(js('map/graph.json'), await gunzip(rd('map/graph.bin')), await gunzip(rd('map/dem.bin'))), poi = js('map/poi.json'), C = cameras(G);
+const rd = f => fs.readFileSync(new URL('../public/' + f, import.meta.url)), js = f => JSON.parse(rd(f)); const G = new Graph(js('map/graph.json'), await gunzip(rd('map/graph.bin')), await gunzip(rd('map/dem.bin'))), poi = js('map/poi.json'), C = cameras(G, js('map/flits.json'));
 const teller = z => () => { z = (z * 1103515245 + 12345) % 2147483648; return z / 2147483648; }, dt = 1 / 25, STIL = { gas: 0, brake: 0, steer: 0 };
 const doos = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: k => m.delete(k) }; };
 const spel = (o = {}) => { const rng = teller(o.z || 7), store = o.store || doos(); Math.random = rng; const game = new Game({ poi, partners: js('partners.json'), store, rng }); if (o.verder) assert.ok(game.laad_(), 'geen bewaard spel'); else game.nieuw({ naam: 'Test', bedrijf: 'Test BV', vest: 2, truck: 'daf_xf', polis: 'tvm-casco' }); const s = new Sim({ G, poi, game, cams: C, traj: C.traj, rng, cap: o.cap ?? 0, names: [] }); s.opt.hulp = o.hulp ?? 2; s.start(); return { s, game, store, log: [] }; };
@@ -9,7 +9,7 @@ const spel = (o = {}) => { const rng = teller(o.z || 7), store = o.store || doos
 const rijd = (q, sec, stop = () => false, inp = () => STIL) => { for (let i = 0; i < sec / dt; i++) { q.s.step(dt, inp(i * dt)); for (const m of q.s.uit.splice(0)) q.log.push(m); if (stop()) return true; } return false; };
 /** op de route zetten, zoveel meter voor het einde */
 const naar = (q, over) => { const rt = q.s.rt, p = rt.point(Math.max(0, rt.len - over)); rt.zet(Math.max(0, rt.len - over)); q.s._opWeg(p.e, p.s, p.d, 15, 0); q.s.P.on = true; q.s.P.park = false; };
-const snelweg = (L = 3000) => { for (let e = 0; e < G.E; e++) if (G.cls[e] === 0 && !G.link[e] && G.ow[e] && G.len[e] > L && G.nl(e, 1) >= 2 && G.lim[e] >= 100) return e; };
+const snelweg = (L = 2200) => { for (let e = 0; e < G.E; e++) if (G.cls[e] === 0 && !G.link[e] && !G.los[e] && G.ow[e] && G.len[e] > L && G.nl(e, 1) >= 2 && G.lim[e] >= 100) return e; };
 
 test('rit: laden, lossen en betaald krijgen', () => {
   const q = spel(), { s, game } = q; let r = null; for (const o of game.aanbod()) if (CARGO[o.c].lv <= 1) { r = s.neem(o); if (typeof r !== 'string') break; } assert.equal(typeof r, 'object'); const geld = game.s.geld;
@@ -21,7 +21,7 @@ test('blijven remmen is niet achteruit', () => {
   rijd(q, .3); rijd(q, 4, () => false, () => ({ gas: 0, brake: 1, steer: 0 })); assert.equal(s.P.rev, true); assert.ok(s.P.v < -.3, 'rijdt niet achteruit: ' + s.P.v);
 });
 test('flitspaal geeft een boete', () => {
-  const q = spel({ hulp: 0 }), { s, game } = q; let k = null; for (const [e, L] of s.L.m) { for (const p of L) if (G.lim[e] === 80 && G.len[e] > 300 && (p.d > 0 ? p.s : G.len[e] - p.s) > 100) { k = { e, p }; break; } if (k) break; }
+  const q = spel({ hulp: 0 }), { s, game } = q; let k = null; for (const [e, L] of s.L.m) { for (const p of L) if (p.sn && !p.rl && G.lim[e] === 80 && G.len[e] > 300 && (p.d > 0 ? p.s : G.len[e] - p.s) > 100) { k = { e, p }; break; } if (k) break; }
   s._opWeg(k.e, k.p.s - k.p.d * 30, k.p.d, 97 / 3.6, 0); rijd(q, 4, () => game.s.boetes?.length); const b = game.s.boetes[0]; assert.ok(b && b.k === 'snel' && b.bedrag > 0, 'geen boete'); assert.ok(q.log.some(m => m.t === 'boete' && m.flits));
 });
 test('politie zet je aan de kant en rijdt weer weg', () => {

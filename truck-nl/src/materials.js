@@ -6,12 +6,13 @@ export const U = {
   uT: { value: 0 }, uWx: { value: new T.Vector4(0, 0, 0, 0) },              // nat, plassen, regen, nacht
   uNoise: { value: null }, uCl: { value: new T.Vector4(0, 0, 5200, 0) },    // wolkschaduw: verschuiving x/z, schaal, hoeveelheid
   uSunW: { value: new T.Vector3(0, 1, 0) }, uHP: { value: new T.Vector3() }, uHD: { value: new T.Vector3(0, 0, -1) }, uHC: { value: new T.Vector4(0, 0, 0, 0) }, // koplampen, w = groot licht
-  uC: { value: null }, uN: { value: null }, uAsC: { value: null }, uAsN: { value: null }, uWaN: { value: null }, uLamp: { value: 0 }, uAmb: { value: new T.Vector3(.2, .24, .3) }, uWind: { value: new T.Vector2(1, .3) }, uLeaf: { value: null },
+  uC: { value: null }, uN: { value: null }, uWaN: { value: null }, uLamp: { value: 0 }, uAmb: { value: new T.Vector3(.2, .24, .3) }, uWind: { value: new T.Vector2(1, .3) }, uLeaf: { value: null },
   uSpr: { value: 0 },
   uBod: { value: null }, uBo: { value: new T.Vector4(0, 0, 0, 0) },         // luchtfoto van de grond: hoogte, begroeiing (zie gras.js)
   uZa: { value: 0 },                                                        // aantal metingen voor zachte schaduw (0 = gewoon)
   uA2: { value: .5 },                                                       // drempel voor bladranden
   uGrR: { value: 0 },                                                       // tot hoe ver er echte graspollen staan
+  uPx: { value: .001 },                                                     // meters per beeldpunt op een meter afstand
   uKr: { value: null }, uKm: { value: new T.Vector4(0, 0, 0, 0) },          // boomkronen (r) en licht van straatlantaarns (g) rond de camera
 };
 export const LAYER = { grass: 0, soil: 1, sand: 2, forest: 3, klinker: 4, concrete: 5, brick: 6, tiles: 7, bark: 8 };
@@ -20,14 +21,14 @@ export async function loadTextures(base, renderer, tick = () => {}) {
   const img = async (f, o) => createImageBitmap(await (await fetch(`${base}tex/${f}`)).blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none', ...o }), an = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const names = Object.keys(LAYER), N = 512, cv = new OffscreenCanvas(N, N), cx = cv.getContext('2d', { willReadFrequently: true }), arr = async (s, srgb) => { const d = new Uint8Array(N * N * 4 * names.length); await Promise.all(names.map(async (n, i) => { const b = await img(`${n}_${s}.webp`); cx.globalCompositeOperation = 'copy'; cx.drawImage(b, 0, 0, N, N); d.set(cx.getImageData(0, 0, N, N).data, i * N * N * 4); tick(); })); const t = new T.DataArrayTexture(d, N, N, names.length); t.format = T.RGBAFormat; t.wrapS = t.wrapT = T.RepeatWrapping; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.generateMipmaps = true; t.anisotropy = an; if (srgb) t.colorSpace = T.SRGBColorSpace; t.needsUpdate = true; return t; };
   const tex = async (f, srgb, a = an) => { const t = new T.Texture(await img(f)); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = a; t.flipY = false; if (srgb) t.colorSpace = T.SRGBColorSpace; t.needsUpdate = true; tick(); return t; };
-  const [c, n, ac, as, w, no, le] = await Promise.all([arr('c', true), arr('n', false), tex('asphalt_c.webp', true, 16), tex('asphalt_n.webp', false, 16), tex('water_n.webp', false), tex('noise.png', false, 1), tex('leaves.webp', true, 4)]);
-  U.uC.value = c; U.uN.value = n; U.uAsC.value = ac; U.uAsN.value = as; U.uWaN.value = w; U.uNoise.value = no; le.wrapS = le.wrapT = T.ClampToEdgeWrapping; U.uLeaf.value = le;
+  const [c, n, w, no, le] = await Promise.all([arr('c', true), arr('n', false), tex('water_n.webp', false), tex('noise.png', false, 1), tex('leaves.webp', true, 4)]);
+  U.uC.value = c; U.uN.value = n; U.uWaN.value = w; U.uNoise.value = no; le.wrapS = le.wrapT = T.ClampToEdgeWrapping; U.uLeaf.value = le;
 }
 
 const HEAD = /* glsl */`
 #define LAMP vec3(.98, .80, .56)
 uniform vec4 uWx, uCl; uniform float uT, uLamp; uniform sampler2D uNoise; uniform vec3 uSunW, uHP, uHD; uniform vec4 uHC; varying vec3 vWP;
-float gRough = .8, gMetal = 0., gAO = 1., gRefl = 0., gThru = 0., gSpec = 1., gLak = 0.; vec3 gN = vec3(0., 1., 0.), gEm = vec3(0.);
+float gRough = .8, gMetal = 0., gAO = 1., gRefl = 0., gThru = 0., gSpec = 1., gLak = 0., gWeg = 1.; vec3 gN = vec3(0., 1., 0.), gEm = vec3(0.);
 float h21(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973)); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 vec2 ripples(vec2 u) { vec2 n = vec2(0.); for (int i = 0; i < 2; i++) { vec2 g = floor(u), f = fract(u) - .5; float h = h21(g + float(i) * 17.), t = fract(uT * 1.1 + h); vec2 d = f - (vec2(h21(g + 3.7), h21(g + 9.1)) - .5) * .5; float r = length(d), k = r - t * .42; n += d / (r + .02) * sin(k * 55.) * smoothstep(.085, 0., abs(k)) * (1. - t); u = u * 1.43 + 7.3; } return n * uWx.z; }
 float cloudN(vec2 m) { vec2 q = m / 5200.; return texture2D(uNoise, q).r * .55 + texture2D(uNoise, q * 3.1 + .37).g * .27 + texture2D(uNoise, q * .137 + .11).r * .18; }
@@ -42,7 +43,7 @@ void wetten(inout vec3 c, float por, float pud) { float w = uWx.x; if (w <= .001
 `;
 const LB = T.ShaderChunk.lights_fragment_begin.replace('getSunShadow( sunShadowMap[ i ], sunLightShadow, UNROLLED_LOOP_INDEX ) : 1.0;', m => m + '\n\t\tdirectLight.color *= cloudSh( vWP );\n\t\t#if defined( THRU ) || defined( GRASLICHT )\n\t\treflectedLight.directDiffuse += directLight.color * material.diffuseColor * pow( saturate( dot( - geometryViewDir, directLight.direction ) * .5 + .5 ), 2. ) * gThru;\n\t\t#endif\n\t\t#ifdef LAKLAAG\n\t\tif ( gLak > 0. ) { vec3 dn_ = fwidth( geometryNormal ); float k_ = ( 1. - smoothstep( .02, .2, max( max( dn_.x, dn_.y ), dn_.z ) ) ) * saturate( dot( reflect( - geometryViewDir, geometryNormal ), directLight.direction ) ); reflectedLight.directSpecular += directLight.color * gLak * ( .04 + .5 * pow( 1. - saturate( dot( geometryNormal, geometryViewDir ) ), 5. ) ) * ( pow( k_, 2600. ) * 90. + pow( k_, 160. ) * 1.2 ); }\n\t\t#endif');
 /** omgevingslicht: onder bomen donkerder en groener, onder lantaarns warm verlicht */
-const AO = `{ vec3 og = omg( vWP );\n#ifdef GEENKR\nog.x = 0.; og.y *= .30;\n#endif\nvec3 ao_ = gAO * mix( vec3( 1. ), vec3( .30, .36, .27 ), min( 1., og.x ) ); reflectedLight.indirectDiffuse *= ao_; reflectedLight.indirectSpecular *= ao_ * gSpec; reflectedLight.directSpecular *= gSpec;\n#ifdef WEGDEK\n// berm en bomen kaatsen ook licht op de weg: schaduw is minder blauw dan de lucht alleen\n{ float dr_ = .62 * ( 1. - .5 * uWx.x ); reflectedLight.indirectDiffuse = mix( reflectedLight.indirectDiffuse, dot( reflectedLight.indirectDiffuse, vec3( .30, .59, .11 ) ) * vec3( 1.06, 1., .92 ), dr_ ); reflectedLight.indirectSpecular = mix( reflectedLight.indirectSpecular, dot( reflectedLight.indirectSpecular, vec3( .30, .59, .11 ) ) * vec3( 1.04, 1., .94 ), dr_ * ( 1. - uWx.x ) ); }\n#endif\n#ifdef LAKLAAG\nif ( gLak > 0. ) { vec3 dn_ = max( abs( dFdx( geometryNormal ) ), abs( dFdy( geometryNormal ) ) ); float gr_ = max( max( dn_.x, dn_.y ), dn_.z ), fl_ = gLak * mix( .04 + .96 * pow( 1. - saturate( dot( geometryNormal, geometryViewDir ) ), 5. ), .08, smoothstep( .015, .20, gr_ ) ); reflectedLight.indirectDiffuse *= 1. - fl_; reflectedLight.directDiffuse *= 1. - fl_; reflectedLight.indirectSpecular = reflectedLight.indirectSpecular * ( 1. - fl_ ) + getIBLRadiance( geometryViewDir, geometryNormal, min( .6, .04 + gr_ * 1.5 ) ) * fl_ * ao_; }\n#endif\nif ( uLamp > 0. && og.y > .001 ) reflectedLight.directDiffuse += ( .28 + .72 * saturate( dot( geometryNormal, viewMatrix[ 1 ].xyz ) ) ) * material.diffuseColor * LAMP * og.y * uLamp * ( .30 + .70 * max( 0., dot( nonPerturbedNormal, ( viewMatrix * vec4( 0., 1., 0., 0. ) ).xyz ) ) ) * gAO; }`;
+const AO = `{ vec3 og = omg( vWP );\n#ifdef GEENKR\nog.x = 0.; og.y *= .30;\n#endif\nvec3 ao_ = gAO * mix( vec3( 1. ), vec3( .30, .36, .27 ), min( 1., og.x ) ); reflectedLight.indirectDiffuse *= ao_; reflectedLight.indirectSpecular *= ao_ * gSpec; reflectedLight.directSpecular *= gSpec;\n#if defined( WEGDEK ) || defined( GRASLICHT )\n// berm en bomen kaatsen ook licht op de weg: schaduw is minder blauw dan de lucht alleen\n{ float dr_ = gWeg * .62 * ( 1. - .5 * uWx.x ); reflectedLight.indirectDiffuse = mix( reflectedLight.indirectDiffuse, dot( reflectedLight.indirectDiffuse, vec3( .30, .59, .11 ) ) * vec3( 1.06, 1., .92 ), dr_ ); reflectedLight.indirectSpecular = mix( reflectedLight.indirectSpecular, dot( reflectedLight.indirectSpecular, vec3( .30, .59, .11 ) ) * vec3( 1.04, 1., .94 ), dr_ * ( 1. - uWx.x ) ); }\n#endif\n#ifdef LAKLAAG\nif ( gLak > 0. ) { vec3 dn_ = max( abs( dFdx( geometryNormal ) ), abs( dFdy( geometryNormal ) ) ); float gr_ = max( max( dn_.x, dn_.y ), dn_.z ), fl_ = gLak * mix( .04 + .96 * pow( 1. - saturate( dot( geometryNormal, geometryViewDir ) ), 5. ), .08, smoothstep( .015, .20, gr_ ) ); reflectedLight.indirectDiffuse *= 1. - fl_; reflectedLight.directDiffuse *= 1. - fl_; reflectedLight.indirectSpecular = reflectedLight.indirectSpecular * ( 1. - fl_ ) + getIBLRadiance( geometryViewDir, geometryNormal, min( .6, .04 + gr_ * 1.5 ) ) * fl_ * ao_; }\n#endif\nif ( uLamp > 0. && og.y > .001 ) reflectedLight.directDiffuse += ( .28 + .72 * saturate( dot( geometryNormal, viewMatrix[ 1 ].xyz ) ) ) * material.diffuseColor * LAMP * og.y * uLamp * ( .30 + .70 * max( 0., dot( nonPerturbedNormal, ( viewMatrix * vec4( 0., 1., 0., 0. ) ).xyz ) ) ) * gAO; }`;
 const BEAM = `#if NUM_SUN_LIGHTS > 0\nif ( uHC.x > 0. ) { vec3 hl; directLight.color = beamLight( vWP, hl ); directLight.visible = true; directLight.direction = normalize( ( viewMatrix * vec4( hl, 0. ) ).xyz );\n#ifdef THRU\nvec3 dc_ = material.diffuseContribution; material.diffuseContribution = mix( vec3( dot( dc_, vec3( .30, .59, .11 ) ) ) * vec3( 1.06, 1., .84 ), dc_, .74 ) * .40; RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight ); material.diffuseContribution = dc_;\n#else\nRE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );\n#endif\n}\n#endif`;
 
 // ---------- zachte zonneschaduw ----------
@@ -96,106 +97,11 @@ export const glassy = m => { m.transparent = true; m.blending = T.CustomBlending
 export const additive = m => { m.transparent = true; m.blending = T.CustomBlending; m.blendSrc = T.SrcAlphaFactor; m.blendDst = T.OneFactor; m.blendSrcAlpha = T.ZeroFactor; m.blendDstAlpha = T.OneFactor; m.depthWrite = false; return m; };
 
 const ARR = `uniform highp sampler2DArray uC, uN;\nvec3 tC(vec2 u, float l) { return texture(uC, vec3(u, l)).rgb; }\nvec3 tN(vec2 u, float l) { return texture(uN, vec3(u, l)).rgb; }\n`;
-// ---------- maaiveld ----------
-const LAND = /* glsl */`
-uniform sampler2D uS0, uS1; varying vec3 vL; varying float vK;
-vec3 crop(float id, float an, vec2 p, float n0, float n1, out float rough) {
-  float a = an / 16. * 3.14159, c = dot(p, vec2(-sin(a), cos(a))), al = dot(p, vec2(cos(a), sin(a))), fw = fwidth(c); vec3 so = tC(p / 4., 1.), gr = tC(p / 4., 0.); rough = .95;
-  float tram = smoothstep(.25 + fw, .05, abs(abs(mod(c, 24.) - 12.) - .9));
-  if (id < 1.5) { float r = mix(.5, smoothstep(.2, .8, abs(fract(c / .25) - .5) * 2.), smoothstep(.12, .03, fw)); vec3 g = mix(vec3(.085, .170, .028), vec3(.130, .225, .040), n0) * (.75 + .5 * r) * (.8 + .5 * gr.g * 2.); return mix(g, so * .9, tram * .8); }
-  if (id < 2.5) { float r = smoothstep(.16, .02, abs(fract(c / .75) - .5)) * step(.35, h21(floor(vec2(c / .75, al / .16)))); return mix(so * (.8 + .4 * n0), vec3(.07, .16, .03), mix(.16, r, smoothstep(.3, .08, fw)) * .75); }
-  if (id < 3.5) { float r = abs(fract(c / .75) - .5) * 2.; vec3 b = so * mix(.85, .5 + .75 * r, smoothstep(.4, .1, fw)); float g = smoothstep(.42, .9, r) * smoothstep(.35, .6, n1); return mix(b, vec3(.07, .15, .03), g * .8 * smoothstep(.4, .1, fw) + .12 * step(.4, fw)); }
-  if (id < 4.5) return so * (.75 + .55 * n0);
-  if (id < 5.5) { // tulpen: stroken in kleur
-    float w = 9., k = floor(c / w), h = h21(vec2(k, an + 3.)); vec3 t = h < .2 ? vec3(.62, .02, .025) : h < .38 ? vec3(.80, .52, .02) : h < .54 ? vec3(.72, .10, .26) : h < .68 ? vec3(.25, .03, .26) : h < .8 ? vec3(.78, .74, .66) : h < .92 ? vec3(.80, .18, .015) : vec3(.30, .34, .62); float bed = abs(fract(c / 1.8) - .5) * 2., q = smoothstep(.06, .16, bed), path = smoothstep(.02, .06, abs(fract(c / w) - .0) * step(fract(c / w), .5) + (1. - fract(c / w)) * step(.5, fract(c / w))); float n = texture2D(uNoise, p / 2.3).g;
-    vec3 f = mix(vec3(.055, .125, .03), t, smoothstep(.30, .55, n + .18 * n0)); return mix(so * .8, f, q * path); }
-  if (id < 6.5) return tC(p / 5., 2.) * (.85 + .3 * n0);
-  if (id < 7.5) return mix(vec3(.085, .062, .045), mix(vec3(.13, .10, .055), vec3(.10, .125, .04), n1), smoothstep(.35, .65, n0)) * (.7 + gr.g * 1.6);
-  if (id < 8.5) return mix(gr * .72, tC(p / 4., 3.), n0 * .6);
-  if (id < 9.5) return mix(vec3(.17, .145, .075), vec3(.085, .125, .03), smoothstep(.3, .7, n0)) * (.6 + gr.g * 2.2);
-  if (id < 10.5) return mix(gr * .95, so * .8, smoothstep(.60, .82, n0) * .45);
-  if (id < 11.5) { float t = smoothstep(.46, .52, n0); rough = mix(.95, .84, t); return mix(gr * .9, tC(p / 5., 5.) * .34, t); }
-  if (id < 12.5) return mix(gr * .95, so * .9, smoothstep(.18, .1, abs(fract(c / 4.4 + .02) - .15)) * .7);
-  if (id < 13.5) return mix(tC(p / 5., 5.) * .75, gr, smoothstep(.5, .6, n1) * .6);
-  if (id < 14.5) { rough = .85; return mix(tC(p / 4., 5.) * .8, mix(so, gr, .4), smoothstep(.45, .6, n0) * .8); }
-  rough = .85; return tC(p / 5., 5.) * .95;
-}
-`;
-const own = (u, f) => { const m = f(u); m.userData.u = u; return m; };
-export const landMat = () => own({ uS0: { value: null }, uS1: { value: null } }, u => surface({ key: 'land', def: { GRASLICHT: 1 }, u, vh: 'attribute float k; varying vec3 vL; varying float vK;', vn: 'objectNormal = vec3(0., 1., 0.);', v: 'vL = position; vK = k;', fh: 'uniform float uGrR;\n' + ARR + LAND, f: /* glsl */`
-  vec2 sp = vec2(vL.x, vL.z + 1000.), su = sp / 1000.; vec4 b = texture2D(uS1, su); if (vK < .5 && (b.r > .5 || b.b > .5)) discard;
-  vec2 p = vec2(vL.x, -vL.z); float n0 = texture2D(uNoise, p / 250.).r, n1 = texture2D(uNoise, p / 40.).g, n2 = texture2D(uNoise, p / 8.).b; vec2 rw = (vec2(n2, texture2D(uNoise, p.yx / 20. + .4).b) - .5) * .0062; vec4 a = texture2D(uS0, su + rw); float af = length(vWP - cameraPosition), far = smoothstep(60., 500., af);
-  vec3 g1 = tC(p / 4., 0.), g2 = tC(p.yx / 12.5, 0.), gr = mix(g1, g2, .45) * mix(vec3(.80, .92, .70), vec3(1.14, 1.10, .92), n0) * (.80 + .42 * n1); float mow = sin(p.x * .5 + p.y * .23) * .5 + .5; gr *= mix(1., .93 + .1 * mow, .5) * vec3(1.36, 1.35, 1.32); gr = mix(gr, gr * vec3(1.32, 1.12, .92), smoothstep(.52, .78, texture2D(uNoise, p / 97.).b) * .7); gr *= mix(.78, 1., max(step(uGrR, 1.), smoothstep(uGrR * .55, uGrR, af)));
-  vec3 nt = tN(p / 4., 0.); vec3 c = gr; float rough = .95; gRough = .95; vec2 bump = (nt.xy - .5) * 1.3;
-  if (vK < .5) {
-    ivec2 sz = textureSize(uS1, 0); vec4 q = texelFetch(uS1, clamp(ivec2(su * vec2(sz)), ivec2(0), sz - 1), 0); float gi = floor(q.g * 255. + .5), id = floor(gi / 16.), an = mod(gi, 16.); float wob = (n2 - .5) * .35, cov = smoothstep(.40, .60, a.r + wob * (1. - abs(a.r * 2. - 1.)));
-    if (cov > .003) { float r2; vec3 f = crop(max(id, 1.), an, p, n0, n1, r2); c = mix(c, f, cov); rough = mix(rough, r2, cov); if (id > 1.5 && id < 6.5) bump = mix(bump, (tN(p / 4., id > 5.5 ? 2. : 1.).xy - .5) * 2., cov); }
-    float fo = smoothstep(.30, .72, a.g + wob * 1.5) * mix(1., smoothstep(.25, .6, n1 + n2 * .5), .55 * (1. - smoothstep(.75, 1., a.g))); if (fo > .003) { c = mix(c, tC(p / 4., 3.) * mix(vec3(1.), vec3(.85, .72, .6), id) * (.95 + .7 * n1), fo); gAO = mix(1., .88, fo); }
-    float ya = smoothstep(.4, .6, a.b); if (ya > .003) { c = mix(c, tC(p / 5., 5.) * .8, ya); rough = mix(rough, .85, ya); }
-    gSpec = mix(.7, .18, (1. - cov * .7) * (1. - ya)); gThru = .34 * (1. - cov * .6) * (1. - ya) * (1. - fo); float bank = smoothstep(.12, .5, b.r); c = mix(c, mix(vec3(.055, .05, .026), vec3(.07, .10, .03), n2), bank * .85);
-    float pud = smoothstep(.70, .82, texture2D(uNoise, p / 26.).g * .85 + .16 * n1) * (1. - fo) * (1. - bank); gRough = rough; gN = normalize(vec3(bump.x, 1., -bump.y) + vec3(uSunW.x, 0., uSunW.z) * .55 * (1. - ya) * (1. - fo)); if (ya > .5) wetten(c, 1., pud); else wetgras(c, pud * mix(.15, .8, cov * step(1.5, id)));
-  } else { vec3 fn = normalize(cross(dFdx(vWP), dFdy(vWP))); if (fn.y < 0.) fn = -fn; gN = normalize(fn + vec3(bump.x, 0., -bump.y) * .8); c *= .92; gSpec = .2; gThru = .34; wetgras(c, 0.); }
-  diffuseColor.rgb = c;` }, { side: T.FrontSide }));
-
-export const waterMat = () => own({ uS1: { value: null } }, u => surface({ key: 'water', u, vh: 'varying vec3 vL;', vn: 'objectNormal = vec3(0., 1., 0.);', v: 'vL = position;', fh: `uniform sampler2D uWaN, uS1; uniform vec2 uWind; varying vec3 vL;`, f: /* glsl */`
-  vec2 su = vec2(vL.x, vL.z + 1000.) / 1000.; float w = texture2D(uS1, su).r; vec2 p = vL.xz; float d = length(vWP - cameraPosition);
-  if (w < .42) { diffuseColor.rgb = vec3(.035, .032, .02) * (.6 + texture2D(uNoise, p / 5.).g); gRough = .9; }
-  else { vec2 t = uWind * uT; vec3 a = texture2D(uWaN, p / 5. + t * .035).xyz - .5, b = texture2D(uWaN, p.yx / 12.5 - t.yx * .021).xyz - .5, e = texture2D(uWaN, p / 40. + t * .006).xyz - .5; float k = (.10 + .16 * uWx.z) * smoothstep(260., 8., d) + .018; vec2 n = (a.xy + b.xy * 1.2 + e.xy * 1.5) * k + ripples(p * 2.4) * .18; gN = normalize(vec3(n.x, 1., n.y)); gRough = .05 + .17 * smoothstep(12., 260., d); gRefl = 1.; float ed = smoothstep(.9, .5, w); diffuseColor.rgb = mix(vec3(.012, .020, .016), vec3(.035, .040, .020), ed); }` }));
-
-// ---------- wegdek met Nederlandse belijning ----------
-const LINE = /* glsl */`
-varying vec4 vR, vQ, vC;
-float ln(float x, float x0, float w, float f) { return clamp((w * .5 + f * .5 - abs(x - x0)) / f, 0., min(1., w / f)); }
-float dsh(float s, float on, float per, float f) { f = max(f, 1e-3); float a = s - f * .5, b = s + f * .5; return clamp((floor(b / per) * on + min(mod(b, per), on) - floor(a / per) * on - min(mod(a, per), on)) / f, 0., 1.); }
-vec2 marks(float lat, float s, float fx, float fs, out float green) { // x = wit
-  float st = mod(vC.x, 16.), L = vR.z, R = vR.w, aL = vQ.x, aR = vQ.y, n = vC.y, W = vC.w, one = vC.z, m = 0.; green = 0.; if (s < vQ.z || s > vQ.w) return vec2(0.);
-  float w = st < .5 ? .17 : st > 4.5 ? .15 : .12, blk = dsh(s, 3., 6., fs);
-  if (st < 1.5 || st > 4.5) { // snelweg, autoweg, verbindingsweg
-    float eR = ln(lat, R, w, fx), eL = ln(lat, L, w, fx); m = max(m, aR > .4 ? max(ln(lat, R, .32, fx) * blk, ln(lat, R + aR, w, fx)) : eR); m = max(m, aL > .4 ? max(ln(lat, L, .32, fx) * blk, ln(lat, L - aL, w, fx)) : eL);
-    if (one > .5) { for (float i = 1.; i < min(n, 7.); i++) m = max(m, ln(lat, R - i * W, .14, fx) * dsh(s, 3., 12., fs)); }
-    else { float h = max(1., floor(n * .5)); m = max(m, max(ln(lat, -.28, .14, fx), ln(lat, .28, .14, fx))); green = ln(lat, 0., .30, fx) * step(st, 1.5); for (float i = 1.; i < h; i++) m = max(m, max(ln(lat, R - i * W, .14, fx), ln(lat, L + i * W, .14, fx)) * dsh(s, 3., 12., fs)); }
-  } else if (st < 2.5) { // 80-weg: onderbroken kantstreep, dubbele as
-    m = max(ln(lat, R + aR - .08, w, fx), ln(lat, L - aL + .08, w, fx)) * dsh(s, 3., 6., fs); if (one > .5) { for (float i = 1.; i < min(n, 6.); i++) m = max(m, ln(lat, R - i * W, .12, fx) * dsh(s, 3., 12., fs)); } else { float h = max(1., floor(n * .5)), dk = step(.45, h21(vec2(floor(s / 260.), n))); m = max(m, max(ln(lat, -.17, .11, fx), ln(lat, .17, .11, fx)) * mix(dsh(s, 3., 6., fs), 1., dk)); for (float i = 1.; i < h; i++) m = max(m, max(ln(lat, R - i * W, .12, fx), ln(lat, L + i * W, .12, fx)) * dsh(s, 3., 12., fs)); }
-  } else if (st < 3.5) m = max(ln(lat, R - .12, .1, fx), ln(lat, L + .12, .1, fx)) * dsh(s, 1., 4., fs); // 60-weg
-  else if (one > .5) { for (float i = 1.; i < min(n, 5.); i++) m = max(m, ln(lat, R - i * W, .1, fx) * dsh(s, 1., 4., fs)); } else { float h = max(1., floor(n * .5)); m = ln(lat, 0., .1, fx) * (h > 1.5 ? 1. : dsh(s, 3., 6., fs)); for (float i = 1.; i < h; i++) m = max(m, max(ln(lat, R - i * W, .1, fx), ln(lat, L + i * W, .1, fx)) * dsh(s, 1., 4., fs)); }
-  return vec2(m, 0.);
-}
-`;
-export const roadMat = () => surface({ key: 'road', def: { WEGDEK: 1 }, vh: 'attribute vec4 r, q, c; varying vec4 vR, vQ, vC; varying vec3 vL;', vn: 'objectNormal = vec3(0., 1., 0.);', v: 'vR = r; vQ = q; vC = c; vL = position;', pull: '.0030 + (mod(c.x, 16.) > 4.5 ? .0010 : c.y < 2.5 ? .0 : .0005)', fh: `uniform sampler2D uAsC, uAsN; varying vec3 vL;\n` + LINE, f: /* glsl */`
-  vec2 p = vL.xz; float lat = vR.x, s = vR.y, st = mod(vC.x, 16.), lit = step(15.5, vC.x), W = vC.w, d = length(vWP - cameraPosition), fx = max(fwidth(lat), 1e-3), fs = max(fwidth(s), 1e-3); vec2 up = s > 0. || vQ.w < 1e5 ? vec2(lat, s) / 4. : p / 4.;
-  vec3 a = texture2D(uAsC, up).rgb, nt = texture2D(uAsN, up).rgb; vec4 N0 = texture2D(uNoise, p / 50.), N1 = texture2D(uNoise, p / 12.5); float n0 = N0.r, n1 = N1.g, n2 = texture2D(uNoise, vec2(lat * .06, s / 90.)).b; bool mw = st < 1.5 || st > 4.5;
-  float seg = floor(s / 180. + h21(vec2(vC.w, vC.y)) * 7.), tone = mix(.82, 1.12, h21(vec2(seg, st))), li = (vR.w - lat) / W, tr = fract(li), rij = floor(li), inr = step(vR.z, lat) * step(lat, vR.w);
-  // elke rijstrook is apart gelegd: eigen kleur, een langsnaad naast de streep en af en toe een dwarsnaad
-  float vak = s / 260. + h21(vec2(rij, vC.y + st)) * 9., vk = floor(vak); tone *= mix(1., mix(.88, 1.08, h21(vec2(vk, rij + 3.))), inr); vec3 c = a * vec3(1.06, 1., .89) * (mw ? .76 : .98) * tone * (.86 + .28 * n0);
-  c *= 1. - inr * (.34 * (1. - smoothstep(.010, .010 + fx, abs(tr * W - .24 - (N1.r - .5) * .05))) * min(1., .04 / fx) * step(.3, h21(vec2(vk, rij))) + .38 * (1. - smoothstep(.02, .02 + fs, (vak - vk) * 260.)) * min(1., .08 / fs));
-  // ingereden wielsporen: gladder, iets donkerder en echt ingedrukt, met een oliespoor in het midden
-  float ta = (tr - .24) * 8., tb = (tr - .76) * 8., ea = exp(-ta * ta), eb = exp(-tb * tb), tk = (ea + eb) * inr, kuil = -(ta * ea + tb * eb) * inr * (.10 + .22 * n2) * (st > 4.5 ? .5 : 1.);
-  c *= 1. - tk * .15 * (.4 + n2); c *= 1. - .15 * exp(-pow((tr - .5) * 6., 2.)) * inr * (.3 + n0); gRough = clamp(nt.b * .55 + .42 - tk * .13, .28, 1.);
-  c *= 1. - .20 * smoothstep(.58, .74, N1.r) * (.4 + .6 * inr) + .10 * smoothstep(.60, .80, N0.g); // vlekken
-  // reparatievakken met een randje bitumen
-  { float cl = mw ? 130. : 34., pc = h21(vec2(floor(s / cl), rij + 3.)); if (inr > .5 && pc < (mw ? .09 : .10)) { vec2 q = vec2((tr - .5) * W, mod(s, cl) - 4. - pc * 60.); float le = 3. + pc * (mw ? 260. : 90.); vec2 e = vec2(W * .43 - abs(q.x), min(q.y, le - q.y)); float in_ = smoothstep(-fx, fx, e.x) * smoothstep(-fs, fs, e.y), ra = in_ * (1. - smoothstep(.02, .05 + fx, min(e.x, e.y))) * min(1., .08 / fx); c = mix(c, c * mix(.70, .86, fract(pc * 91.)), in_); c *= 1. - .5 * ra; gRough = mix(gRough, .45, ra); } }
-  // remsporen
-  { float rs = floor(s / 90.), hk = h21(vec2(rs * 1.7 + st, rij * 3.1 + vC.y)); if (hk < .13 && inr > .5) { float q = (s - rs * 90. - 10. - hk * 200.) / (12. + hk * 230.), x = (tr - .5) * W - (hk * 15. - 1.) * .6 * q * q, rm = (1. - smoothstep(.09, .13 + fx, abs(abs(x) - .95))) * smoothstep(0., .3, q) * smoothstep(1., .96, q) * (.35 + .65 * N1.a); c *= 1. - .55 * rm; gRough = mix(gRough, .55, rm); } }
-  float cr = texture2D(uNoise, p / 34. + .3).b; c *= 1. - .30 * smoothstep(.010, .0, abs(cr - .5)) * smoothstep(120., 20., d) * (mw ? .25 : 1.);
-  // zand en stof langs de rand en op de vluchtstrook
-  float ku = abs(vC.z) - 1., kb = clamp(fx / max(fwidth(ku), 1e-6), 2., 60.), edge = ku < -.5 ? 9. : min(ku, 1. - ku) * kb; c *= 1. + .10 * (1. - inr) * (1. - n1); c = mix(c, vec3(.128, .113, .090) * (.7 + .6 * n0), clamp(smoothstep(.55, -.15, edge + (n1 - .5) * .7) * .75 + (1. - inr) * .07 * n1, 0., .8)); if (d < 60. && edge < .10 * N1.b) discard; // rafelige rand
-  // steenslag: het patroon volgt de rijrichting, zodat het licht er vanaf elke kant goed op valt
-  vec2 px = dFdx(vWP.xz), py = dFdy(vWP.xz), ax = vec2(dFdx(lat) * py.y - dFdy(lat) * px.y, dFdy(lat) * px.x - dFdx(lat) * py.x) * sign(px.x * py.y - px.y * py.x); ax = dot(ax, ax) > 1e-14 ? normalize(ax) : vec2(1., 0.);
-  vec2 bump = (nt.xy - .5) * 1.5 * smoothstep(90., 8., d) * mix(1., smoothstep(42., 5., d) * .8, step(.001, uHC.x) * uWx.w); bump.x += kuil * .22; bump = ax * bump.x + vec2(-ax.y, ax.x) * bump.y; gN = normalize(vec3(bump.x, 1., bump.y)); float gr, m = marks(lat, s, fx, fs, gr).x; float worn = smoothstep(.15, .45, texture2D(uNoise, p / 1.6).g + .22 + (1. - tk) * .2); m *= mix(1., worn, .55);
-  c = mix(c, vec3(.02, .26, .10), gr * .9); c = mix(c, vec3(.74, .75, .73) * (.86 + .2 * n1), m); gRough = mix(gRough, .55, m);
-  float pw = texture2D(uNoise, vec2(lat * .035, s * .0046)).g * .56 + texture2D(uNoise, vec2(lat * .17, s * .0125)).g * .26; float pud = smoothstep(.56, .84, pw + tk * .30 + smoothstep(.4, -.3, edge) * .18); wetten(c, mw ? .55 : .8, pud);
-  if (uLamp > 0. && lit > .5) { float ver = 1. - omg(vWP).z; if (ver > .01) { float per = st < .5 ? 55. : 36., q = mod(s, per) - per * .5, o = st < .5 || st > 4.5 ? vR.w + 1. - lat : abs(lat) - 2.; gEm += c * LAMP * uLamp * (exp(-q * q / 190. - o * o / 110.) * .8 + .06) * ver; } }
-  diffuseColor.rgb = c;` });
-
-export const decalMat = () => surface({ key: 'decal', vh: 'attribute vec4 u; varying vec4 vU;', vn: 'objectNormal = vec3(0., 1., 0.);', v: 'vU = u;', pull: '.0052', fh: 'varying vec4 vU;\nfloat arr(vec2 p, float w) { return 1. - smoothstep(-w, w, p.x); }', f: /* glsl */`
-  vec2 u = vU.xy; float t = vU.z, k = 1., f = max(fwidth(u.x), 1e-3), g = max(fwidth(u.y), 1e-3);
-  if (t > .5 && t < 1.5) { float c = abs(fract(u.x / .62) - .5) * .62, h = clamp(1. - u.y / .72, 0., 1.) ; k = smoothstep(f, -f, c - .25 * (1. - h)); }
-  else if (t > 1.5) { float x = u.x - .72, y = u.y, L = 5.; if (t > 3.5) x = -x; float tip = L - .1; float sh, hd; if (t < 2.5) { sh = step(abs(x), .08) * step(.2, y) * step(y, 3.4); hd = step(3.2, y) * step(abs(x), (tip - y) * .24); } else { sh = step(abs(x + .15), .08) * step(.2, y) * step(y, 3.3); float bx = x + .15; hd = step(3.0, y) * step(y, 3.35) * step(-.08, bx) * step(bx, .35) + step(.28, bx) * step(abs(y - 3.18), (.80 - bx) * 1.35); } k = clamp(sh + hd, 0., 1.); }
-  k *= .82 + .3 * texture2D(uNoise, vWP.xz / 2.).g; if (k < .35) discard; vec3 c = vec3(.72, .73, .71); gRough = .6; wetten(c, .3, 0.); diffuseColor.rgb = c;` });
-
+export const own = (u, f) => { const m = f(u); m.userData.u = u; return m; };
 // ---------- beton, staal, borden en overige vaste dingen ----------
 const TRI = `vec2 tri(vec3 p, vec3 n) { vec3 a = abs(n); return a.y > .6 ? p.xz : a.x > a.z ? vec2(p.z, p.y) : vec2(p.x, p.y); }\n`;
-export const solidMat = () => surface({ key: 'solid', vh: 'attribute vec4 col; attribute float m; varying vec4 vCo; varying vec3 vNo; varying vec3 vL; flat varying float vM;', v: 'vCo = col; vNo = objectNormal; vL = position; vM = m;', fh: ARR + TRI + 'varying vec4 vCo; varying vec3 vNo; varying vec3 vL; flat varying float vM;', f: /* glsl */`
+/** BASIS = foto-scans van de ondergrond, uit grondmat.js */
+export const solidMat = BASIS => surface({ key: 'solid', vh: 'attribute vec4 col; attribute float m; varying vec4 vCo; varying vec3 vNo; varying vec3 vL; flat varying float vM;', v: 'vCo = col; vNo = objectNormal; vL = position; vM = m;', fh: ARR + TRI + BASIS + 'varying vec4 vCo; varying vec3 vNo; varying vec3 vL; flat varying float vM;', f: /* glsl */`
   vec3 n = normalize(vNo), c = vCo.rgb * vCo.rgb; vec2 p = tri(vL, n); float m = floor(vM + .5), dt = texture2D(uNoise, p / 8.).r, fi = texture2D(uNoise, p / 2.).g; gAO = vCo.a; gN = n; gRough = .85; float drip = texture2D(uNoise, vec2(p.x / 3., p.y / 26.)).b; bool top = n.y > .6; float wet = top ? 1. : .55;
   if (m < .5) { vec3 t = tC(p / 4., 5.); c *= t * 2.1 * mix(1., .72 + .4 * drip, top ? 0. : .8); vec3 b = tN(p / 4., 5.); gN = normalize(n + (b.x - .5) * .3 * vec3(n.z, 0., -n.x)); }
   else if (m < 1.5) { c *= .82 + .3 * dt; gMetal = .75; gRough = .42 + .2 * fi; }
@@ -208,8 +114,10 @@ export const solidMat = () => surface({ key: 'solid', vh: 'attribute vec4 col; a
   else if (m < 8.5) { c *= tC(p / 4., 1.).r * 5.; }
   else if (m < 9.5) { float w = top ? 1. : .86 + .14 * sin(p.x * 6.283 / .28) * smoothstep(.16, .03, fwidth(p.x)); c *= w * (.88 + .18 * drip); gRough = .5; gMetal = .15; }
   else if (m < 10.5) { gRough = .4; gEm = c * uHC.x * .12; }
-  else if (m < 11.5) { c = tC(p / 4., 5.) * .34; gRough = .88; }
-  else if (m < 12.5) { vec2 q = abs(fract(p / 5.) - .5) * 5.; float j = smoothstep(2.46, 2.49, max(q.x, q.y)); c *= tC(p / 5., 5.) * 1.75 * (1. - .35 * j) * (.8 + .3 * dt); float oil = smoothstep(.70, .88, texture2D(uNoise, p / 14.).g); c *= 1. - oil * .35; }
+  else if (m < 11.5) { Mat t = asfalt(vec2(p.x, -p.y), 0.); c = t.c; gRough = t.r; gN = normalize(n + vec3(t.n.x, 0., t.n.y) * .7); }
+  else if (m < 12.5) { // stelconplaten: betonplaten van twee bij twee meter met een stalen rand
+    vec2 g = floor(p / 2.), q = abs(fract(p / 2.) - .5) * 2.; float h1 = h21(g), h2 = h21(g + 17.), e = max(q.x, q.y), fw = max(fwidth(e), .004), ver = smoothstep(.12, .02, fwidth(p.x)); vec2 r = h1 < .25 ? p : h1 < .5 ? vec2(-p.y, p.x) : h1 < .75 ? -p : vec2(p.y, -p.x); Mat t = haal(2., r / 2.6 + h2 * 7.); float vuil = texture2D(uNoise, p / 19.).g, vl = texture2D(uNoise, p / 5.3).r;
+    c = t.c * mix(vec3(.50, .49, .465), vec3(.66, .645, .61), h2 * .6 + dt * .4) * (1. - .30 * smoothstep(.55, .85, vuil)) * (1. - .22 * smoothstep(.62, .78, vl)); float rand = smoothstep(.965 - fw, .965 + fw, e), voeg = smoothstep(.985 - fw, .985 + fw, e); c = mix(c, c * vec3(.62, .50, .42), rand * .75 * max(ver, .3)); c = mix(c, vec3(.035, .032, .028), voeg * max(ver, .25)); c *= 1. - .16 * smoothstep(.80, .97, e); gRough = mix(t.r * .5 + .42, .62, rand); gN = normalize(n + vec3(t.n.x, 0., t.n.y) * .55 * ver); }
   else if (m < 13.5) { float w = top ? .9 : .82 + .18 * sign(sin(p.x * 6.283 / .28)) * smoothstep(.16, .03, fwidth(p.x)); c *= w * (.8 + .3 * drip); gRough = .55; gMetal = .1; }
   else { float a = atan(n.z, n.x); c *= .55 + .7 * h21(vec2(floor(a * 24.), floor(vL.y * 16. + uT * 3.))); gRough = 1.; }
   if (top && m > 10.5 && m < 12.5) { float pd = smoothstep(.62, .76, texture2D(uNoise, p / 31.).g + .1 * dt); wetten(c, .8, pd); } else if (wet > 0.) { c *= mix(1., top ? .62 : .80, uWx.x * (1. - gMetal)); gRough = mix(gRough, gRough * .6, uWx.x); }

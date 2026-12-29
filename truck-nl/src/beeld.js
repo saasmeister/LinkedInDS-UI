@@ -6,6 +6,7 @@ import { Sky } from './sky.js';
 import { Post, KWAL } from './post.js';
 import { Film } from './film.js';
 import { loadTextures, U } from './materials.js';
+import { laadGrond } from './grondmat.js';
 import { Fleet, Glows, Liveries, V, loadModel } from './models.js';
 import { Rig } from './rig.js';
 import { View } from './view.js';
@@ -35,18 +36,20 @@ export class Beeld {
     this.base = base; const { r, scene, q } = this, json = async f => { const a = await fetch(base + f); if (!a.ok) throw new Error(`Bestand ${f} ontbreekt (${a.status})`); return a.json(); };
     const deel = { kaart: 0, beeld: 0, wereld: 0, wagens: 0 }, G_ = { kaart: .25, beeld: .3, wereld: .2, wagens: .25 }, zet = (k, v, t) => { deel[k] = max(deel[k], v); stap?.(Object.keys(deel).reduce((n, d) => n + deel[d] * G_[d], 0), t); };
     zet('kaart', .05, 'Wegenkaart laden'); const fonts = Promise.all(['500 20px Overpass', '700 20px Overpass', '800 20px Overpass', '900 20px Overpass', '500 14px "Overpass Mono"'].map(f => document.fonts.load(f).catch(() => null)));
-    let nt = 0; const [G, ov, poi, cab, luchten] = await Promise.all([loadGraph(base + 'map/').then(g => (zet('kaart', .8, 'Bedrijven en tankstations laden'), g)), json('map/overview.json'), json('map/poi.json'), json('assets/cabins.json'), json('assets/lucht/luchten.json'), loadTextures(base + 'assets/', r, () => zet('beeld', min(.8, ++nt / 24), 'Asfalt, gras en bakstenen laden')), fonts]);
+    let nt = 0; const [G, ov, poi, cab, luchten] = await Promise.all([loadGraph(base + 'map/').then(g => (zet('kaart', .8, 'Bedrijven en tankstations laden'), g)), json('map/overview.json'), json('map/poi.json'), json('assets/cabins.json'), json('assets/lucht/luchten.json'), loadTextures(base + 'assets/', r, () => zet('beeld', min(.8, ++nt / 54), 'Asfalt, gras en bakstenen laden')), this._grond(base, () => zet('beeld', min(.8, ++nt / 54), 'Asfalt, gras en bakstenen laden')), fonts]);
     Object.assign(this, { G, ov, poi }); zet('kaart', 1); zet('beeld', .8, 'Lucht en wolken maken'); await slaap(0);
     const sky = this.sky = new Sky(r, scene, luchten, base + 'assets/lucht/', q); this._schaduw(); const post = this.post = new Post(r, sky, q); this.film = post.film = new Film(r); this.film.setQuality(q); this.veeg = 1; this.diep = true; this.maat(); zet('beeld', 1, 'Wereldbouwers starten'); await slaap(0);
     let C = [], J = []; const w = this.w = new World({ renderer: r, scene, base: base + 'map/', q, firm: firma, graph: G, overview: ov, onCams: (c, t) => { C = c; J = t || c.traj || []; } }); this.glows = new Glows(scene); this.fleet = new Fleet(scene, base + 'assets/', this.glows, q); this.fleet.film = this.film;
     await Promise.all([w.ready.then(() => zet('wereld', 1, 'Auto’s en opleggers klaarzetten')), this.fleet.load().then(() => zet('wagens', 1))]); this.cams = C; this.traj = J; this.liv = new Liveries(); this.rain = new Rain(scene, q); this.rig = new Rig(r, scene, w, base + 'assets/', this.fleet, this.glows, cab, q); void post; return this;
   }
   _schaduw() { const s = this.sky.sun.shadow, q = this.q; U.uZa.value = q.za; s.mapSize.set(q.sh, q.sh); s.camera.far = q.shD; s.normalBias = .04; s.bias = -.0004; s.map?.dispose(); s.map = null; }
+  /** foto-scans van de grond: 1024 beeldpunten per tegel, op lagere kwaliteit 512 */
+  _grond(base, tick) { const n = this.qn === 'laag' || this.qn === 'middel' ? 512 : 1024; if (this.gn === n) return null; this.gn = n; return laadGrond(base + 'assets/', this.r, n, tick); }
   /** koppelt de simulatie aan het beeld */
-  koppel(sim) { this.view = new View(this.scene, this.w, this.G, sim.T, this.fleet, this.glows); this.w.onChunk = (c, on) => { this.glows.chunk(c, on); this.view.chunk(c, on); sim.obst?.fris(); }; this.w.onShift(() => this.view.shift()); }
+  koppel(sim) { const w = this.w, P = sim.P; P.vloer = (x, y) => { const z = w.grond(x, y); P.vk = w.gk; return z; }; P.hek = (x, y) => w.vangrails(x, y); this.view = new View(this.scene, this.w, this.G, sim.T, this.fleet, this.glows); this.w.onChunk = (c, on) => { this.glows.chunk(c, on); this.view.chunk(c, on); sim.obst?.fris(); }; this.w.onShift(() => this.view.shift()); }
   async truck(k, kleur, kt) { if (kt) this.liv.plate(0, kt); if (this.rig.k === k) { this.rig.color(lin(kleur)); return; } await this.rig.truck(k, lin(kleur)); }
   maat() { const p = min(devicePixelRatio || 1, PR[this.qn] || 1), W = max(64, round(innerWidth * p)), H = max(64, round(innerHeight * p)); if (this.W !== W || this.H !== H) { this.W = W; this.H = H; this.r.setSize(W, H, false); this.cam.aspect = W / H; } this.post?.resize(W, H); }
-  kwaliteit(naam) { if (!KWAL[naam]) return; this.qn = naam; this.q = { ...KWAL[naam] }; this.post.scale = 1; this.fps = { n: 0, t: 0, s: 1, wacht: 0 }; this.post.setQuality(this.q); this.film.setQuality(this.q); this.rig.q = this.fleet.q = this.q; this.sky.setQuality(this.q); this._schaduw(); this.w.setQuality(this.q); this.maat(); }
+  kwaliteit(naam) { if (!KWAL[naam]) return; this.qn = naam; this.q = { ...KWAL[naam] }; this.post.scale = 1; this.fps = { n: 0, t: 0, s: 1, wacht: 0 }; this.post.setQuality(this.q); this.film.setQuality(this.q); this._grond(this.base); this.rig.q = this.fleet.q = this.q; this.sky.setQuality(this.q); this._schaduw(); this.w.setQuality(this.q); this.maat(); }
   /** de wereld rond een plek klaarzetten na een sprong */
   async haal(x, y, z, stap) {
     const w = this.w, c = new T.Vector3(); w.recenter(x, y, true); let n = 0, top = 1; do { c.set(w.sx(x), z + 3, w.sz(y)); w.update(x, y, 0, 0, c, true); await slaap(16); const b = w.busy(); top = max(top, b); stap?.(1 - b / top); } while ((w.busy() || n < 4) && ++n < 2400); this.cam.position.copy(c); this.rig.ca = null; this.rig.lc = null;
@@ -64,8 +67,8 @@ export class Beeld {
     this.tun += ((me?.f === 2 ? 1 : 0) - this.tun) * (1 - Math.exp(-dt * 2.4)); post.tun = this.tun < .01 ? 0 : this.tun; const licht = sky.night > .3 ? .13 : sky.real.y < .2 ? 1.6 : 4.2; V.uScr.value += (licht * (1 - .85 * this.tun) - V.uScr.value) * min(1, dt * 2 + (dt ? 0 : 1)); V.uCab.value = max(sky.night, this.tun * .5) * .05; const n = U.uLamp.value > .3; if (n !== this.nacht) { this.nacht = n; glows.night(n); } glows.u.uK.value = 1;
     const regen = sky.w.regen, wis = this._wis(regen, this.tun), st = { li: sim.li, ind: sim.ind, dirt: t.vuil, dirtT: t.vuil * .8, liv: P.tr?.liv ?? 0, wis };
     this.film.begin(w.o, dt); fleet.begin(cam.position, sky.night); glows.begin(); this.view.draw(dt, cam.position, V.uScr.value, sim.los); rig.donker = max(this.tun, .05 + .95 * (1 - min(1, max(0, (sky.real.y + .05) / .19)))); rig.update(dt, P, st); rig.camera(cam, dt, P, G); o.kijk?.(cam); rig.sync(cam); w.gras.richt(cam, this._zog(sim)); rig.glass(post, regen * (1 - this.tun), wis);
-    this._regen(dt, sim, regen, vx, vy); fleet.end(); glows.end(2 * tan(cam.fov * PI / 360) / post.H); sky.cam.set(cam.position.x, cam.position.z); if ((this.wt -= dt) <= 0) { this.wt = .6; this.water = false; for (const c of w.ch.values()) if (!c.lod && c.o.water && hypot(max(c.ox - cam.position.x, 0, cam.position.x - c.ox - 1000), max(c.oz - 1000 - cam.position.z, 0, cam.position.z - c.oz)) < 420) { this.water = true; break; } }
-    if (rig.cam === 'cabine' && rig.ck) { const m = sim.meters(); rig.ck.draw({ ...m, rij: duur(m.rij), rust: m.rij < 1800 }, G); }
+    this._regen(dt, sim, regen, vx, vy); fleet.end(); U.uPx.value = 2 * tan(cam.fov * PI / 360) / post.H; glows.end(U.uPx.value); sky.cam.set(cam.position.x, cam.position.z); if ((this.wt -= dt) <= 0) { this.wt = .6; this.water = false; for (const c of w.ch.values()) if (!c.lod && (c.o.water || c.o.meer) && hypot(max(c.ox - cam.position.x, 0, cam.position.x - c.ox - 1000), max(c.oz - 1000 - cam.position.z, 0, cam.position.z - c.oz)) < 420) { this.water = true; break; } }
+    if (rig.cam === 'cabine' && rig.ck) { const m = sim.meters(); rig.ck.draw({ ...m, rij: duur(m.rij), rust: m.rij < 1800, waar: sim.me ? sim.L.plaats(sim.me.e) : '' }, G); }
     r.shadowMap.needsUpdate = true; if (o.foto) this._foto(o.foto, sim, dt); rig.mirror(sky); post.render(this.scene, cam, { dt, ground: P.z, water: this.water, film: this._film(rig, cam, P, dt) });
   }
   _regen(dt, sim, regen, vx, vy) {

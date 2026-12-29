@@ -65,6 +65,7 @@ else if (id == ${M.LEATHER}) { gAO = .30 + .70 * vC.a; c = uS * vC.rgb * vC.rgb;
 else if (id == ${M.GAUGE}) { vec3 t = texture2D(uGa, vec2(vU.x, vU.y)).rgb; c = vec3(.006); gEm = t * uScr; dirtOk = 0.; }
 else if (id == ${M.NAV}) { vec3 t = texture2D(uNa, vec2(vU.x, vU.y)).rgb; c = vec3(.006); gEm = t * uScr; dirtOk = 0.; }
 else if (id == ${M.MIRROR}) { c = vec3(0.); gMetal = 0.; gRough = .5; gEm = texture2D(uMir, vec2((vP.x > 0. ? .5 : 0.) + (1. - vU.x) * .5, vU.y)).rgb * .9; gAO = 0.; dirtOk = 0.; }
+if (uIn > .5 && vP.z < -4.5 && vP.y > 2.06 && vP.y < 2.96 && abs(vP.x) > .96 && abs(vP.x) < 1.205) discard;
 if (uIn > .5 && !gl_FrontFacing && abs(vP.x) < 1.27 && (id == ${M.PAINT} || id == ${M.PAINT2})) { c = uD * 1.4; gRough = .7; gAO = .4; gMetal = 0.; dirtOk = 0.; }
 #endif
 { // vuil: spatwerk onderaan, strepen op de zijkant, een dun laagje hogerop en op liggende vlakken

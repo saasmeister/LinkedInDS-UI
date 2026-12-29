@@ -69,7 +69,16 @@ class App {
     return { stap: (d, s) => { nu = max(nu, min(1, d)); tekst(km, (nu * 100).toFixed(1).replace('.', ',')); if (s) tekst(t, s); b.setAttribute('aria-valuenow', round(nu * 100)); b.firstChild.style.transform = `scaleX(${nu.toFixed(3)})`; }, fout: (k, u) => { el.classList.add('mis'); el.setAttribute('role', 'alert'); tekst(t, k); b.remove(); zet(v, h('p', u), knop('Opnieuw proberen', () => location.reload(), { k: 'blauw', focus: true })); v.querySelector('button').focus(); }, weg: () => { el.classList.add('weg'); setTimeout(() => el.remove(), 600); } };
   }
   /** bewaard spel van een oudere versie bruikbaar maken */
-  _bij(s) { for (const t of s.trucks) if (!OPEN.includes(t.k)) t.k = OPEN[0]; }
+  /** bewaard spel van een oudere versie bijwerken */
+  _bij(s) {
+    for (const t of s.trucks) if (!OPEN.includes(t.k)) t.k = OPEN[0]; if (s.kaart === 2) return;
+    // de wegenkaart is vernieuwd: elke truck naar zijn vestiging, of naar de dichtstbijzijnde weg als hij onderweg was
+    const G = this.beeld.G; for (const t of s.trucks) {
+      const p = t.pos, h = this.poi.depots[t.vest ?? s.vest[0].i] || this.poi.depots[0], mee = s.rit && t.id === s.act; t.pos = null; if (!p || !mee && Math.hypot(p.x - h.x, p.y - h.y) < 1500) continue;
+      const L = G.near(p.x, p.y, 900).filter(q => !G.los[q.e] && !G.link[q.e] && !G.ro[q.e]).map(q => ({ ...q, k: q.d + (G.cls[q.e] < 2 ? 400 : 0) })).sort((a, b) => a.k - b.k), q = L[0]; if (!q) continue;
+      const d = G.ow[q.e] || Math.cos(Math.atan2(q.ty, q.tx) - p.a) >= 0 ? 1 : -1, u = G.pos(q.e, q.s, G.laneLat(q.e, 0, q.s, d), {}); t.pos = { x: u.x, y: u.y, z: u.z, a: Math.atan2(u.ty * d, u.tx * d) };
+    } if (s.doel && !'cd'.includes(s.doel[0])) s.doel = null; s.kaart = 2;
+  }
   _luister() {
     const wek = () => { this.geluid.start(); }; addEventListener('pointerdown', wek); addEventListener('keydown', wek); addEventListener('resize', () => this._maat()); document.addEventListener('fullscreenchange', () => this._maat()); addEventListener('pagehide', () => this._veilig());
   }
