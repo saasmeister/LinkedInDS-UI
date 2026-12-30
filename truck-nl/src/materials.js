@@ -11,6 +11,7 @@ export const U = {
   uSpr: { value: 0 },
   uOmr: { value: null }, uOmQ: { value: Array.from({ length: 6 }, () => new T.Vector3()) }, uOmP: { value: new T.Vector3() }, // spiegelbeeld van de omgeving: kubus, plek van opname per kant, sterkte/hoogte van de weg/maat (zie omring.js)
   uBod: { value: null }, uBo: { value: new T.Vector4(0, 0, 0, 0) },         // luchtfoto van de grond: hoogte, begroeiing (zie gras.js)
+  uZonR: { value: 0 },                                                      // 1 = ander oogpunt (spiegel, spiegelbeeld van de omgeving): kies de schaduwzone op plek in plaats van op afstand
   uZa: { value: 0 },                                                        // aantal metingen voor zachte schaduw (0 = gewoon)
   uA2: { value: .5 },                                                       // drempel voor bladranden
   uGrR: { value: 0 },                                                       // tot hoe ver er echte graspollen staan
@@ -76,7 +77,10 @@ float zachteZon( sampler2DShadow m, vec2 maat, float bias, mat4 M, vec4 wp ) {
 	vec2 q = 1. - 2. * mod( floor( gl_FragCoord.xy ), 2. ); uit += .5 * dFdx( uit ) * q.x; uit += .5 * dFdy( uit ) * q.y; return clamp( uit, 0., 1. ); }
 #endif
 `;
-const ZON = T.ShaderChunk.shadowmap_pars_fragment.replace('float getSunShadow(', ZACHT + '\n\t\tfloat getSunShadow(').replace('float cascadeShadow = getShadow(', `float cascadeShadow;
+const RONDOM = [['if ( viewDepth >= cascade.x && viewDepth < cascade.y ) {', `float rn = 0.; if ( uZonR > .5 ) { vec3 zq = ( sunShadowMatrix[ cascadeOffset + i ] * shadowWorldPosition ).xyz; float zu = zq.x * float( SUN_LIGHT_CASCADES ) - float( i ); rn = zq.z > 0. && zq.z < 1. ? min( min( zu, 1. - zu ), min( zq.y, 1. - zq.y ) ) : - 1.; }
+				if ( uZonR > .5 ? rn > .012 : viewDepth >= cascade.x && viewDepth < cascade.y ) {`], ['smoothstep( cascade.z, cascade.y, viewDepth ) );', 'uZonR > .5 ? smoothstep( .06, .012, rn ) : smoothstep( cascade.z, cascade.y, viewDepth ) );']];
+for (const [a] of RONDOM) if (!T.ShaderChunk.shadowmap_pars_fragment.includes(a)) throw new Error('schaduwzones: shader van three is veranderd');
+const ZON = RONDOM.reduce((s, [a, b]) => s.replace(a, b), T.ShaderChunk.shadowmap_pars_fragment).replace('float getSunShadow(', 'uniform float uZonR;\n' + ZACHT + '\n\t\tfloat getSunShadow(').replace('float cascadeShadow = getShadow(', `float cascadeShadow;
 					#ifdef ZACHT_
 					if ( uZa > .5 ) cascadeShadow = mix( 1., zachteZon( shadowMap, sunLightShadow.shadowMapSize, sunLightShadow.shadowBias, sunShadowMatrix[ cascadeOffset + i ], shadowWorldPosition ), sunLightShadow.shadowIntensity ); else
 					#endif
