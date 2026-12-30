@@ -2,5 +2,6 @@ node_modules
 dist
 tools/cache
 __pycache__
+.DS_Store
 # notities en plannen van de maker, bewust niet in git
 werkmap/
