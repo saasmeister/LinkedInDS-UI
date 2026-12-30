@@ -59,7 +59,7 @@ Uitproberen is gratis. Je betaalt pas als je alles laat monteren, en wat je al h
 
 Bij een harde klap zie je de botsing eerst vertraagd. Daarna krijg je een schadeformulier. Kan de truck niet meer rijden, bel dan met E eerst 112 en laat hem bergen. In de werkplaats betaal je het herstel, of je verzekering doet dat. Heb je te weinig geld, dan kan het op rekening.
 
-Wat je raakt gaat ook kapot. Geparkeerde auto's deuken in en schuiven weg. In een huis, winkel, schuur of hal komt een gat, met de kamer erachter en puin op straat. Tuinmuren vallen om. Vangrails, geluidsschermen, hekken en heggen gaan nog niet stuk zoals een muur. De schade aan andermans spullen staat op je schadeformulier.
+Wat je raakt gaat ook kapot. Geparkeerde auto's deuken in en schuiven weg. In een huis, winkel, schuur of hal komt een gat, met de kamer erachter en puin op straat. Tuinmuren vallen om. Bankjes, prullenbakken, paaltjes, kliko's, bushokjes, containers en geparkeerde fietsen rijd je omver. Vangrails, geluidsschermen, hekken en heggen gaan nog niet stuk zoals een muur. De schade aan andermans spullen staat op je schadeformulier.
 
 Het vertraagde beeld zet je uit bij Instellingen.
 
@@ -96,6 +96,9 @@ Er is nog met geen enkele partner een overeenkomst. Regel vóór een openbare la
 - Echt per gebouw: de plek, de vorm van muren en dak, de hoogte, het bouwjaar en het gebruik (woning, winkel, kantoor, bedrijf, school of kerk).
 - Benaderd: ramen, deuren, stenen en kleuren van gebouwen. Die kiest het spel op basis van het soort gebouw en het bouwjaar. Welke auto in een parkeervak staat, is toeval. Hoogte en soort van heggen en muren zijn geschat. De kamer die je ziet als je door een muur rijdt, is verzonnen.
 - Ook benaderd: het aantal rijstroken en de strepen op wegen waar de officiële kaart ze niet heeft, en het verloop van diepe tunnels.
+- Straatspullen: bankjes, prullenbakken, ondergrondse containers, bushokjes, brievenbussen, paaltjes, schakelkasten, fietsenrekken en speeltoestellen staan op hun echte plek, voor zover de gemeente ze op de kaart heeft gezet. Sommige steden hebben weinig vastgelegd. Model, kleur en richting zijn geschat.
+- Straatnaamborden hebben de echte namen. Waar de kaart geen bord heeft, zet het spel er een op de hoek.
+- Verzonnen: waar fietsen en kliko's staan, en de ophaaldag. De affiches in bushokjes en reclamezuilen zijn verzonnen. Die met een partner erop hebben het label "Conceptvoorbeeld".
 - Geschat: hoeveel mensen er lopen en fietsen. Dat volgt uit de gebouwen langs de straat, het uur en het weer. Er lopen bewust geen kinderen langs de weg.
 - Verzonnen: de terreinen waar je laadt, lost, tankt en wast, met hun hallen, kantoren, pompen en vlaggen. Ze liggen bij het echte adres, maar zien er niet uit zoals het bedrijf in het echt.
 - Verzonnen: vrachtprijzen, polissen, voorwaarden en het rijgedrag van het verkeer.
@@ -118,7 +121,7 @@ De bakwagen, de ambulance, de wagen van Rijkswaterstaat en de bus zijn nog algem
 npm test
 ```
 
-Dit controleert het wegennet, de verkeersborden, het rijgedrag van de truck, botsingen, voetgangers en fietsers, de bedrijfsvoering, het pimpen en een hele rit zonder beeld.
+Dit controleert het wegennet, de verkeersborden, het rijgedrag van de truck, botsingen, straatspullen, voetgangers en fietsers, de bedrijfsvoering, het pimpen en een hele rit zonder beeld.
 
 ## Mappen
 
@@ -131,7 +134,7 @@ Dit controleert het wegennet, de verkeersborden, het rijgedrag van de truck, bot
 
 Kaart:
 
-- Wegvlakken, stoepen, fietspaden, parkeervakken, heggen, muren, bermen, water, borden en lantaarnpalen: Basisregistratie Grootschalige Topografie (BGT), via [PDOK](https://www.pdok.nl/)
+- Wegvlakken, stoepen, fietspaden, parkeervakken, heggen, muren, bermen, water, borden, lantaarnpalen, straatmeubilair en de plek van straatnamen: Basisregistratie Grootschalige Topografie (BGT), via [PDOK](https://www.pdok.nl/)
 - Strepen, pijlen en vangrails van de rijkswegen: Digitaal Topografisch Bestand (DTB) van Rijkswaterstaat
 - Verkeersborden: open data van het [Nationaal Dataportaal Wegverkeer (NDW)](https://docs.ndw.nu/algemeen/data-gebruiksvoorwaarden/), onder CC0 1.0. De borden zijn zelf getekend naar de officiële vormen. De plek klopt op één à twee meter; hoogte en grootte zijn geschat uit het soort weg.
 - Hoogtes: Actueel Hoogtebestand Nederland (AHN4), en op grotere afstand Terrain Tiles (Mapzen, op AWS)
@@ -147,9 +150,9 @@ Beeld:
 - Baksteen en dakpannen worden steen voor steen berekend, op echte maat. De indeling van ramen en deuren, de steenkleur en de dakkapellen zijn geschat uit bouwjaar en soort gebouw. De namen op de winkels zijn verzonnen.
 - Welke boomsoort waar staat is geschat. De plek en hoogte van losse bomen komen van de kaart, voor zover ze daarop staan.
 - Luchten, asfalt, straatstenen, stucwerk, hout, leer, bladeren, varens, boomschors, gras, puin en andere materialen: scans en foto's van [ambientCG](https://ambientcg.com/) en [Poly Haven](https://polyhaven.com/), vrij te gebruiken onder [CC0 1.0](https://docs.ambientcg.com/license/)
-- De DAF XF, de auto's, de motoren en de fietsen zijn zelf gemodelleerd en opgemeten uit foto's van de fabrikanten en uit nieuwsfoto's. De foto's zelf zitten niet in het spel.
+- De DAF XF, de auto's, de motoren, de fietsen en het straatmeubilair zijn zelf gemodelleerd en opgemeten uit foto's van de fabrikanten en uit nieuwsfoto's. De foto's zelf zitten niet in het spel.
 - De mensen op straat en hun bewegingen: [Microsoft Rocketbox Avatar Library](https://github.com/microsoft/Microsoft-Rocketbox), © 2020 Microsoft, onder de MIT-licentie (`public/assets/mens/LICENSE.txt`). Voor het spel zijn ze vereenvoudigd en krijgen ze andere kleuren kleding.
 - Lettertypen: Overpass, Overpass Mono en Michroma, onder de SIL Open Font License. Voor teksten op de truck ook Alfa Slab One, Anton, Great Vibes, Kaushan Script, Pacifico, Racing Sans One, Rye en UnifrakturCook, onder dezelfde licentie (`public/assets/letters/OFL.txt`)
-- Schilderijen voor de airbrush, vrij van auteursrecht volgens de musea:
+- Schilderijen voor de airbrush en de affiches, vrij van auteursrecht volgens de musea:
   - Cleveland Museum of Art: [Jean-Léon Gérôme](https://www.clevelandart.org/art/1945.25), [Jacob van Ruisdael](https://www.clevelandart.org/art/1967.19) en [Martin Johnson Heade](https://www.clevelandart.org/art/1970.161)
   - Art Institute of Chicago: [Pierre Andrieu](https://www.artic.edu/artworks/884), [Katsushika Hokusai](https://www.artic.edu/artworks/24645), [Adolphe Schreyer](https://www.artic.edu/artworks/895), [Thomas Birch](https://www.artic.edu/artworks/120163) en [Frederic Edwin Church](https://www.artic.edu/artworks/76571)

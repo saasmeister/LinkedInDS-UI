@@ -4,6 +4,7 @@
 import { K } from './vlak.js';
 import { stam } from './bomen.js';
 import { WAGENS } from './wagens.js';
+import { MODEL, ST } from './straat.js';
 const { min, max, floor, ceil, hypot, abs, cos, sin, atan2, PI } = Math, KM = 1000, N = 125, C = .5, TEG = 62.5;
 const set = (...l) => { const a = new Uint8Array(256); for (const k of l) a[k] = 1; return a; };
 export const LOOP = set(K.tegel, K.stoepsteen, K.stoepasfalt, K.pad, K.plein, K.inrit, K.inritasfalt, K.inritpad, K.eilandsteen, K.trap), FIETS = set(K.fietsrood, K.fietstegel, K.fietsbeton), WEG = set(K.zoab, K.asfalt, K.steen, K.klinker, K.beton, K.drempel, K.drempelsteen, K.busbaan, K.fietsrood, K.fietstegel, K.fietsbeton, K.parkeer, K.parkeerklinker, K.parkeerasfalt, K.inrit, K.inritasfalt, K.overweg), RIJ = set(K.zoab, K.asfalt, K.steen, K.klinker, K.beton, K.drempel, K.drempelsteen, K.busbaan, K.overweg);
@@ -26,6 +27,7 @@ export class Stoep {
     const W = c.o.muren; for (const k of S.M[n]) { const l = hypot(W[k + 2] - W[k], W[k + 3] - W[k + 1]), m = max(1, ceil(l / .3)); for (let q = 0; q <= m; q++) dicht(W[k] + (W[k + 2] - W[k]) * q / m, -(W[k + 1] + (W[k + 3] - W[k + 1]) * q / m), .3); }
     const B = c.o.trees, E = c.o.treeCells; if (B && E) for (let a = max(0, floor((X0 - 1) / 125)); a <= min(7, floor((X0 + TEG + 1) / 125)); a++) for (let b = max(0, floor((Y0 - 1) / 125)); b <= min(7, floor((Y0 + TEG + 1) / 125)); b++) for (let k = E[b * 8 + a]; k < E[b * 8 + a + 1]; k++) { const d = stam(B[k * 6 + 3], B[k * 6 + 4]), x = B[k * 6], y = -B[k * 6 + 2]; if (x > X0 - 1 && y > Y0 - 1 && x < X0 + TEG + 1 && y < Y0 + TEG + 1) dicht(x, y, max(.3, d * .6 + .22)); }
     const Q = c.o.palen; if (Q) for (let k = 0; k < Q.length; k += 7) { const x = Q[k], y = -Q[k + 2]; if (x > X0 - 1 && y > Y0 - 1 && x < X0 + TEG + 1 && y < Y0 + TEG + 1) dicht(x, y, .32); }
+    const U = c.o.straat; if (U) for (let k = 0; k < U.length; k += ST) { const x = U[k + 1], y = -U[k + 3], q = MODEL[U[k]]; if (!q.F || x < X0 - 3 || y < Y0 - 3 || x > X0 + TEG + 3 || y > Y0 + TEG + 3) continue; const cs = cos(U[k + 4]), sn = sin(U[k + 4]), a = q.hl + .12, b = q.hw + .12, na = ceil(a / .2), nb = ceil(b / .2); for (let i = -na; i <= na; i++) for (let j = -nb; j <= nb; j++) { const u = a * i / na, v = b * j / nb; dicht(x + cs * u - sn * v, y + sn * u + cs * v, .16); } }
     for (const p of c.o.park || []) { const x = p.x, y = -p.z; if (x < X0 - 9 || y < Y0 - 9 || x > X0 + TEG + 9 || y > Y0 + TEG + 9) continue; const w = WAGENS[p.m], f = w ? w.f : 2.4, b = w ? w.b : 2.4, h = (w ? w.w / 2 : 1) + .25, cs = cos(p.a), sn = sin(p.a); for (let u = -b; u <= f; u += .4) for (let z = -h; z <= h; z += .4) dicht(x + cs * u - sn * z, y + sn * u + cs * z, .2); }
     return T;
   }

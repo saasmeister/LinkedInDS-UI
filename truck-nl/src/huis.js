@@ -323,20 +323,26 @@ function stukken(P) {
   const R = []; for (let i = 0; i < P.length - 1;) { const a = P[i]; let j = i + 1; zoek: for (let k = j + 1; k < P.length; k++) { const dx = P[k][0] - a[0], dy = P[k][1] - a[1], l = hypot(dx, dy); if (l < .1 || abs(P[k][2] - a[2]) > .5) break; for (let m = i + 1; m < k; m++) { const x = P[m][0] - a[0], y = P[m][1] - a[1], u = (x * dx + y * dy) / l; if (abs(x * dy - y * dx) / l > .035 || u < 0 || u > l) break zoek; } j = k; } const Z = P.slice(i, j + 1).map(p => p[2]); R.push([a, P[j], min(...Z), max(...Z)]); i = j; } return R;
 }
 
+/** Wat er op straathoogte vrij is langs een gevel, voor fietsen en kliko's: [x, n, normaal x, n, lengte, soort pand]; lengte 0 = midden van een voordeur */
+function langsGevel(M, b, uit) {
+  if (M.op || M.B || M.top < 2.2 || M.L < 1.6 || M.kl !== VOOR && M.kl !== ZIJ) return; const D = M.o.filter(q => q.y < .5).map(q => [q.x - .15, q.x + q.w + .15]).sort((p, q) => p[0] - q[0]), zet = (u, l) => uit.push([M.e(u), M.n(u), M.nx, M.ny, l, b.s]); let van = .3;
+  for (const [p, q] of [...D, [M.L - .3, 1e9]]) { if (p - van > .8) zet((van + p) / 2, p - van); van = max(van, q); } if (M.kl === VOOR) for (const q of M.o) if (q.k === G.DEUR && q.y < .5) zet(q.x + q.w / 2, 0);
+}
+
 /** Bouw alle panden van een vierkante kilometer.
  *  grond(e, n) = hoogte van de grond, mag(b, y, mid) = mag dit pand hier staan, dicht(e, n) = afstand tot de dichtstbijzijnde weg */
 export const TUINMUUR = 12;
 export function bouwHuizen(B, { grond, mag, dicht, lod, muren = [] }) {
   // per blok van 250 m een eigen net: dan tekent de kaart alleen de straten die in beeld zijn of schaduw geven
-  const blok = new Map(), deel = new Map(), muur = [], omtrek = [], vak = m => lod ? 0 : floor(m[0] / 250) * 8 + floor(m[1] / 250), haal = (M, k) => { let q = M.get(k); if (!q) M.set(k, q = new Net()); return q; }; let top = -1e9, nr = 0;
+  const blok = new Map(), deel = new Map(), muur = [], omtrek = [], plek = [], vak = m => lod ? 0 : floor(m[0] / 250) * 8 + floor(m[1] / 250), haal = (M, k) => { let q = M.get(k); if (!q) M.set(k, q = new Net()); return q; }; let top = -1e9, nr = 0;
   for (const b of B) {
     let e0 = 1e9, e1 = -1e9, n0 = 1e9, n1 = -1e9; for (const p of b.P) { e0 = min(e0, p[0]); e1 = max(e1, p[0]); n0 = min(n0, p[1]); n1 = max(n1, p[1]); } const mid = [(e0 + e1) / 2, (n0 + n1) / 2], r = hypot(e1 - e0, n1 - n0) / 2; let m2 = 0; for (const f of b.F) { let o = 0; for (let i = 0; i < f.r.length; i++) { const a = b.P[f.r[i]], q = b.P[f.r[(i + 1) % f.r.length]]; o += a[0] * q[1] - q[0] * a[1]; } m2 += abs(o) / 2; } b.m2 = m2; b.mid = mid;
     if (lod && (m2 < 55 || b.s === S.schuur)) continue; let y0 = 0, n = 0; if (b.eigen) { y0 = b.eigen.y; n = -1; } else for (const w of b.W) if (!w.op) for (const i of [w.i[0]]) { const p = b.P[i]; y0 += grond(p[0], p[1]); n++; } if (n >= 0) { y0 = n ? y0 / n : grond(...mid); if (!mag(b, y0, mid)) continue; }
     const af = lod ? 999 : dicht(...mid) - r; const D = !lod && af < 95 ? haal(deel, vak(mid)) : null;
     const u = pand(haal(blok, vak(mid)), D, b, y0, lod || af > 170); top = max(top, y0 + u.top + 1.5); nr++;
-    if (!lod) { if (!b.eigen) for (const M of u.W) if (!M.op && M.top > 1.2) for (let i = 1; i < M.U.length; i++) muur.push(M.E[i - 1], -M.N[i - 1], M.E[i], -M.N[i], y0, y0 + max(M.H[i - 1], M.H[i]), nr * 16 + b.s); for (const f of u.F) omtrek.push(f.p); }
+    if (!lod) { if (!b.eigen) for (const M of u.W) if (!M.op && M.top > 1.2) for (let i = 1; i < M.U.length; i++) muur.push(M.E[i - 1], -M.N[i - 1], M.E[i], -M.N[i], y0, y0 + max(M.H[i - 1], M.H[i]), nr * 16 + b.s); for (const f of u.F) omtrek.push(f.p); if (!b.eigen && af < 60 && b.s !== S.kas && b.s !== S.schuur) for (const M of u.W) langsGevel(M, b, plek); }
   }
   for (const q of muren) { tuinmuur(haal(blok, vak(q.P[0])), q.P, q.h, q.w, q.zaad); if (!lod) for (const [a, b, z0, z1] of stukken(q.P)) muur.push(a[0], -a[1], b[0], -b[1], z0, z1 + q.h + .07, ++nr * 16 + TUINMUUR); }
   const pak = M => { const L = []; for (const D of M.values()) { const o = D.uit(); if (!o) continue; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < o.pos.length; i += 3) { x0 = min(x0, o.pos[i]); x1 = max(x1, o.pos[i]); y0 = min(y0, o.pos[i + 1]); y1 = max(y1, o.pos[i + 1]); z0 = min(z0, o.pos[i + 2]); z1 = max(z1, o.pos[i + 2]); } o.bol = [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, hypot(x1 - x0, y1 - y0, z1 - z0) / 2]; L.push(o); } return L; };
-  return { net: pak(blok), delen: pak(deel), muur: new Float32Array(muur), omtrek, top };
+  return { net: pak(blok), delen: pak(deel), muur: new Float32Array(muur), omtrek, plek, top };
 }

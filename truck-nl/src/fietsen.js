@@ -30,6 +30,9 @@ export function kiesFiets(r, vr) { const g = k => { const F = FIETS[k], w = F.wi
 /** losse spullen op de fiets: 1 tassen, 2 krat, 8 kinderzitje (4 = op de standaard) */
 export function spullen(k, r, vr) { if (k === 'fbak' || k === 'ffat') return 0; const a = r * 7.31 % 1, b = r * 23.7 % 1; return (a < .30 ? 1 : 0) + (b < (k === 'foma' || k === 'fopa' ? .30 : .09) ? 2 : 0) + (a > .92 && vr && k !== 'fopa' ? 8 : 0); }
 
+/** geparkeerde fiets bij een loting (0-1): model, kleur, spullen en hoe hij erbij staat */
+export function gestald(r) { const q = i => { const s = Math.sin((r * 991 + i * 17.13) * 78.233) * 43758.5453; return s - Math.floor(s); }, vr = q(0) < .5, fm = kiesFiets(q(1), vr), seed = q(3); return { fm, kl: fietslak(fm, q(2)), sp: spullen(fm, seed, vr), seed, st: (q(4) - .5) * .7, bl: q(5) * 6.283, lift: (q(6) - .6) * .10 }; }
+
 /** iemand die gaat fietsen */
 export const wieFietst = r => { const L = r() < .5 ? VROUW : MAN; for (;;) { const m = L[Math.floor(r() * L.length)]; if (!ROK.has(m)) return m; } };
 /** alles wat bij een fietser hoort: fiets, kleur, spullen en hoe hard hij rijdt (m/s). r = loting, m = mens */

@@ -122,9 +122,15 @@ export const ARR = `uniform highp sampler2DArray uC, uN;\nvec3 tC(vec2 u, float 
 export const own = (u, f) => { const m = f(u); m.userData.u = u; return m; };
 // ---------- beton, staal, borden en overige vaste dingen ----------
 const TRI = `vec2 tri(vec3 p, vec3 n) { vec3 a = abs(n); return a.y > .6 ? p.xz : a.x > a.z ? vec2(p.z, p.y) : vec2(p.x, p.y); }\n`;
-/** BASIS = foto-scans van de ondergrond, uit grondmat.js */
-export const solidMat = BASIS => surface({ key: 'solid', vh: 'attribute vec4 col; attribute float m; varying vec4 vCo; varying vec3 vNo; varying vec3 vL; flat varying float vM;', v: 'vCo = col; vNo = objectNormal; vL = position; vM = m;', fh: ARR + TRI + BASIS + 'varying vec4 vCo; varying vec3 vNo; varying vec3 vL; flat varying float vM;', f: /* glsl */`
-  vec3 n = normalize(vNo), c = vCo.rgb * vCo.rgb; vec2 p = tri(vL, n); float m = floor(vM + .5), dt = texture2D(uNoise, p / 8.).r, fi = texture2D(uNoise, p / 2.).g; gAO = vCo.a; gN = n; gRough = .85; float drip = texture2D(uNoise, vec2(p.x / 3., p.y / 26.)).b; bool top = n.y > .6; float wet = top ? 1. : .55;
+// ---------- beton, staal, borden en overige vaste dingen: de soort staat in m ----------
+const VAST = /* glsl */`
+  vec3 n = normalize(vNo), c = vCo.rgb * vCo.rgb; 
+#ifdef LOSSTUK
+  vec2 p = tri(vL, normalize(vNl)) + vZa;
+#else
+  vec2 p = tri(vL, n);
+#endif
+  float m = floor(vM + .5), dt = texture2D(uNoise, p / 8.).r, fi = texture2D(uNoise, p / 2.).g; gAO = vCo.a; gN = n; gRough = .85; float drip = texture2D(uNoise, vec2(p.x / 3., p.y / 26.)).b; bool top = n.y > .6; float wet = top ? 1. : .55;
   if (m < .5) { vec3 t = tC(p / 4., 5.); c *= t * 2.1 * mix(1., .72 + .4 * drip, top ? 0. : .8); vec3 b = tN(p / 4., 5.); gN = normalize(n + (b.x - .5) * .3 * vec3(n.z, 0., -n.x)); }
   else if (m < 1.5) { c *= .60 + .22 * dt; gMetal = .55; gRough = .48 + .2 * fi; } // verzinkt staal, dof geworden
   else if (m < 2.5) { gEm = c * uLamp * 26.; gRough = .3; }
@@ -147,11 +153,29 @@ export const solidMat = BASIS => surface({ key: 'solid', vh: 'attribute vec4 col
   else if (m < 18.5) { // cassettes van een geluidsscherm: liggende ribben, om de halve meter een naad en van dichtbij gaatjes
     float fy = fwidth(p.y), fx = fwidth(p.x), r = fract(p.y / .125), ver = smoothstep(.07, .02, fy), rij = floor(p.y / .5), nd = abs(p.y - .5 * floor(p.y / .5 + .5)), dg = smoothstep(.0042, .0014, max(fx, fy)); float gat = 1. - smoothstep(.20, .30, length(fract(p / .012) - .5));
     c *= (.92 + .13 * h21(vec2(rij, 3.))) * mix(.80, 1. - .72 * gat, dg) * (.84 + .24 * drip) * (.94 + .10 * dt); c *= 1. - .34 * ver * smoothstep(.12, 0., min(r, 1. - r)); c *= 1. - .55 * (1. - smoothstep(.005, .009 + fy, nd)) * smoothstep(.20, .05, fy); gN = normalize(n + vec3(0., (r - .5) * .85 * ver, 0.)); gRough = .52; }
+  else if (m > 21.5 && m < 22.5) { c *= .93 + .12 * dt; gRough = .42 + .14 * fi; gSpec = .8; } // kunststof
+  else if (m > 20.5) { // hout, met de nerf langs y (21), x (32) of z (33)
+#ifdef LOSSTUK
+    vec3 q = m < 21.5 ? vL.yxz : m < 32.5 ? vL.xyz : vL.zyx; float s = q.y + q.z * 1.3 + vZa * 3.; float n1 = texture2D(uNoise, vec2(q.x * .22 + vZa, s * 2.6)).r, n2 = texture2D(uNoise, vec2(q.x * .6 + vZa * 2., s * 9.)).g, n3 = texture2D(uNoise, vec2(q.x * .35, s * 1.1 + vZa)).b, ver = smoothstep(.02, .004, fwidth(s)), grijs = smoothstep(.35, .75, n3) * (top ? .85 : .45);
+    c *= mix(1., (.55 + .65 * n1) * (.72 + .5 * n2), .35 + .65 * ver); c = mix(c, vec3(dot(c, vec3(.36, .42, .16))) * vec3(1.06, 1.03, .98) * 1.12, grijs); c *= 1. - .5 * smoothstep(.80, .92, n2) * ver; gRough = .80; gSpec = .55;
+#endif
+  }
   else if (m > 19.5) { vec2 g = fract(p / .012) - .5; float ver = smoothstep(.006, .0015, fwidth(p.x) + fwidth(p.y)); gN = normalize(n + (vec3(n.z, 0., -n.x) * g.x + vec3(0., g.y, 0.)) * .7 * ver); c *= mix(1., .55 + 1.1 * smoothstep(.5, .1, length(g)), ver); gRough = .13; } // lens van een verkeerslicht: gekleurd glas met fijne ribbels
   else { // houtvezelbeton met staande golven
     float fx = fwidth(p.x), ver = smoothstep(.07, .02, fx), a = p.x * 6.283 / .16; vec3 zij = vec3(n.z, 0., -n.x); c *= (1. + .20 * sin(a) * ver) * (.62 + .75 * fi) * (.82 + .28 * drip) * (.9 + .2 * dt); gN = normalize(n - zij * cos(a) * .45 * ver * (top ? 0. : 1.)); gRough = .96; gSpec = .3; }
   if (top && m > 10.5 && m < 12.5) { float pd = smoothstep(.62, .76, texture2D(uNoise, p / 31.).g + .1 * dt); wetten(c, .8, pd); } else if (wet > 0.) { c *= mix(1., m > 14.5 ? .92 : top ? .62 : .80, uWx.x * (1. - gMetal)); gRough = mix(gRough, gRough * .6, uWx.x); }
-  diffuseColor.rgb = c;` });
+  diffuseColor.rgb = c;`;
+/** BASIS = foto-scans van de ondergrond, uit grondmat.js */
+export const solidMat = BASIS => surface({ key: 'solid', vh: 'attribute vec4 col; attribute float m; varying vec4 vCo; varying vec3 vNo; varying vec3 vL; flat varying float vM;', v: 'vCo = col; vNo = objectNormal; vL = position; vM = m;', fh: ARR + TRI + BASIS + 'varying vec4 vCo; varying vec3 vNo; varying vec3 vL; flat varying float vM;', f: VAST });
+/** losse straatspullen: veel exemplaren van hetzelfde model. mk = soort en kleurvak, iK1-3 = de kleuren van dit exemplaar (de alfa van iK1 is een loting) */
+const STUK = 'attribute vec4 col; attribute vec2 mk; attribute vec4 iK1, iK2, iK3; varying vec4 vCo; varying vec3 vNo, vNl, vL; flat varying float vM, vZa;', STUKV = 'vCo = col; if (mk.y > .5) vCo.rgb *= 1.275 * (mk.y < 1.5 ? iK1.rgb : mk.y < 2.5 ? iK2.rgb : iK3.rgb); vNl = objectNormal; vNo = mat3(instanceMatrix) * objectNormal; vL = position; vM = mk.x; vZa = iK1.a * 7.;', STUKF = 'varying vec4 vCo; varying vec3 vNo, vNl, vL; flat varying float vM, vZa;';
+export const stukMat = BASIS => surface({ key: 'stuk', def: { LOSSTUK: 1 }, vh: STUK, v: STUKV, fh: ARR + TRI + BASIS + STUKF, f: VAST });
+/** ruit van een bushokje: een beetje groen, met krassen en vuil onderaan */
+export const stukGlas = () => { const m = glassy(surface({ key: 'stukglas', def: { LOSSTUK: 1 }, vh: STUK, v: STUKV, fh: STUKF, blend: true, f: /* glsl */`
+  vec3 n = normalize(vNo); gN = gl_FrontFacing ? n : -n; vec2 q = vec2(vL.x + vL.z, vL.y); float st = texture2D(uNoise, q / 2.3 + vZa).r * .5 + texture2D(uNoise, vec2(q.x * 1.7, q.y / 7.)).b * .5, vuil = smoothstep(.75, .10, q.y) * .07; gRough = .035 + .07 * st * st; gAO = vCo.a;
+  float al = .06 + .07 * st * st + vuil; diffuseColor = vec4(vCo.rgb * vCo.rgb * (.006 + .022 * st * st + vuil * .22), al);` }, { side: T.DoubleSide })); m.blendSrc = T.OneFactor; return m; };
+/** affiches achter glas, 's avonds van binnenuit verlicht. iP = nummer van de affiche */
+export const posterMat = (kolom, rijen) => own({ uMap: { value: null } }, u => surface({ key: 'poster', u, vh: 'attribute float iP; varying vec2 vS;', v: `vS = (vec2(mod(iP, ${kolom}.), floor(iP / ${kolom}.)) + vec2(uv.x, 1. - uv.y)) / vec2(${kolom}., ${rijen}.);`, fh: 'uniform sampler2D uMap; varying vec2 vS;', keepN: true, f: 'vec3 c = texture2D(uMap, vS).rgb; diffuseColor.rgb = c * .72; gRough = .10; gEm = c * uWx.w * 1.15;' }));
 
 /** ruiten in geluidsschermen: doorzichtig, met dunne liggende draden zodat vogels ze zien */
 export const glasMat = () => { const m = glassy(surface({ key: 'glas', vh: 'attribute vec4 col; varying vec4 vCo; varying vec3 vNo; varying vec3 vL;', v: 'vCo = col; vNo = objectNormal; vL = position;', fh: 'varying vec4 vCo; varying vec3 vNo; varying vec3 vL;', blend: true, f: /* glsl */`

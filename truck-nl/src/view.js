@@ -4,6 +4,8 @@ import { Kit } from './kit.js';
 import { U } from './materials.js';
 import { glasStuk } from './deuk.js';
 import { geparkeerd } from './wagens.js';
+import { gestald, FIETS } from './fietsen.js';
+import { SF } from './straat.js';
 import { ZONE, VORM } from './wrak.js';
 const { cos, sin, hypot, abs, max, PI, tan } = Math, ZN = new Map(Object.entries(ZONE).map(([k, z]) => [z, k])), zoneVan = l => ZN.get(l.zone) || 'auto';
 
@@ -59,13 +61,17 @@ export class View {
     for (const c of w.ch.values()) { const L = c.o.park; if (c.lod || !L?.length) continue; if (hypot(max(c.ox - cam.x, 0, cam.x - c.ox - 1000), max(c.oz - 1000 - cam.z, 0, cam.z - c.oz)) > 420) continue; for (const q of L) { if (q.weg) continue; const x = q.x + c.ox, z = q.z + c.oz; const dx = x - cam.x, dz = z - cam.z, af = hypot(dx, dz); if (af > (q.dicht ? ver : 480) || q.dicht && V && dx * V[0] + dz * V[1] < -70) continue; const G = q.b_ ||= geparkeerd(q); f.add({ k: G.k, x: x + cos(q.a) * G.u, y: q.y + .02, z: z - sin(q.a) * G.u, a: q.a, p: q.p || 0, stil: q.dicht, c: G.c, seed: G.seed, liv: G.liv, li: 0 }); } }
     for (const l of los || []) f.add({ k: l.k, x: l.x - w.o.x, y: l.z + .01, z: w.o.y - l.y, a: l.a, p: l.p, c: [.35, .36, .38], seed: l.seed ?? .9, liv: l.liv ?? 0, li: 0 });
   }
+  /** geparkeerde fietsen, tot zo'n tachtig meter */
+  _stalling(cam) {
+    const w = this.w, f = this.f, V = this.voor, ver = 60 + 40 * w.q.klein / 320; for (const c of w.ch.values()) { const Q = c.o.fiets; if (c.lod || !Q || hypot(max(c.ox - cam.x, 0, cam.x - c.ox - 1000), max(c.oz - 1000 - cam.z, 0, cam.z - c.oz)) > ver) continue; const B = c.stal ||= []; for (let i = 0, j = 0; i < Q.length; i += SF, j++) { const x = Q[i] + c.ox, z = Q[i + 2] + c.oz, dx = x - cam.x, dz = z - cam.z, d = hypot(dx, dz); if (d > ver || c.fw?.has(i) || V && dx * V[0] + dz * V[1] < -26) continue; const b = B[j] ||= gestald(Q[i + 5]), los = !Q[i + 4]; f.add({ k: b.fm, x, y: Q[i + 1], z, a: Q[i + 3], r: los ? .07 : Q[i + 4], c: b.kl, seed: b.seed, liv: FIETS[b.fm].vast ? 0 : b.lift, ind: b.sp | (los ? 4 : 0), li: 0, d: 0, st: los ? b.st : b.st * .4, bl: b.bl }); } }
+  }
   /** een aangereden wagen: gedeukt, scheef of op zijn kant. Lampen knipperen als hij stilstaat */
   _wrak(v) {
     const w = this.w, zet = (l, b, k, liv, seed, id) => this.f.add({ id, v: v.v, k, x: b.x - w.o.x, y: b.z, z: w.o.y - b.y, a: b.a, p: b.p, r: b.r, c: v.c, seed, liv, br: l.rem > .5 && l.snel > .5 ? 1 : 0, ind: 3, li: l.om || l.dv > 14 ? 0 : v.li, d: v.dd, st: v.mt ? 0 : v.st, dirt: v.dirt, D: l.deuk, zone: zoneVan(l), glas: glasStuk(l.deuk, l.dv, l.om) }); if (v.wb) zet(v.wr, v.wb, v.k, v.liv, v.seed, v); if (v.wr2 && v.wb2) zet(v.wr2, v.wb2, v.tk, v.liv, v.art ? v.tseed : v.seed, v.ta_ ||= {});
   }
   /** alles toevoegen voor dit beeld; tussen fleet.begin() en fleet.end() aanroepen */
   draw(dt, cam, licht, los) {
-    this._park(cam, los);
+    this._park(cam, los); this._stalling(cam);
     const w = this.w, f = this.f, g = this.g, t = this.T, sx = x => x - w.o.x, sz = y => w.o.y - y;
     for (const v of t.W?.gp || []) this._wrak(v); for (const v of t.V) { if (v.rf) continue; /* fietsers: volkbeeld.js */ const bl = v.zw === 1 ? 1 : v.zw === 2 ? -1 : 0, tow = v.tk && !v.art; if (v.wr) { this._wrak(v); continue; } f.add({ D: v.deuk, zone: v.deuk ? (VORM[v.k] || VORM.hatch)[4] : '', k: v.k, x: sx(v.x), y: v.z, z: sz(v.y), a: v.h, p: v.p, r: v.rl, c: v.c, seed: v.seed, liv: v.liv, br: v.br, ind: v.ind, li: v.li, d: v.dd, st: v.mt ? 0 : v.st, dirt: v.dirt, bl, id: v, v: v.v }); if (v.art) f.add({ bl: v.tk === 'berg' ? -1 : 0, id: v.ta_ ||= {}, v: v.v, k: v.tk, x: sx(v.x + cos(v.h) * v.KP), y: v.z + tan(v.p) * v.KP, z: sz(v.y + sin(v.h) * v.KP), a: v.ta, p: v.tp, c: v.c, seed: v.tseed, liv: v.liv, br: v.br, ind: v.ind, li: v.li, d: v.dd, dirt: v.dirt }); else if (tow) f.add({ id: v.ta_ ||= {}, v: v.v, k: v.tk, x: sx(v.ax), y: v.z, z: sz(v.ay), a: v.ta, p: v.tp, br: v.br, ind: v.ind, li: v.li, d: v.dd, seed: v.seed }); }
     const E = t.E; if (E) for (const p of E.props) { if (p.weg) continue; f.add({ k: p.k, x: sx(p.x), y: p.z, z: sz(p.y), a: p.a, r: p.om || 0, li: p.k === 'pijlwagen' ? 1 : 0, bl: p.k === 'pijlwagen' ? -1 : 0 }); if (p.k === 'pijlwagen' && (U.uT.value * 1.3) % 1 < .62) { const m = p.dir === 2 ? 1 : -1, c = cos(p.a), s = sin(p.a), B = licht * 3.2; for (const [u, h] of PIJL) { const lat = -m * u * -1, X = p.x - c * .97 + s * lat, Y = p.y - s * .97 - c * lat; g.add(sx(X), p.z + 2.32 + h, sz(Y), .075, B * 1.5, B * .72, B * .04, 1); } } }

@@ -2,6 +2,7 @@
 import { bayOf, SERV } from './poi.js';
 import { stam } from './bomen.js';
 import { WAGENS } from './wagens.js';
+import { MODEL, ST, SF } from './straat.js';
 const { abs, floor, hypot, cos, sin, PI, max, min } = Math, KM = 1000;
 export class Plekken {
   constructor(G, poi) {
@@ -30,10 +31,10 @@ export const muur = (x, y, a, hl, y0, top, soort, pand, c = null) => ({ x, y, a,
 export const tuinmuur = (x, y, a, hl, y0, top, pand, c = null, dik = .22) => { const dx = sin(a) * dik / 2, dy = -cos(a) * dik / 2, w = muur(x + dx, y + dy, a, hl, y0, top, 12, pand, c), om = muur(x - dx, y - dy, a + PI, hl, y0, top, 12, pand, c); w.dun = om.dun = dik; w.om = om; om.om = w; w.hoofd = 1; return w; };
 /** gebouwen, bomen en muren in de buurt van de truck */
 export class Obstakels {
-  constructor(G, plek, chunks) { this.G = G; this.pk = plek; this.ch = chunks; this.L = []; this.qx = 1e9; this.qy = 1e9; this.oud = true; this.nq = []; this.S = {}; this.R = 38; }
+  constructor(G, plek, chunks) { this.G = G; this.pk = plek; this.ch = chunks; this.L = []; this.qx = 1e9; this.qy = 1e9; this.oud = true; this.nq = []; this.S = {}; this.R = 38; this.sn = 0; }
   fris() { this.oud = true; }
   /** iets omgereden: niet meer in de weg (tot dit stuk van de kaart opnieuw geladen wordt) */
-  weg(b) { b.om = 1; const r = b.ref; if (!r) return; if (b.k === 'boom') r.c.o.trees[r.n * 6 + 4] = 0; else (r.c.om ||= new Set()).add(r.n); this.oud = true; }
+  weg(b) { b.om = 1; const r = b.ref; if (!r) return; if (b.k === 'boom') r.c.o.trees[r.n * 6 + 4] = 0; else if (r.s !== undefined) { (r.c.sw ||= new Set()).add(r.s); this.sn++; } else if (r.f !== undefined) (r.c.fw ||= new Set()).add(r.f); else (r.c.om ||= new Set()).add(r.n); this.oud = true; }
   /** de vier muren van een hal op een bedrijfsterrein; de lage muurtjes daar horen bij geen gebouw */
   _hal(q, B, a, b, c, d) { if (d - c < 2 || b - a < 2) return null; const k = [a, b, c, d].join(), M = q.ws ||= {}; return M[k] ||= [[a, c, b, c], [b, c, b, d], [b, d, a, d], [a, d, a, c]].map(([u0, v0, u1, v1]) => { const P = (u, v) => [B.x + B.tx * u + B.rx * v, B.y + B.ty * u + B.ry * v], [x0, y0] = P(u0, v0), [x1, y1] = P(u1, v1), [mx, my] = P((a + b) / 2, (c + d) / 2), h = Math.atan2(y1 - y0, x1 - x0), l = hypot(x1 - x0, y1 - y0) / 2, x = (x0 + x1) / 2, y = (y0 + y1) / 2, om = (mx - x) * sin(h) - (my - y) * cos(h) > 0; const w = muur(x, y, om ? h + PI : h, l, B.z, B.z + 7.5, 9, 'hal' + q.t + q.i); w.diep = v0 === v1 ? d - c : b - a; return w; }); }
   _bin(c) { // huizen en muren in vakken van 50 m
@@ -48,7 +49,9 @@ export class Obstakels {
     for (const c of this.ch()) { if (c.lod) continue; const X = c.cx * KM, Y = c.cy * KM, lx = x - X, ly = y - Y; if (lx < -R || ly < -R || lx > KM + R || ly > KM + R) continue; const m = c.bin || this._bin(c); for (let i = floor((lx - R) / 50); i <= floor((lx + R) / 50); i++) for (let j = floor((ly - R) / 50); j <= floor((ly + R) / 50); j++) for (const q of m.get(i * 100 + j) || []) { const wx = X + q.x, wy = Y - q.z; if (hypot(wx - x, wy - y) > R + max(q.hl, q.hw)) continue; if (this._weg(wx, wy) || q.hw > .5 && [[1, 1], [1, -1], [-1, 1], [-1, -1]].some(([s, t]) => this._weg(wx + cos(q.a) * q.hl * s - sin(q.a) * q.hw * t, wy + sin(q.a) * q.hl * s + cos(q.a) * q.hw * t, -.2))) continue; L.push({ x: wx, y: wy, a: q.a, hl: q.hl, hw: q.hw, k: q.k, w: q.w, ws: q.ws }); }
       for (const p of c.o.park || []) { if (p.weg) continue; const wx = X + p.x, wy = Y - p.z, tr = p.m.startsWith('t:'), opl = p.m === 'curtain' || p.m === 'reefer' || p.m === 'container'; if (hypot(wx - x, wy - y) > R + 7) continue; const W = WAGENS[p.m], o = W ? (W.f - W.b) / 2 : 0; L.push({ x: wx + cos(p.a) * o, y: wy + sin(p.a) * o, z: p.y, a: p.a, hl: W ? (W.f + W.b) / 2 : tr ? 3.13 : opl ? 6.81 : 2.35, hw: W ? W.w / 2 : opl || tr ? 1.27 : .95, k: opl ? 'oplegger' : 'wagen', park: { c, p } }); }
       const T = c.o.trees, C = c.o.treeCells; if (T) for (let i = max(0, floor((lx - R) / 125)); i <= min(7, floor((lx + R) / 125)); i++) for (let j = max(0, floor((ly - R) / 125)); j <= min(7, floor((ly + R) / 125)); j++) for (let n = C[j * 8 + i]; n < C[j * 8 + i + 1]; n++) { const k = n * 6; const dik = stam(T[k + 3], T[k + 4]); if (!dik || T[k + 4] < 5) continue; const wx = X + T[k], wy = Y - T[k + 2]; if (hypot(wx - x, wy - y) > R || this._weg(wx, wy)) continue; const r = max(.08, dik * 1.12), d = r * 2; L.push({ x: wx, y: wy, a: 0, hl: r, hw: r, k: 'boom', p: 1, F: 1.7e6 * d * d, E: 1.05e6 * d * d, h: T[k + 4], ref: { c, n } }); }
-      const Q = c.o.palen; if (Q) for (let n = 0; n < Q.length; n += 7) { if (abs(Q[n] - lx) > R || abs(-Q[n + 2] - ly) > R || c.om?.has(n)) continue; const wx = X + Q[n], wy = Y - Q[n + 2], [k, r, F, E] = PAAL[Q[n + 3]]; if (this._weg(wx, wy, .1)) continue; L.push({ x: wx, y: wy, a: 0, hl: r, hw: r, k, p: 1, F, E, h: Q[n + 4], z: Q[n + 1], ref: { c, n } }); } }
+      const Q = c.o.palen; if (Q) for (let n = 0; n < Q.length; n += 7) { if (abs(Q[n] - lx) > R || abs(-Q[n + 2] - ly) > R || c.om?.has(n)) continue; const wx = X + Q[n], wy = Y - Q[n + 2], [k, r, F, E] = PAAL[Q[n + 3]]; if (this._weg(wx, wy, .1)) continue; L.push({ x: wx, y: wy, a: 0, hl: r, hw: r, k, p: 1, F, E, h: Q[n + 4], z: Q[n + 1], ref: { c, n } }); }
+      const U = c.o.straat; if (U) for (let i = 0; i < U.length; i += ST) { if (abs(U[i + 1] - lx) > R || abs(-U[i + 3] - ly) > R || c.sw?.has(i) || U[i + 8] && U[i + 8] !== this.dag) continue; const m = MODEL[U[i]]; if (m.F) L.push({ x: X + U[i + 1], y: Y - U[i + 3], z: U[i + 2], a: U[i + 4], hl: m.hl, hw: m.hw, k: m.k, los: 1, F: m.F, E: m.E, h: m.h, ref: { c, s: i } }); }
+      const B = c.o.fiets; if (B) for (let i = 0; i < B.length; i += SF) if (abs(B[i] - lx) < R && abs(-B[i + 2] - ly) < R && !c.fw?.has(i)) L.push({ x: X + B[i], y: Y - B[i + 2], z: B[i + 1], a: B[i + 3], hl: .86, hw: .20, k: 'fiets', los: 1, F: 420, E: 70, h: 1.1, ref: { c, f: i } }); }
     return L;
   }
 }
