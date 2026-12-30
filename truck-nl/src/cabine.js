@@ -38,7 +38,7 @@ const vec4 MD[${S.length}] = vec4[${S.length}](${S.map(s => `vec4(${g1(s[5])}, $
 // een camera (en je oog) in een donkere cabine haalt de schaduwen op: weinig licht telt zwaarder mee
 #define VUL(x) (pow(x, vec4(.52)) * .80)
 vec3 wit(vec3 c) { return mix(vec3(dot(c, vec3(.25, .60, .15))), c, .55); }
-#define LUCHT(d) wit(textureLod(envMap, envMapRotation * (d), ENVMAP_MAX_LOD).rgb * envMapIntensity)
+#define LUCHT(d) wit(halLucht(uKM[3].xyz, d))
 /** gaatjes in geperforeerd leer: x = binnen een gaatje, yz = helling van de rand */
 vec3 gaatjes(vec2 u, float fw) { vec2 q = u / vec2(1., .8660254), g = vec2(q.x - .5 * mod(floor(q.y), 2.), q.y); vec2 b = vec2(9.); for (int i = 0; i < 4; i ++) { vec2 c = floor(g) + vec2(float(i & 1), float(i >> 1)); float r = mod(floor(q.y) + float(i >> 1), 2.); vec2 m = vec2(c.x + .5 * mod(floor(q.y), 2.) + (float(i >> 1) > .5 ? .5 * r - .5 * mod(floor(q.y), 2.) : 0.), c.y * .8660254), d = u - m; if (dot(d, d) < dot(b, b)) b = d; } float r = length(b), k = smoothstep(.27 + fw, .27 - fw, r); return vec3(k, b / max(r, 1e-3) * smoothstep(.16, .27, r) * smoothstep(.42, .27, r)); }
 `;
@@ -94,7 +94,7 @@ export class Cabine {
   static async maak(scene, base, naam) { return new Cabine(scene, await laad(base, naam)); }
   constructor(scene, d) {
     this.scene = scene; this.d = d; this.ck = new Schermen(T); const v = x => ({ value: x }); this.u = { uKM: v(new T.Matrix4()), uSM: v(new T.Matrix4()), uSt: v(new T.Vector4(1, 0, 0, 0)), uSpK: v(0), uLm: v(null), uExp: v(new T.Vector4(-2.4, -6, 6, 1)), uKor: v(d.kt), uKub: v(d.ku), uIco: v(d.it), uKlo: v(this.ck.gt), uSch: v(this.ck.nt), uBee: v(this.ck.kt), uLak: v(new T.Color(.02, .09, .22)), uDk: DU.uDk, uDe: v(new T.Vector2()), uGloed: v(new T.Vector4(.05, .085, .14, 0)), uScr: V.uScr, uCab: V.uCab, uMir: V.uMir, uEi: v([new T.Vector4(), new T.Vector4(), new T.Vector4()]), uSf: v(new T.Vector4(.80, .88, 1, 0)) };
-    const mat = this.mat = s => surface({ key: 'cabine' + ['', 'S', 'B'][+s], randen: 1, u: this.u, vh: VHC(s), v: VBC(s), fh: FHC(s), f: FC(s) }, { side: T.DoubleSide }), mk = (g, m) => { const q = new T.Mesh(g, m); q.matrixAutoUpdate = q.matrixWorldAutoUpdate = false; q.frustumCulled = false; q.castShadow = false; q.receiveShadow = true; scene.add(q); return q; };
+    const mat = this.mat = s => surface({ key: 'cabine' + ['', 'S', 'B'][+s], hal: 1, randen: 1, u: this.u, vh: VHC(s), v: VBC(s), fh: FHC(s), f: FC(s) }, { side: T.DoubleSide }), mk = (g, m) => { const q = new T.Mesh(g, m); q.matrixAutoUpdate = q.matrixWorldAutoUpdate = false; q.frustumCulled = false; q.castShadow = false; q.receiveShadow = true; scene.add(q); return q; };
     this.cab = mk(d.cabine, mat(false)); this.st = mk(d.stuur, mat(true)); this.st.renderOrder = -2; this.cab.renderOrder = -1; // grove dubbelganger die alleen schaduw geeft, anders schijnt de zon dwars door het dashboard
     const sm = this.sm = new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: T.DoubleSide }); this.sch = d.sch.map(g => { const q = new T.Mesh(g, sm); q.matrixAutoUpdate = q.matrixWorldAutoUpdate = false; q.frustumCulled = false; q.castShadow = true; q.renderOrder = -3; scene.add(q); return q; }); this.plek = new T.Vector3(...d.h.stuur.plek); this.hoek = d.h.stuur.hoek;
   }

@@ -33,7 +33,7 @@ export const BOETE = {
 export const NEUTRAAL = {
   wa: { id: 'basis-wa', naam: 'Basisverzekering WA', voor: 'truck', werking: 'wa', premie: 118, eigenrisico: 0, dekt: ['Schade aan anderen'], uitleg: 'Verplicht als je de weg op gaat. Schade aan je eigen truck betaal je zelf.' },
   band: { id: 'basis-band', naam: 'Universele band', werking: 'band', prijs: 2300, grip: 1, nat: 1, rol: 1, km: 3200, uitleg: 'Gewone set zonder bijzonderheden.' },
-  was: { id: 'basis-was', naam: 'Zelf wassen', werking: 'was', prijs: 38, vuil: .6, laag: 0, min: 40, uitleg: 'Slang, borstel en een emmer sop.' },
+  was: { id: 'basis-was', naam: 'Alleen spoelen', werking: 'was', prijs: 38, vuil: .6, laag: 0, min: 12, zonder: true, uitleg: 'Water onder hoge druk, zonder borstels.' },
 };
 /** wat een kapotte truck kost, als deel van de nieuwprijs */
 export const HERSTEL = { cabine: .20, chassis: .17, motor: .28 };

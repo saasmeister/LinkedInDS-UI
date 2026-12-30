@@ -72,14 +72,14 @@ void ramen(vec3 p, vec3 n) {
 const BINNEN = 'uniform mat4 uKM; uniform float uBin; varying vec4 vL; varying vec3 vLr, vNc;\n', RAAML = /* glsl */`
 #define VUL(x) (pow(x, vec4(.52)) * .80)
 vec3 wit(vec3 c) { return mix(vec3(dot(c, vec3(.25, .60, .15))), c, .55); }
-#define LUCHT(d) wit(textureLod(envMap, envMapRotation * (d), ENVMAP_MAX_LOD).rgb * envMapIntensity)
+#define LUCHT(d) wit(halLucht(uKM[3].xyz, d))
 /** licht van buiten via de ramen op een punt met normaal n (cabine-assen) */
 vec3 raamlicht(vec3 n) { mat3 K = mat3(uKM); vec3 op = vec3(0., 1., 0.), vo = - K[2], re = K[0], og = omg(uKM[3].xyz), kr = mix(vec3(1.), vec3(.34, .40, .31), min(1., og.x)), la = LAMP * og.y * uLamp * .16; vec3 S0 = LUCHT(normalize(vo + op * .45)) * kr + la, S1 = LUCHT(normalize(op * .45 - re)) * kr + la, S2 = LUCHT(normalize(op * .45 + re)) * kr + la, S3 = LUCHT(normalize(vo * .3 - op)) * kr + la * .4; vec3 r = normalize(vLr); float f = clamp((dot(n, r) + .55) / (max(dot(normalize(vNc), r), 0.) + .55), .3, 1.9); vec4 l = VUL(vL * f); return l.x * S0 + l.y * S1 + l.z * S2 + l.w * S3; }
 `;
 const HAARN = `{ vec2 m = texture2D(uMn, vTu).rg * 2. - 1.; m *= STERK; vec3 q0 = dFdx(vWP), q1 = dFdy(vWP), a = cross(q1, n), b = cross(n, q0); vec2 s0 = dFdx(vTu) * UVS, s1 = dFdy(vTu) * UVS; vec3 tx = a * s0.x + b * s1.x, ty = a * s0.y + b * s1.y; float d = max(dot(tx, tx), dot(ty, ty)); if (d > 0.) { d = inversesqrt(d); n = normalize(n * sqrt(max(.05, 1. - dot(m, m))) + tx * d * m.x + ty * d * m.y); } }`;
 const VN = 'vec3 pm_ = position; huid(pm_, objectNormal); vNw = mat3(modelMatrix) * objectNormal; vTu = tuv; vZa = za; { vNc = mat3(uMc) * objectNormal; if (uBin > .5) ramen((uMc * vec4(pm_, 1.)).xyz, normalize(vNc)); else { vL = vec4(0.); vLr = vec3(0., 1., 0.); } }';
 /** soort: 0 hoofd, 1 lijf, 2 losse haren */
-const mat = (soort, u) => surface({ key: 'persoon' + soort, u, def: { HUIDL: 1 }, vh: HUID() + RAMEN + 'varying vec2 vTu; varying vec3 vNw; varying vec2 vZa;' + (soort === 1 ? 'varying vec3 vRp, vRn;' : ''), vn: (soort === 1 ? 'vRp = position; vRn = normal;' : '') + VN, v: 'transformed = pm_;',
+const mat = (soort, u) => surface({ key: 'persoon' + soort, u, hal: 1, def: { HUIDL: 1 }, vh: HUID() + RAMEN + 'varying vec2 vTu; varying vec3 vNw; varying vec2 vZa;' + (soort === 1 ? 'varying vec3 vRp, vRn;' : ''), vn: (soort === 1 ? 'vRp = position; vRn = normal;' : '') + VN, v: 'transformed = pm_;',
   fh: BINNEN + `uniform sampler2D uMk, uMn${soort === 2 ? ', uMo' : ''}; uniform float uNat; uniform vec4 uKop; varying vec2 vTu; varying vec3 vNw; varying vec2 vZa;` + ['', 'varying vec3 vRp, vRn; uniform vec4 uBo, uBr, uSc, uHv; uniform vec3 uGem; uniform sampler2D uNaam; uniform vec4 uNm;', 'uniform float uA2; uniform vec3 uHk, uHg; uniform vec4 uGr;'][soort],
   fl: RAAML, f: /* glsl */`
   if (uKop.x > .5 && distance(vWP, cameraPosition) < uKop.y) discard;

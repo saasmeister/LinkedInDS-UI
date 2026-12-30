@@ -4,6 +4,8 @@ import { CARGO, NIVEAU, niveau, LEEN, PLAATS, snelBoete, ADMIN, BOETE, NEUTRAAL,
 import { inbouw } from './pimpdata.js';
 const { floor, round, min, max, abs, hypot, sqrt, exp } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v, SLEUTEL = 'trucknl.spel';
 const LET = 'BDFGHJKLNPRSTVXZ', BASIS = ['wa', 'beperkt', 'casco'];
+/** hoeveel uur een klus in de werkplaats duurt */
+export const BEURTUUR = { beurt: 3, rem: 2.5, apk: 1.5, chassis: 3 }, BANDUUR = 1.5;
 export const kenteken = r => { const L = () => LET[floor(r() * LET.length)], c = () => floor(r() * 10); return `${c()}${c()}-B${L()}${L()}-${1 + floor(r() * 9)}`; };
 
 export class Game {
@@ -76,7 +78,9 @@ export class Game {
     if (!laat && r.schade < .05) { s.rep[a.n] = min(10, (s.rep[a.n] || 0) + 1); s.stat.optijd++; } else s.rep[a.n] = max(0, (s.rep[a.n] || 0) - 1); s.stat.ritten++; s.stat.omzet += tot; s.rit = null; this.tijd(r.haast ? .3 : .5); this.geefXp(xp); return { regels: R, totaal: tot, xp, claim, stijl: st, rit: r, van: a.n, naar: b.n, uren: u, laat };
   }
   // ---------- tijd vooruit: personeel, vaste lasten ----------
-  tijd(u) { const s = this.s; let r = u; while (r > 1e-9) { const n = floor(s.t) + 1 - s.t, d = min(r, n); s.t += d; r -= d; if (d === n) { s.t = round(s.t); this._uur(); } } }
+  /** een handeling boeken zonder dat de klok loopt: de tijd is dan al verstreken (klus.js) */
+  zonderTijd(f) { this.stilT = true; try { return f(); } finally { this.stilT = false; } }
+  tijd(u) { if (this.stilT) return; const s = this.s; let r = u; while (r > 1e-9) { const n = floor(s.t) + 1 - s.t, d = min(r, n); s.t += d; r -= d; if (d === n) { s.t = round(s.t); this._uur(); } } }
   _uur() { const s = this.s, u = round(uurVan(s.t)); for (const c of s.chf) this._chauffeur(c, u); if (u === 0) this._dag(); if (u === 9) this._post(); }
   _dag() {
     const s = this.s; let loon = 0; for (const c of s.chf) loon += c.loon; if (loon) this.boek(-loon * this.fak, `Loon personeel (${s.chf.length})`, 'personeel'); const pr = this.premie() / 7; if (pr) this.boek(-pr, 'Premies en contracten', 'verzekering'); let huur = 0; for (const v of s.vest) huur += v.koop ? 25 : 60; this.boek(-huur, 'Vestigingen', 'pand'); if (s.lening) this.boek(-max(5, s.lening * .0006), 'Rente lening', 'bank'); if (s.geld < 0) this.boek(s.geld * .001, 'Rente rood staan', 'bank'); s.malus += (.8 - s.malus) * .02; for (const k in s.korting) if (--s.korting[k] <= 0) delete s.korting[k];
@@ -115,8 +119,8 @@ export class Game {
   repareer(plek) { const t = this.truck, h = this.herstel(t, plek); if (!h.totaal) return 'Er is geen schade'; if (!this.kan(h.zelf) && !plek?.rekening) return `Je komt ${eur(h.zelf - this.s.geld)} tekort`; this.boek(-h.zelf, `Schadeherstel ${SPEC[t.k].naam}`, 'schade'); if (h.polis && h.totaal > h.zelf) { this.s.malus = min(2.2, this.s.malus * 1.12); if (h.polis.partner) this.teller(h.polis.partner, 'gezien'); } Object.assign(t.schade, { cabine: 0, chassis: 0, motor: 0, dcabine: 0, dchassis: 0 }); if (t.deuk) t.deuk.length = 0; delete t.bag; delete t.wrak; this.rust(h.uren); return h; }
   // ---------- onderhoud en slijtage ----------
   beurtPrijs(k, t = this.truck, plek = {}) { const p = SPEC[t.k], c = this.cover(t).onderhoud, f = (plek.merk === p.merk ? .9 : 1) * (plek.depot ? .9 : 1) * this.fak ** .3; if (c && (plek.merk === p.merk || plek.depot)) return 0; return round({ beurt: 640 + p.pk * .5, rem: 980, apk: 210, chassis: 760 }[k] * f); }
-  beurt(k, plek) { const t = this.truck, n = this.beurtPrijs(k, t, plek); if (!this.kan(n)) return `Je komt ${eur(n - this.s.geld)} tekort`; this.boek(-n, { beurt: 'Grote beurt', rem: 'Nieuwe remmen', apk: 'APK-keuring', chassis: 'Vering en ophanging' }[k], 'onderhoud'); if (k === 'beurt') { t.sl.motor = min(t.sl.motor * .35, .12); t.beurt = 0; } else if (k === 'rem') t.sl.rem = 0; else if (k === 'chassis') t.sl.chassis = 0; else t.apk = dagVan(this.s.t) + 365; const d = this.dealer(plek?.merk); if (d) this.teller(d.id, 'bezocht'); this.tijd({ beurt: 3, rem: 2.5, apk: 1.5, chassis: 3 }[k]); return n; }
-  banden(id, plek = {}) { const t = this.truck, p = this.prod.get(id); if (!p || p.werking !== 'band') return 'Deze band bestaat niet meer'; const n = round(p.prijs * (plek.band ? .88 : 1) * this.fak ** .3); if (!this.kan(n)) return `Je komt ${eur(n - this.s.geld)} tekort`; this.boek(-n, `Banden: ${p.naam}`, 'onderhoud'); t.band = { id: p.id, naam: p.naam, grip: p.grip, nat: p.nat, rol: p.rol, km: p.km, partner: p.partner, sl: 0 }; if (p.partner) this.teller(p.partner, 'gekozen'); this.tijd(1.5); return n; }
+  beurt(k, plek) { const t = this.truck, n = this.beurtPrijs(k, t, plek); if (!this.kan(n)) return `Je komt ${eur(n - this.s.geld)} tekort`; this.boek(-n, { beurt: 'Grote beurt', rem: 'Nieuwe remmen', apk: 'APK-keuring', chassis: 'Vering en ophanging' }[k], 'onderhoud'); if (k === 'beurt') { t.sl.motor = min(t.sl.motor * .35, .12); t.beurt = 0; } else if (k === 'rem') t.sl.rem = 0; else if (k === 'chassis') t.sl.chassis = 0; else t.apk = dagVan(this.s.t) + 365; const d = this.dealer(plek?.merk); if (d) this.teller(d.id, 'bezocht'); this.tijd(BEURTUUR[k]); return n; }
+  banden(id, plek = {}) { const t = this.truck, p = this.prod.get(id); if (!p || p.werking !== 'band') return 'Deze band bestaat niet meer'; const n = round(p.prijs * (plek.band ? .88 : 1) * this.fak ** .3); if (!this.kan(n)) return `Je komt ${eur(n - this.s.geld)} tekort`; this.boek(-n, `Banden: ${p.naam}`, 'onderhoud'); t.band = { id: p.id, naam: p.naam, grip: p.grip, nat: p.nat, rol: p.rol, km: p.km, partner: p.partner, sl: 0 }; if (p.partner) this.teller(p.partner, 'gekozen'); this.tijd(BANDUUR); return n; }
   was(id) { const t = this.truck, p = this.prod.get(id); if (!p || p.werking !== 'was') return 'Dit programma bestaat niet meer'; if (!this.kan(p.prijs)) return 'Je hebt niet genoeg geld'; this.boek(-p.prijs * this.fak ** .3, `Truckwash: ${p.naam}`, 'onderhoud'); t.vuil = max(0, t.vuil * (1 - p.vuil)); t.laag = p.laag; if (p.partner) this.teller(p.partner, 'gekozen'); this.tijd(p.min / 60); return p.prijs; }
   tankPrijs(st) { const d = this.diesel(), k = { Tango: -.07, TinQ: -.06, OK: -.04, Tankstation: -.02, AVIA: -.01, Shell: .03, BP: .02, Esso: .01 }[st?.b] || 0; return st?.depot ? d - .08 : d + k + (st?.m ? .09 : 0); }
   tank(st, l) { const t = this.truck, p = SPEC[t.k], pr = this.tankPrijs(st), vrij = p.tank - t.fuel; l = min(l ?? vrij, vrij, max(0, this.s.geld + 500) / pr); if (l < 1) return null; const a = p.adb - t.adb, n = l * pr + a * .82; this.boek(-n, `Getankt: ${round(l)} liter${st?.b ? ' bij ' + st.b : ''}`, 'brandstof'); t.fuel += l; t.adb = p.adb; this.s.stat.liters += l; this.tijd(.12 + l / 9000); return { l, n, pr, a }; }
@@ -141,7 +145,9 @@ export class Game {
   }
   /** resterende rijtijd in seconden */
   get rijOver() { const h = this.s.tacho; return min(16200 - h.rij, 32400 - h.dag, 13 * 3600 - (this.s.t - h.dienst) * 3600); }
-  rust(u) { const h = this.s.tacho; this.tijd(u); if (u >= .75) { h.rij = 0; h.deel = 0; } if (u >= 9) { h.dag = 0; h.rij = 0; h.dienst = this.s.t; } h.pauze = 0; }
+  rust(u) { if (this.stilT) return; this.tijd(u); this.pauze(u); }
+  /** wat uren stilstaan doen met je rijtijd */
+  pauze(u) { const h = this.s.tacho; if (u >= .75 || u >= .5 && h.deel) { h.rij = 0; h.deel = 0; } else if (u >= .25) h.deel = 1; if (u >= 9) { h.dag = 0; h.rij = 0; h.dienst = this.s.t; } h.pauze = 0; }
   /** een stuk van de weg overslaan: m meter met v m/s */
   sprong(m, v, extra = 0) { const s = this.s, t = this.truck, u = m / v / 3600 + extra / 3600, km = m / 1000, l = km * this.verbruik(t) / 100 * (s.rit?.fase === 'rijden' ? 1.12 : .82); const h = s.tacho; h.rij += u * 3600; h.dag += u * 3600; t.fuel = max(3, t.fuel - l); t.adb = max(0, t.adb - l * .045); t.km += km; s.stat.km += km; s.stat.gesprongen += km; if (s.rit) { s.rit.gereden += km; s.rit.sprong += km; s.rit.liters += l; } this._slijt(t, km, .7); const nat = ['regen', 'onweer', 'motregen'].includes(this.weer()); t.laag = max(0, t.laag - km); t.vuil = min(1, t.vuil + km * (nat ? .0085 : .0022) * (t.laag > 0 ? .3 : 1) * (1.15 - t.vuil)); this.tijd(u); return { u, l, km }; }
 }

@@ -2,6 +2,7 @@
 // Alfa van het beeld bevat hoe sterk een pixel spiegelt (nat asfalt, water); de nabewerking leest dat.
 import * as T from 'three';
 import { ZONES } from './zon.js';
+import { HALVAST, HV, HVF, HVN, HVV } from './halglsl.js';
 
 export const U = {
   uT: { value: 0 }, uWx: { value: new T.Vector4(0, 0, 0, 0) },              // nat, plassen, regen, nacht
@@ -17,6 +18,7 @@ export const U = {
   uGrR: { value: 0 },                                                       // tot hoe ver er echte graspollen staan
   uPx: { value: .001 },                                                     // meters per beeldpunt op een meter afstand
   uKr: { value: null }, uKm: { value: new T.Vector4(0, 0, 0, 0) },          // boomkronen (r) en licht van straatlantaarns (g) rond de camera
+  uHalM: { value: new T.Matrix4() }, uHalB: { value: new T.Vector4(-9, 9, 7, 1) }, uHalL: { value: new T.Vector4(0, 0, 0, 0) }, uHalD: { value: new T.Vector4(0, 0, 1, 1) }, uHalS: { value: new T.Vector3() }, uHalT: { value: Array.from({ length: 30 }, () => new T.Vector4()) }, // licht in de garage of wasstraat waar je bent (zie hal.js)
 };
 export const LAYER = { grass: 0, soil: 1, sand: 2, forest: 3, klinker: 4, concrete: 5, brick: 6, tiles: 7, schors_linde: 8, schors_esdoorn: 9, schors_eik: 10, schors_populier: 11, schors_den: 12, schors_spar: 13, schors_wilg: 14, puin: 15 };
 
@@ -48,13 +50,18 @@ void wetten(inout vec3 c, float por, float pud) { float w = uWx.x; if (w <= .001
 `;
 const LB = T.ShaderChunk.lights_fragment_begin.replace('getSunShadow( sunShadowMap[ i ], sunLightShadow, UNROLLED_LOOP_INDEX ) : 1.0;', m => m + '\n\t\tdirectLight.color *= cloudSh( vWP );\n\t\t#ifdef GEVEL\n\t\tdirectLight.color *= gZon;\n\t\t#endif\n\t\t#if defined( BLAD )\n\t\t// licht door het blad heen: gDoor = kleur daarvan, gBl = richting van het blad zelf\n\t\tdirectLight.color *= gZon; reflectedLight.directDiffuse += directLight.color * RECIPROCAL_PI * gDoor * ( saturate( - dot( gBl, directLight.direction ) ) + .30 * pow( saturate( - dot( geometryViewDir, directLight.direction ) ), 4. ) );\n\t\t#elif defined( THRU ) || defined( GRASLICHT )\n\t\treflectedLight.directDiffuse += directLight.color * material.diffuseColor * pow( saturate( dot( - geometryViewDir, directLight.direction ) * .5 + .5 ), 2. ) * gThru;\n\t\t#endif\n\t\t#ifdef HUIDL\n\t\t// huid laat een beetje rood licht door: zachte overgang van licht naar schaduw\n\t\t{ float nl_ = dot( geometryNormal, directLight.direction ); reflectedLight.directDiffuse += directLight.color * RECIPROCAL_PI * gDoor * ( saturate( ( nl_ + .28 ) / 1.28 ) - saturate( nl_ ) ) * .9; }\n\t\t#endif\n\t\t#ifdef LAKLAAG\n\t\tif ( gLak > 0. ) { vec3 gn_ = dot( gGl, gGl ) > .5 ? normalize( ( viewMatrix * vec4( gGl, 0. ) ).xyz ) : geometryNormal; vec3 dn_ = fwidth( gn_ ); float k_ = ( 1. - smoothstep( .02, .2, max( max( dn_.x, dn_.y ), dn_.z ) ) ) * saturate( dot( reflect( - geometryViewDir, gn_ ), directLight.direction ) ); reflectedLight.directSpecular += directLight.color * gLak / max( gSpec, .05 ) * ( .04 + .5 * pow( 1. - saturate( dot( gn_, geometryViewDir ) ), 5. ) ) * ( pow( k_, 2600. ) * 90. + pow( k_, 160. ) * 1.2 ); }\n\t\t#endif');
 /** omgevingslicht: onder bomen donkerder en groener, onder lantaarns warm verlicht */
-const AO = `{ vec4 og = omgR( vWP );\n#ifdef GEENKR\nog.x = 0.; og.yzw *= .30;\n#endif\nfloat zk_ = smoothstep( .05, .35, uSunW.y ) * ( 1. - uCl.w );   // schijnt de zon, dan kaatst er ook licht tussen de bladeren\nvec3 ao_ = gAO * mix( vec3( 1. ), vec3( .30, .36, .27 ) * ( 1. + vec3( .60, .72, .45 ) * zk_ ), min( 1., og.x ) );\n#ifdef BLAD\nao_ *= 1. + vec3( .85, 1.05, .60 ) * zk_;\n#endif\n reflectedLight.indirectDiffuse *= ao_; reflectedLight.indirectSpecular *= ao_ * gSpec; reflectedLight.directSpecular *= gSpec;\n#if defined( WEGDEK ) || defined( GRASLICHT )\n// berm en bomen kaatsen ook licht op de weg: schaduw is minder blauw dan de lucht alleen\n{ float dr_ = gWeg * .62 * ( 1. - .5 * uWx.x ); reflectedLight.indirectDiffuse = mix( reflectedLight.indirectDiffuse, dot( reflectedLight.indirectDiffuse, vec3( .30, .59, .11 ) ) * vec3( 1.06, 1., .92 ), dr_ ); reflectedLight.indirectSpecular = mix( reflectedLight.indirectSpecular, dot( reflectedLight.indirectSpecular, vec3( .30, .59, .11 ) ) * vec3( 1.04, 1., .94 ), dr_ * ( 1. - uWx.x ) ); }\n#endif\n#ifdef LAKLAAG\nif ( gLak > 0. ) { vec3 gn_ = dot( gGl, gGl ) > .5 ? normalize( ( viewMatrix * vec4( gGl, 0. ) ).xyz ) : geometryNormal; vec3 dn_ = max( abs( dFdx( gn_ ) ), abs( dFdy( gn_ ) ) ); float gr_ = max( max( dn_.x, dn_.y ), dn_.z ), fl_ = gLak * mix( .04 + .96 * pow( 1. - saturate( dot( gn_, geometryViewDir ) ), 5. ), .08, smoothstep( .015, .20, gr_ ) ); reflectedLight.indirectDiffuse *= 1. - fl_; reflectedLight.directDiffuse *= 1. - fl_; reflectedLight.indirectSpecular = reflectedLight.indirectSpecular * ( 1. - fl_ ) + getIBLRadiance( geometryViewDir, gn_, min( .6, .04 + gr_ * 1.5 ) ) * fl_ * ao_; }\n#endif\n\n#if defined( WEGDEK ) || defined( GRASLICHT ) || defined( BLAD )\nif ( uLamp > 0. && og.y > .001 ) reflectedLight.directDiffuse += ( .28 + .72 * saturate( dot( geometryNormal, viewMatrix[ 1 ].xyz ) ) ) * material.diffuseColor * LAMP * og.y * uLamp * ( .30 + .70 * max( 0., dot( nonPerturbedNormal, ( viewMatrix * vec4( 0., 1., 0., 0. ) ).xyz ) ) ) * gAO;\n#else\nif ( uLamp > 0. && og.y > .001 ) { vec3 wn_ = ( vec4( geometryNormal, 0. ) * viewMatrix ).xyz; reflectedLight.directDiffuse += material.diffuseColor * LAMP * uLamp * gAO * ( og.y * ( .07 + .80 * max( 0., wn_.y ) * gHo ) + .55 * max( 0., dot( wn_.xz, og.zw ) ) * gHo ); }\n#endif\n}`;
+const AO = `{ vec4 og = omgR( vWP );\n#ifdef HALZELF\nog *= 1. - gBin;\n#elif defined( HALLICHT )\nog *= 1. - halIn( vWP );\n#endif\n#ifdef GEENKR\nog.x = 0.; og.yzw *= .30;\n#endif\nfloat zk_ = smoothstep( .05, .35, uSunW.y ) * ( 1. - uCl.w );   // schijnt de zon, dan kaatst er ook licht tussen de bladeren\nvec3 ao_ = gAO * mix( vec3( 1. ), vec3( .30, .36, .27 ) * ( 1. + vec3( .60, .72, .45 ) * zk_ ), min( 1., og.x ) );\n#ifdef BLAD\nao_ *= 1. + vec3( .85, 1.05, .60 ) * zk_;\n#endif\n reflectedLight.indirectDiffuse *= ao_; reflectedLight.indirectSpecular *= ao_ * gSpec; reflectedLight.directSpecular *= gSpec;\n#if defined( WEGDEK ) || defined( GRASLICHT )\n// berm en bomen kaatsen ook licht op de weg: schaduw is minder blauw dan de lucht alleen\n{ float dr_ = gWeg * .62 * ( 1. - .5 * uWx.x ); reflectedLight.indirectDiffuse = mix( reflectedLight.indirectDiffuse, dot( reflectedLight.indirectDiffuse, vec3( .30, .59, .11 ) ) * vec3( 1.06, 1., .92 ), dr_ ); reflectedLight.indirectSpecular = mix( reflectedLight.indirectSpecular, dot( reflectedLight.indirectSpecular, vec3( .30, .59, .11 ) ) * vec3( 1.04, 1., .94 ), dr_ * ( 1. - uWx.x ) ); }\n#endif\n#ifdef LAKLAAG\nif ( gLak > 0. ) { vec3 gn_ = dot( gGl, gGl ) > .5 ? normalize( ( viewMatrix * vec4( gGl, 0. ) ).xyz ) : geometryNormal; vec3 dn_ = max( abs( dFdx( gn_ ) ), abs( dFdy( gn_ ) ) ); float gr_ = max( max( dn_.x, dn_.y ), dn_.z ), fl_ = gLak * mix( .04 + .96 * pow( 1. - saturate( dot( gn_, geometryViewDir ) ), 5. ), .08, smoothstep( .015, .20, gr_ ) ); reflectedLight.indirectDiffuse *= 1. - fl_; reflectedLight.directDiffuse *= 1. - fl_; reflectedLight.indirectSpecular = reflectedLight.indirectSpecular * ( 1. - fl_ ) + getIBLRadiance( geometryViewDir, gn_, min( .6, .04 + gr_ * 1.5 ) ) * fl_ * ao_; }\n#endif\n\n#if defined( WEGDEK ) || defined( GRASLICHT ) || defined( BLAD )\nif ( uLamp > 0. && og.y > .001 ) reflectedLight.directDiffuse += ( .28 + .72 * saturate( dot( geometryNormal, viewMatrix[ 1 ].xyz ) ) ) * material.diffuseColor * LAMP * og.y * uLamp * ( .30 + .70 * max( 0., dot( nonPerturbedNormal, ( viewMatrix * vec4( 0., 1., 0., 0. ) ).xyz ) ) ) * gAO;\n#else\nif ( uLamp > 0. && og.y > .001 ) { vec3 wn_ = ( vec4( geometryNormal, 0. ) * viewMatrix ).xyz; reflectedLight.directDiffuse += material.diffuseColor * LAMP * uLamp * gAO * ( og.y * ( .07 + .80 * max( 0., wn_.y ) * gHo ) + .55 * max( 0., dot( wn_.xz, og.zw ) ) * gHo ); }\n#endif\n}`;
 const BEAM = `#if NUM_SUN_LIGHTS > 0\nif ( uHC.x > 0. ) { vec3 hl; directLight.color = beamLight( vWP, hl ); directLight.visible = true; directLight.direction = normalize( ( viewMatrix * vec4( hl, 0. ) ).xyz );\n#ifdef THRU\nvec3 dc_ = material.diffuseContribution; material.diffuseContribution = mix( vec3( dot( dc_, vec3( .30, .59, .11 ) ) ) * vec3( 1.06, 1., .84 ), dc_, .74 ) * .40; RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight ); material.diffuseContribution = dc_;\n#else\nRE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );\n#endif\n}\n#endif`;
 
 // ---------- zachte zonneschaduw ----------
 // Hoe verder het ding dat de schaduw werpt, hoe breder de zachte rand, net als buiten. Eerst zes metingen om die afstand te
 // schatten, daarna het eigenlijke uitsmeren. De metingen volgen het vlak waar de schaduw op valt, anders ontstaan er strepen.
 const ZACHT = /* glsl */`
+#ifdef HALZELF
+#define BINNENWAND ( .24 * vBi ) // een binnenwand zoekt de schaduw een stukje de hal in, anders lekt de zon door de dunne schil die de schaduw geeft
+#else
+#define BINNENWAND 0.
+#endif
 #if defined( SHADOWMAP_TYPE_PCF ) && ! defined( THRU )
 #define ZACHT_
 #define NZ ${ZONES}.
@@ -80,27 +87,64 @@ float zachteZon( sampler2DShadow m, vec2 maat, float bias, mat4 M, vec4 wp ) {
 const RONDOM = [['if ( viewDepth >= cascade.x && viewDepth < cascade.y ) {', `float rn = 0.; if ( uZonR > .5 ) { vec3 zq = ( sunShadowMatrix[ cascadeOffset + i ] * shadowWorldPosition ).xyz; float zu = zq.x * float( SUN_LIGHT_CASCADES ) - float( i ); rn = zq.z > 0. && zq.z < 1. ? min( min( zu, 1. - zu ), min( zq.y, 1. - zq.y ) ) : - 1.; }
 				if ( uZonR > .5 ? rn > .012 : viewDepth >= cascade.x && viewDepth < cascade.y ) {`], ['smoothstep( cascade.z, cascade.y, viewDepth ) );', 'uZonR > .5 ? smoothstep( .06, .012, rn ) : smoothstep( cascade.z, cascade.y, viewDepth ) );']];
 for (const [a] of RONDOM) if (!T.ShaderChunk.shadowmap_pars_fragment.includes(a)) throw new Error('schaduwzones: shader van three is veranderd');
-const ZON = RONDOM.reduce((s, [a, b]) => s.replace(a, b), T.ShaderChunk.shadowmap_pars_fragment).replace('float getSunShadow(', 'uniform float uZonR;\n' + ZACHT + '\n\t\tfloat getSunShadow(').replace('float cascadeShadow = getShadow(', `float cascadeShadow;
+const ZON = RONDOM.reduce((s, [a, b]) => s.replace(a, b), T.ShaderChunk.shadowmap_pars_fragment).replace('float getSunShadow(', 'uniform float uZonR;\n' + ZACHT + '\n\t\tfloat getSunShadow(').replace('vSunShadowWorldNormal * sunLightShadow.shadowNormalBias', 'vSunShadowWorldNormal * ( sunLightShadow.shadowNormalBias + BINNENWAND )').replace('float cascadeShadow = getShadow(', `float cascadeShadow;
 					#ifdef ZACHT_
 					if ( uZa > .5 ) cascadeShadow = mix( 1., zachteZon( shadowMap, sunLightShadow.shadowMapSize, sunLightShadow.shadowBias, sunShadowMatrix[ cascadeOffset + i ], shadowWorldPosition ), sunLightShadow.shadowIntensity ); else
 					#endif
 					cascadeShadow = getShadow(`);
 
+/** Licht in een garage of wasstraat, voor alles wat erin rijdt of loopt. uHalM: wereld -> hal (x van de weg af, y omhoog, z achteruit), uHalB: wanden links en rechts, plafond, soort (1 garage, 2 wasstraat),
+    uHalL: licht van de lampen en in w of er een hal in de buurt is, uHalD: voordeur en achterdeur open, daglicht, helderheid van een lamp, uHalS: daglicht, uHalT: licht uit zes richtingen op vier plekken langs de rijbaan en in de put */
+const HAL = /* glsl */`
+uniform mat4 uHalM; uniform vec4 uHalB, uHalL, uHalD, uHalT[ 30 ]; uniform vec3 uHalS;
+float halIn( vec3 P ) { if ( uHalL.w <= 0. ) return 0.; vec3 p = ( uHalM * vec4( P, 1. ) ).xyz; return uHalL.w * smoothstep( 16.6, 14.9, abs( p.z ) ) * smoothstep( uHalB.x - .25, uHalB.x + .05, p.x ) * smoothstep( uHalB.y + .25, uHalB.y - .05, p.x ) * smoothstep( uHalB.z + .4, uHalB.z, p.y ); }
+vec3 halLaag( vec4 e ) { return uHalL.rgb * e.x + uHalS * ( e.y * uHalD.z + e.z * uHalD.x + e.w * uHalD.y ); }
+vec4 halRij( int i, vec3 q, ivec3 s ) { i *= 6; return q.x * uHalT[ i + s.x ] + q.y * uHalT[ i + s.y ] + q.z * uHalT[ i + s.z ]; }
+/** licht van alle kanten op een punt met normaal N, gedeeld door pi */
+vec3 halE( vec3 P, vec3 N ) { vec3 p = ( uHalM * vec4( P, 1. ) ).xyz, n = normalize( mat3( uHalM ) * N ), q = n * n; ivec3 s = ivec3( n.x > 0. ? 0 : 1, n.y > 0. ? 2 : 3, n.z < 0. ? 4 : 5 ); if ( p.y < - .06 && uHalB.w < 1.5 ) return halLaag( halRij( 4, q, s ) ); float h = clamp( ( 12. - p.z ) / 8., 0., 2.999 ), pt = uHalB.w > 1.5 ? 0. : smoothstep( 1.55, .35, abs( p.x + 4.5 ) ) * smoothstep( 1.9, .25, p.y ) * smoothstep( - 8.1, - 6.6, p.z ) * smoothstep( 8.8, 7.2, p.z ) * max( 0., .2 - .8 * n.y ); /* licht uit de put tegen de onderkant */ int i = int( h ); return halLaag( mix( halRij( i, q, s ), halRij( i + 1, q, s ), h - float( i ) ) ) + uHalL.rgb * 2.2 * pt; }
+/** hoe ver een straal in de hal gaat */
+float halT( vec3 p, vec3 d ) { vec3 lo = vec3( uHalB.x, p.y < - .06 ? - 1.55 : 0., - 16. ), hi = vec3( uHalB.y, uHalB.z, 16. ), e = mix( vec3( - 1e-4 ), vec3( 1e-4 ), step( 0., d ) ), t = ( mix( lo, hi, step( 0., d ) ) - p ) / ( abs( d.x ) < 1e-4 || abs( d.y ) < 1e-4 || abs( d.z ) < 1e-4 ? d + e : d ); return max( min( t.x, min( t.y, t.z ) ), 0. ); }
+float halStreep( float x, float w, float b ) { float r = max( w, b ); return min( 1., w / b ) * smoothstep( r * 1.35, r * .55, abs( x ) ); }
+/** wat je in de hal weerspiegeld ziet: lampen, ramen, open deuren, wanden en vloer. ro = ruwheid, buiten = wat de lucht in die richting geeft */
+vec3 halR( vec3 P, vec3 D, float ro, vec3 buiten ) {
+	vec3 p = ( uHalM * vec4( P, 1. ) ).xyz, d = normalize( mat3( uHalM ) * D ); float t = halT( p, d ), b = .02 + t * ro * ro * .8; vec3 q = p + d * t, c; bool was = uHalB.w > 1.5; float led = uHalD.w;
+	if ( q.y > uHalB.z - .02 ) { c = halLaag( vec4( .32, .022, .01, .01 ) ) * .66;
+		if ( ! was ) { float tl = ( 6.25 - p.y ) / max( d.y, 1e-3 ); vec3 k = p + d * max( tl, 0. ); vec4 l = abs( k.x - vec4( - 7.35, - 2.2, 3., 7. ) ); float g = abs( fract( ( - k.z + 14.6 ) / 2.655 + .5 ) - .5 ) * 2.655; c += uHalL.rgb * led * halStreep( min( min( l.x, l.y ), min( l.z, l.w ) ), .0675, b ) * mix( smoothstep( .74 + b, .74 - b, g ), .557, smoothstep( .4, 1.4, b ) ); c = mix( c, uHalS * .42 * uHalD.z * 1.6, smoothstep( 1. + b, max( 1. - b, 0. ), abs( q.x ) ) * smoothstep( 12.4 + b, 12.4 - b, abs( q.z ) ) ); } }
+	else if ( q.y < .02 ) c = halLaag( vec4( 1., .062, .05, .05 ) ) * ( was ? .20 : .40 );
+	else if ( abs( q.z ) > 15.98 ) { float o = d.z < 0. ? uHalD.x : uHalD.y; c = halLaag( vec4( .41, .024, .02, .02 ) ) * .74; c = mix( c, buiten, smoothstep( 2.5 + b, max( 2.5 - b, 0. ), abs( q.x + 4.5 ) ) * smoothstep( 4.8 * o + b, 4.8 * o - b, q.y ) * step( .01, o ) ); }
+	else { c = halLaag( vec4( .41, .024, .02, .02 ) ) * .74; if ( was ) { float g = abs( fract( ( - q.z + 13.6 ) / 2.72 + .5 ) - .5 ) * 2.72; c += uHalL.rgb * led * ( halStreep( q.y - 2.35, .0375, b ) + halStreep( q.y - 5.45, .0375, b ) ) * mix( smoothstep( .76 + b, .76 - b, g ), .559, smoothstep( .4, 1.4, b ) ); } else if ( d.x < 0. ) { float u = abs( abs( abs( q.z ) - 5.28 ) - 2.64 ); c = mix( c, buiten * .85, smoothstep( 2.09 + b, 2.09 - b, u ) * smoothstep( 1.6 + b, 1.6 - b, abs( q.y - 2.75 ) ) * uHalD.z ); } }
+	return c; }
+/** licht uit een richting, uitgesmeerd over een halve bol: buiten de lucht, binnen de hal */
+vec3 halLucht( vec3 P, vec3 d ) { vec3 a = textureLod( envMap, envMapRotation * d, ENVMAP_MAX_LOD ).rgb * envMapIntensity; float h = halIn( P ); return h > 0. ? mix( a, halE( P, d ), h ) : a; }
+`;
+const IBL = T.ShaderChunk.envmap_physical_pars_fragment.replace('return PI * envMapColor.rgb * envMapIntensity;', `vec3 I_ = PI * envMapColor.rgb * envMapIntensity;
+			#ifdef HALZELF
+			return mix( I_, PI * gHalE, gBin );
+			#else
+			float h_ = halIn( vWP ); return h_ > 0. ? mix( I_, PI * halE( vWP, worldNormal ), h_ ) : I_;
+			#endif`).replace(/(vec4 envMapColor = textureLod\( envMap, envMapRotation \* reflectVec, roughnessToMip\( roughness \) \);\s*)return envMapColor\.rgb \* envMapIntensity;/, `$1vec3 R_ = envMapColor.rgb * envMapIntensity;
+			#ifdef HALZELF
+			float h_ = gBin;
+			#else
+			float h_ = halIn( vWP );
+			#endif
+			if ( h_ > 0. ) R_ = mix( R_, halR( vWP, reflectVec, roughness, R_ ), h_ ); return R_;`);
+if (!IBL.includes('gHalE') || !IBL.includes('halR( vWP')) throw new Error('hallicht: shader van three is veranderd');
 /** spiegeling van de echte omgeving in lak en ruiten. De straal stopt op de weg of bij een bol van 30 meter, zo klopt het beeld ook naast de plek waar het is opgenomen */
 const SPIEGEL = /* glsl */`
 uniform samplerCube uOmr; uniform vec3 uOmQ[ 6 ], uOmP;
 vec3 omring( vec3 d, float ro, vec3 lucht ) {
 	if ( uOmP.x <= 0. ) return lucht; vec3 a = abs( d ); int z = a.x > a.y && a.x > a.z ? ( d.x > 0. ? 0 : 1 ) : a.y > a.z ? ( d.y > 0. ? 2 : 3 ) : ( d.z > 0. ? 4 : 5 );
 	vec3 p = vWP - uOmQ[ z ]; float l = length( p ), k = uOmP.x * smoothstep( .70, .40, ro ) * smoothstep( 85., 50., l ); if ( k <= .002 ) return lucht;
-	float R = max( 30., l + 14. ), b = dot( p, d ), t = sqrt( max( b * b - l * l + R * R, 1. ) ) - b; if ( d.y < -.001 ) t = min( t, max( vWP.y - uOmP.y, .04 ) / - d.y );
+	float R = max( 30., l + 14. ), b = dot( p, d ), t = sqrt( max( b * b - l * l + R * R, 1. ) ) - b; if ( d.y < -.001 ) t = min( t, max( vWP.y - uOmP.y, .04 ) / - d.y ); if ( halIn( vWP ) > .5 ) t = halT( ( uHalM * vec4( vWP, 1. ) ).xyz, normalize( mat3( uHalM ) * d ) );
 	return mix( lucht, textureLod( uOmr, p + d * t, log2( max( 1., 1.3 * uOmP.z * ro * ro ) ) ).rgb, k );
 }
-` + T.ShaderChunk.envmap_physical_pars_fragment.replace(/(vec4 envMapColor = textureLod\( envMap, envMapRotation \* reflectVec, roughnessToMip\( roughness \) \);\s*)return envMapColor\.rgb \* envMapIntensity;/, '$1return omring( reflectVec, roughness, envMapColor.rgb * envMapIntensity );');
+` + IBL.replace('return R_;', 'return omring( reflectVec, roughness, R_ );');
 if (!SPIEGEL.includes('return omring(')) throw new Error('spiegeling: shader van three is veranderd');
 
-/** MeshStandardMaterial met eigen oppervlak. o: vh/v/vn (vertex), fh/f (fragment), fl (functies die het licht nodig hebben), u (uniforms), pull (naar de camera trekken) */
+/** MeshStandardMaterial met eigen oppervlak. o: vh/v/vn (vertex), fh/f (fragment), fl (functies die het licht nodig hebben), u (uniforms), hal (kan binnen in de garage komen), pull (naar de camera trekken) */
 export function surface(o, params = {}) {
-  const m = new T.MeshStandardMaterial({ roughness: 1, metalness: 0, ...params }); m.defines = { ...(m.defines || {}), ...(o.def || {}) };
+  const m = new T.MeshStandardMaterial({ roughness: 1, metalness: 0, ...params }); m.defines = { ...(m.defines || {}), ...(o.def || {}), ...(o.hal || o.def?.LAKLAAG ? { HALLICHT: 1 } : {}) };
   m.onBeforeCompile = s => {
     for (const k in U) s.uniforms[k] = U[k]; for (const k in o.u || {}) s.uniforms[k] = o.u[k]; m.userData.shader = s;
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vWP; uniform float uT; uniform vec2 uWind;\n${o.vh || ''}`).replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n${o.vn || ''}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${o.v || ''}`)
@@ -108,7 +152,7 @@ export function surface(o, params = {}) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${HEAD}\n${o.fh || ''}`).replace('#include <map_fragment>', o.f || '').replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = gMetal;')
       .replace('#include <normal_fragment_maps>', o.keepN ? '' : 'normal = normalize( ( viewMatrix * vec4( gN, 0. ) ).xyz ); nonPerturbedNormal = normal;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += gEm;').replace('#include <lights_fragment_begin>', LB + '\n' + BEAM).replace('#include <shadowmap_pars_fragment>', ZON + (o.fl ? '\n' + o.fl : ''))
       .replace('#include <aomap_fragment>', AO).replace('#include <opaque_fragment>', o.blend ? 'gl_FragColor = vec4( outgoingLight, diffuseColor.a );' : 'gl_FragColor = vec4( min( outgoingLight, vec3( 900. ) ), gRefl );');
-    if (m.defines.LAKLAAG) s.fragmentShader = s.fragmentShader.replace('#include <envmap_physical_pars_fragment>', SPIEGEL);
+    if (m.defines.HALLICHT) s.fragmentShader = s.fragmentShader.replace('#include <envmap_physical_pars_fragment>', HAL + (m.defines.LAKLAAG ? SPIEGEL : IBL));
     // smalle randjes: waarden aflezen binnen het vlak zelf en niet ernaast, anders glinsteren naden en kieren
     if (o.randen) { const vol = t => t.replace(/^[ \t]*#include +<([\w./]+)>/gm, (m, k) => T.ShaderChunk[k] === undefined ? m : vol(T.ShaderChunk[k])); for (const k of ['vertexShader', 'fragmentShader']) s[k] = vol(s[k]).replace(/\bvarying\s+/g, 'centroid varying '); }
   };
@@ -131,7 +175,11 @@ const VAST = /* glsl */`
   vec2 p = tri(vL, n);
 #endif
   float m = floor(vM + .5), dt = texture2D(uNoise, p / 8.).r, fi = texture2D(uNoise, p / 2.).g; gAO = vCo.a; gN = n; gRough = .85; float drip = texture2D(uNoise, vec2(p.x / 3., p.y / 26.)).b; bool top = n.y > .6; float wet = top ? 1. : .55;
-  if (m < .5) { vec3 t = tC(p / 4., 5.); c *= t * 2.1 * mix(1., .72 + .4 * drip, top ? 0. : .8); vec3 b = tN(p / 4., 5.); gN = normalize(n + (b.x - .5) * .3 * vec3(n.z, 0., -n.x)); }
+#ifdef HALZELF
+  wet *= 1. - vBi;
+#endif
+
+${HALVAST}  if (m < .5) { vec3 t = tC(p / 4., 5.); c *= t * 2.1 * mix(1., .72 + .4 * drip, top ? 0. : .8); vec3 b = tN(p / 4., 5.); gN = normalize(n + (b.x - .5) * .3 * vec3(n.z, 0., -n.x)); }
   else if (m < 1.5) { c *= .60 + .22 * dt; gMetal = .55; gRough = .48 + .2 * fi; } // verzinkt staal, dof geworden
   else if (m < 2.5) { gEm = c * uLamp * 26.; gRough = .3; }
   else if (m < 3.5) { gMetal = .55; gRough = .07; c = mix(vec3(.10, .13, .15), c, .5); }
@@ -169,7 +217,9 @@ const VAST = /* glsl */`
 export const solidMat = BASIS => surface({ key: 'solid', vh: 'attribute vec4 col; attribute float m; varying vec4 vCo; varying vec3 vNo; varying vec3 vL; flat varying float vM;', v: 'vCo = col; vNo = objectNormal; vL = position; vM = m;', fh: ARR + TRI + BASIS + 'varying vec4 vCo; varying vec3 vNo; varying vec3 vL; flat varying float vM;', f: VAST });
 /** losse straatspullen: veel exemplaren van hetzelfde model. mk = soort en kleurvak, iK1-3 = de kleuren van dit exemplaar (de alfa van iK1 is een loting) */
 const STUK = 'attribute vec4 col; attribute vec2 mk; attribute vec4 iK1, iK2, iK3; varying vec4 vCo; varying vec3 vNo, vNl, vL; flat varying float vM, vZa;', STUKV = 'vCo = col; if (mk.y > .5) vCo.rgb *= 1.275 * (mk.y < 1.5 ? iK1.rgb : mk.y < 2.5 ? iK2.rgb : iK3.rgb); vNl = objectNormal; vNo = mat3(instanceMatrix) * objectNormal; vL = position; vM = mk.x; vZa = iK1.a * 7.;', STUKF = 'varying vec4 vCo; varying vec3 vNo, vNl, vL; flat varying float vM, vZa;';
-export const stukMat = BASIS => surface({ key: 'stuk', def: { LOSSTUK: 1 }, vh: STUK, v: STUKV, fh: ARR + TRI + BASIS + STUKF, f: VAST });
+export const stukMat = (BASIS, hal) => surface({ key: 'stuk' + (hal ? 'H' : ''), hal: 1, def: { LOSSTUK: 1, ...(hal ? { HALDEEL: 1 } : {}) }, vh: STUK, v: STUKV, fh: ARR + TRI + BASIS + STUKF, f: VAST });
+/** garage of wasstraat: vast gebouw met licht dat vooraf is uitgerekend. u: uLiS (schaal van dat licht), uK1 en uK2 (kleur van de gevel en de band) */
+export const halMat = (BASIS, u) => surface({ key: 'hal', u, hal: 1, def: { HALDEEL: 1, HALZELF: 1 }, vh: HV, v: HVV, fh: ARR + TRI + BASIS + HVF, f: VAST + HVN });
 /** ruit van een bushokje: een beetje groen, met krassen en vuil onderaan */
 export const stukGlas = () => { const m = glassy(surface({ key: 'stukglas', def: { LOSSTUK: 1 }, vh: STUK, v: STUKV, fh: STUKF, blend: true, f: /* glsl */`
   vec3 n = normalize(vNo); gN = gl_FrontFacing ? n : -n; vec2 q = vec2(vL.x + vL.z, vL.y); float st = texture2D(uNoise, q / 2.3 + vZa).r * .5 + texture2D(uNoise, vec2(q.x * 1.7, q.y / 7.)).b * .5, vuil = smoothstep(.75, .10, q.y) * .07; gRough = .035 + .07 * st * st; gAO = vCo.a;

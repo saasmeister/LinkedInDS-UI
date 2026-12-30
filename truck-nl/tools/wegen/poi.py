@@ -15,6 +15,7 @@ def gew(**k):
     for n, v in C.items(): w[K[n]] = v
     w[NETW] = 60.; w[BEZET] = 60.; return w
 VAK = {'c': (gew(), gew(water=2.5, pand=.16)), 'f': (gew(asfalt=.05, steen=.05, klinker=.05, beton=.05, pand=.06), gew(asfalt=.1, steen=.1, klinker=.1, pand=.06))}
+MARGE = 8                                                            # meters tussen de strook en een zijweg
 MAAT = {'c': (70, 20, 46), 'd': (80, 30, 30), 'f': (70, 16, 12), 'm': (130, 16, 12)}
 # per punt: hoe recht en vlak de strook eromheen is, wordt per kandidaat bepaald
 def raster(x0, y0, n, r):
@@ -41,13 +42,13 @@ def zoek(a):
     x, y, soort, maat, R0, nk = a; L, D, diep = MAAT[maat]; W1, W2 = VAK['f' if soort == 'f' else 'c']; uit = []
     for R, r, st in [q for q in ((350, 1, 6.), (1200, 1.5, 10.), (3600, 3, 20.)) if q[0] <= R0]:
         mar = L / 2 + D + diep + 30; n = int(2 * (R + mar) / r); x0, y0 = x - R - mar, y - R - mar; P = KT.query_ball_point((x, y), R + 120); E_ = np.unique(G.e[P]) if len(P) else []
-        ok = [e for e in E_ if not G.los[e] and not G.link[e] and not G.ro[e] and G.len[e] > L + 16 and (G.cls[e] > 0 and not G.auto[e] and max(G.day[e], G.night[e]) <= 80) and (soort != 'f' or True)]
+        ok = [e for e in E_ if not G.los[e] and not G.link[e] and not G.ro[e] and G.len[e] > L + 2 * MARGE and (G.cls[e] > 0 and not G.auto[e] and max(G.day[e], G.night[e]) <= 80) and (soort != 'f' or True)]
         if not ok: continue
         A, T = raster(x0, y0, n, r); C = []
         near = [e for e in np.unique(G.e[KT.query_ball_point((x, y), (R + mar) * 1.42)])] if len(P) else []; pol = [(shapely.Polygon(G.band(e) * 100), NETW) for e in near]; eig = {}
         if pol: RF.rasterize([(q if q.is_valid else q.buffer(0), v) for q, v in pol if q.area > 0], out=A, transform=T)
         for e in ok:
-            S, i = rand(e, 0); s = np.arange(L / 2 + 8, G.len[e] - L / 2 - 8, st)
+            S, i = rand(e, 0); s = np.arange(L / 2 + MARGE, G.len[e] - L / 2 - MARGE, st)
             if not len(s): s = np.array([G.len[e] / 2])
             f = lambda v, t: np.interp(t, S, v[i]); off = np.linspace(-L / 2 - 4, L / 2 + 4, 9); t = s[:, None] + off; px, py, pz = f(G.X, t), f(G.Y, t), f(G.Z, t); cx, cy, cz = f(G.X, s), f(G.Y, s), f(G.Z, s); tx, ty = px[:, -1] - px[:, 0], py[:, -1] - py[:, 0]; h = np.hypot(tx, ty); tx, ty = tx / h, ty / h
             dv = np.abs((px - cx[:, None]) * ty[:, None] - (py - cy[:, None]) * tx[:, None]).max(1); hl = (pz[:, -1] - pz[:, 0]) / h; dz = np.abs(pz - cz[:, None] - hl[:, None] * off).max(1); brug = np.array([(G.brug[i][(S > q - L / 2 - 12) & (S < q + L / 2 + 12)] > 0).any() for q in s])

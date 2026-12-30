@@ -56,6 +56,13 @@ export class Lijf {
     // draaiing van de hand om de lengteas van de onderarm: zoveel moet het polseinde van de onderarm meedraaien
     const L = keer(terug(this.draai(f)), H), D = keer(L, terug(this.L0.subarray(4 * h, 4 * h + 4))); let tw = 2 * atan2(D[0], D[3]); tw = atan2(sin(tw), cos(tw)); this[z + 'tw'] = tw; as(1, 0, 0, clamp(tw, -2.2, 2.2) * .86, _q); mul(gq, 4 * f, _q, 0, gq, 4 * w); this.onder(h); return M;
   }
+  /** assen van een hand, vast aan het bot: X langs de vingers, N uit de handpalm, W = X x N, en M van die assen naar het bot */
+  handas(z) {
+    const H = this._ha ||= {}; if (H[z]) return H[z]; const B = this.B, T = v => { const j = 3 * B[`${z}Finger${v}`]; return [this.T[j], this.T[j + 1], this.T[j + 2]]; }, a = T(1), d = T(4), X = nm([0, 1, 2].map(i => a[i] + T(2)[i] + T(3)[i] + d[i])); let D = af(a, d); const e = dt(D, X); D = nm([0, 1, 2].map(i => D[i] - X[i] * e)); let N = kr(X, D); const j = 4 * B[z + 'Finger2'], y = om(this.L0.subarray(j, j + 4), [0, 1, 0]).map(x => x * this.buig[z + 2]); if (dt(N, y) < 0) N = N.map(x => -x);
+    const W = kr(X, N), M = [0, 0, 0, 1]; uitAs(X, N, W, M, 0); return H[z] = { X, N, W, M: terug(M) };
+  }
+  /** draaiing van het handbot uit de richting van de vingers en de kant van de handpalm */
+  handstand(z, X, N) { X = nm(X); const W = nm(kr(X, N)), M = [0, 0, 0, 1]; uitAs(X, kr(W, X), W, M, 0); return keer(M, this.handas(z).M); }
   /** been: enkel op plek E, knie wijst naar K, voet met draaiing F (of blijft staan zoals hij stond ten opzichte van het onderbeen) */
   beenNaar(z, E, K, F) {
     const B = this.B, { gq, gp } = this, j = B[z + 'Thigh'], f = B[z + 'Calf'], h = B[z + 'Foot'], S = this.plek(j), [a, b] = this.been; let d = af(E, S), l = hypot(...d); const u = nm(d); l = min(l, (a + b) * .9992); const c = (a * a + l * l - b * b) / (2 * a * l), e = a * sqrt(max(0, 1 - c * c)), k = dt(K, u), n = nm([K[0] - u[0] * k, K[1] - u[1] * k, K[2] - u[2] * k]), M = [0, 1, 2].map(i => S[i] + u[i] * a * c + n[i] * e), P = [0, 1, 2].map(i => S[i] + u[i] * l), X = nm(af(M, S)), V = nm(af(P, M)); let Z = kr(X, V); Z = nm(hypot(...Z) < 1e-3 ? kr(u, n) : Z);

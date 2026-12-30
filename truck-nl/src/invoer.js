@@ -22,7 +22,7 @@ export class Invoer {
   _neer(e) {
     if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return; const a = this.map.get(e.code), esc = e.code === 'Escape', t = e.target, veld = t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
     if (veld && !esc) return; // wie typt, geeft geen opdrachten: de P is ook pauze
-    if (!this.vrij()) { if (!e.repeat && (esc || a === 'kantoor' || a === 'kaart') && this.doe(a, true)) e.preventDefault(); return; } // buiten het rijden gaat alleen Escape terug
+    if (!this.vrij()) { if (!e.repeat && (esc || a === 'kantoor' || a === 'kaart' || a === 'spring') && this.doe(a, true)) e.preventDefault(); return; } // buiten het rijden gaat alleen Escape terug, en T slaat een klus over
     if (/^Digit[1-5]$/.test(e.code)) { this.doe('camera' + e.code[5]); return; } if (!a) return; e.preventDefault(); if (RIJ.has(a)) { if (a === 'toeter' && !e.repeat) this.doe(a); this.in.add(a); return; } if (!e.repeat || a === 'plus' || a === 'min') this.doe(a);
   }
   leeg() { this.in.clear(); this.gas = this.rem = this.st = 0; }
@@ -32,7 +32,7 @@ export class Invoer {
     const L = navigator.getGamepads?.() || []; let P = null; for (const p of L) if (p?.connected && (!P || this.cal && p.id === this.cal.id)) P = p; if (!P) { this.gp = null; return null; } this.gp = P; const c = this.cal && this.cal.id === P.id ? this.cal : null, B = P.buttons.map(b => b.pressed || b.value > .5), op = i => B[i] && !this.knop[i]; let o; const drukt = [];
     if (c) { const z = P.axes[c.as] ?? 0; o = { st: clamp(z * (c.om ? -1 : 1) * (c.k || 1.6), -1, 1), gas: this._ped(P, c.gas), rem: this._ped(P, c.rem), direct: true }; for (const [i, a] of [[0, 'actie'], [1, 'camera'], [2, 'lampen'], [3, 'toeter'], [4, 'rir'], [5, 'ril'], [6, 'plus'], [7, 'min'], [8, 'kantoor'], [9, 'pauze']]) if (op(i)) drukt.push(a); }
     else { const x = P.axes[0] || 0, d = .09, y = abs(x) < d ? 0 : sign(x) * pow((abs(x) - d) / (1 - d), 1.7); o = { st: y, gas: P.buttons[7]?.value || 0, rem: P.buttons[6]?.value || 0, direct: true }; const kx = P.axes[2] || 0, ky = P.axes[3] || 0; if (abs(kx) > .15 || abs(ky) > .15) { this.dx += (abs(kx) > .15 ? kx : 0) * 9; this.dy += (abs(ky) > .15 ? ky : 0) * 6; this.kijkT = 0; } for (const [i, a] of [[0, 'actie'], [1, 'handrem'], [2, 'camera'], [3, 'lampen'], [4, 'ril'], [5, 'rir'], [8, 'kantoor'], [9, 'pauze'], [10, 'toeter'], [11, 'cruise'], [12, 'plus'], [13, 'min'], [14, 'retm'], [15, 'retp']]) if (op(i)) drukt.push(a); }
-    this.knop = B; if (abs(o.st) > .04 || o.gas > .05 || o.rem > .05 || drukt.length) this.pad = true; else if (this.in.size) this.pad = false; for (const a of drukt) if (this.vrij() || ['pauze', 'kantoor'].includes(a)) this.doe(a, !this.vrij()); return o;
+    this.knop = B; if (abs(o.st) > .04 || o.gas > .05 || o.rem > .05 || drukt.length) this.pad = true; else if (this.in.size) this.pad = false; for (const a of drukt) if (this.vrij() || ['pauze', 'kantoor', 'spring'].includes(a)) this.doe(a, !this.vrij()); return o;
   }
   _ped(P, q) { if (!q) return 0; if (q.b !== undefined) return P.buttons[q.b]?.value || 0; const v = P.axes[q.a] ?? q.r; return clamp((v - q.r) / (q.v - q.r || 1), 0, 1); }
   /** meting voor het instellen van een stuur: welke as of knop bewoog het meest sinds het begin? */

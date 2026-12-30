@@ -28,6 +28,17 @@ export class Geluid {
   zet(aan, vol) { this.aan = aan; if (vol !== undefined) this.vol = vol; if (this.c) this.uit.gain.setTargetAtTime(aan ? this.vol : 0, this.c.currentTime, .08); }
   stil(k) { if (this.c) this.uit.gain.setTargetAtTime(k || !this.aan ? 0 : this.vol, this.c.currentTime, .15); }
   _g(p, v, t = .06) { p.setTargetAtTime(v, this.c.currentTime, t); }
+  /** doorlopend geluid tijdens een klus: water, borstel, blazer of pomp, g = hoe hard. Zonder naam: alles uit */
+  lus(n, g = 0) {
+    const c = this.c; if (!c) return; const L = this.L_ ||= {}; if (!n) { for (const k in L) this._g(L[k].gain, 0, .2); return; } if (!L[n]) {
+      if (g <= 0) return; const u = L[n] = c.createGain(); u.gain.value = 0; u.connect(this.binnen); const F = (ty, f, q, uit) => { const b = c.createBiquadFilter(); b.type = ty; b.frequency.value = f; b.Q.value = q; b.connect(uit); return b; }, G = (v, uit) => { const q = c.createGain(); q.gain.value = v; q.connect(uit); return q; }, ruis = (buf, uit, off) => { const s = c.createBufferSource(); s.buffer = buf; s.loop = true; s.connect(uit); s.start(0, off); }, toon = (f, v, ty = 'sine') => { const o = c.createOscillator(); o.type = ty; o.frequency.value = f; o.connect(G(v, u)); o.start(); };
+      if (n === 'water') { ruis(this.wit, F('bandpass', 3100, .35, G(.20, u)), .4); ruis(this.wit, F('bandpass', 900, .5, G(.14, u)), 1.9); }
+      else if (n === 'borstel') { const k = G(.5, u), l = c.createOscillator(); l.frequency.value = 6.1; l.connect(G(.34, k.gain)); l.start(); ruis(this.bruin, F('bandpass', 420, .7, k), .2); ruis(this.wit, F('bandpass', 1500, .6, G(.16, k)), 2.2); toon(98, .03, 'triangle'); }
+      else if (n === 'blazer') { ruis(this.wit, F('bandpass', 640, .5, G(.34, u)), 1.1); ruis(this.wit, F('bandpass', 2300, 1.2, G(.10, u)), .1); toon(212, .035, 'sawtooth'); }
+      else if (n === 'pomp') { ruis(this.bruin, F('bandpass', 230, .8, G(.55, u)), .8); ruis(this.wit, F('bandpass', 1250, 1.6, G(.035, u)), 2.4); toon(100, .05); toon(150, .022); }
+      else if (n === 'poort') { const k = G(.6, u), l = c.createOscillator(); l.type = 'square'; l.frequency.value = 7.3; l.connect(G(.30, k.gain)); l.start(); ruis(this.bruin, F('bandpass', 310, 1.1, k), 1.5); ruis(this.wit, F('bandpass', 1850, 2.2, G(.045, k)), .6); toon(49, .07, 'triangle'); toon(147, .02, 'sawtooth'); }
+    } this._g(L[n].gain, this.aan ? g : 0, .12);
+  }
   /** kort geluid: ruis of toon met een omhullende */
   _pok(o) { const c = this.c; if (!c || !this.aan) return; const t = c.currentTime + (o.na || 0), g = c.createGain(), d = o.d || .1; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(o.g || .2, t + (o.a || .004)); g.gain.exponentialRampToValueAtTime(.0001, t + d); g.connect(this.binnen); let s; if (o.f) { s = c.createOscillator(); s.type = o.ty || 'sine'; s.frequency.setValueAtTime(o.f, t); if (o.f2) s.frequency.exponentialRampToValueAtTime(o.f2, t + d); s.connect(g); } else { s = c.createBufferSource(); s.buffer = o.bruin ? this.bruin : this.wit; const b = c.createBiquadFilter(); b.type = o.ty || 'bandpass'; b.frequency.setValueAtTime(o.b || 1000, t); if (o.b2) b.frequency.exponentialRampToValueAtTime(o.b2, t + d); b.Q.value = o.q ?? .8; s.connect(b); b.connect(g); s.loop = true; } s.start(t, s.buffer ? random() * 2 : undefined); s.stop(t + d + .05); s.onended = () => g.disconnect(); }
   /** botsgeluiden vooraf uitrekenen: elk geluid is een regen van korte, uitdovende tonen, zoals staal, glas en hout echt klinken */
@@ -52,6 +63,8 @@ export class Geluid {
   /** losse geluiden */
   speel(n, k = 1) {
     const p = o => this._pok(o); switch (n) {
+      case 'slagmoer': for (let i = 0; i < 17; i++) { const na = .05 + i * .038; p({ na, b: 2600 + random() * 900, q: 3, d: .030, g: .16 * k, a: .001 }); p({ na, f: 610 + random() * 60, d: .026, g: .05 * k, ty: 'square' }); } p({ b: 5200, b2: 3400, d: .72, g: .05 * k, a: .03 }); break;
+      case 'klop': p({ b: 1350, q: 5, d: .10, g: .20 * k, a: .001 }); p({ f: 430, f2: 390, d: .16, g: .07 * k, ty: 'triangle' }); break;
       case 'bel': for (const na of [0, .11, .34, .45]) { p({ na, f: 2480, d: .30, g: .10 * k }); p({ na, f: 3710, d: .22, g: .05 * k }); p({ na, f: 5320, d: .12, g: .03 * k }); } break;
       case 'start': for (let i = 0; i < 6; i++) p({ b: 260, q: 2, d: .13, g: .22, na: i * .14, bruin: 1 }); p({ b: 180, d: .7, g: .4, na: .82, bruin: 1, ty: 'lowpass' }); break;
       case 'rem': p({ b: 3800, b2: 900, d: .75, g: .20, a: .01 }); p({ b: 160, d: .12, g: .35, bruin: 1, ty: 'lowpass' }); break; case 'los': p({ b: 5200, b2: 2400, d: .5, g: .16, a: .02 }); break; case 'schakel': p({ b: 420, d: .07, g: .05 }); break;

@@ -20,6 +20,9 @@ import { Dialogen } from './dialoog.js';
 import { Kantoor } from './kantoor.js';
 import { Werkplaats } from './werkplaats.js';
 import { Maker } from './maker.js';
+import { Klus } from './klus.js';
+import { Klusbord } from './klusbord.js';
+import { Regie } from './regie.js';
 import { STAND } from './mensdata.js';
 import { HUISSTIJL } from './stijlen.js';
 import { schoon } from './pimpdata.js';
@@ -27,7 +30,7 @@ import { Menu } from './menu.js';
 import { Obstakels } from './plek.js';
 import { CAMS, ORB } from './rig.js';
 import { OPEN } from './drive.js';
-import { KLEUR } from './econ.js';
+import { KLEUR, eur } from './econ.js';
 import { OPLEG } from './poi.js';
 const { min, max, abs, ceil, exp, round } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 /** de truck van het hoofdmenu */
@@ -63,7 +66,7 @@ class App {
       this.game = new Game({ poi: this.poi, partners, store: opslag }); if (this.game.heeft && this.game.laad_()) this._bij(this.game.s);
       this.demo = new Game({ poi: this.poi, partners, store: geheugen() }); this.demo.nieuw({ bedrijf: 'Truck NL', vest: max(0, this.poi.depots.findIndex(d => d.n === 'Utrecht')), truck: OPEN[0], kleur: KLEUR[0][1], polis: 'basis-wa' });
       const sim = this.sim = new Sim({ G: beeld.G, poi: this.poi, game: this.demo, cams: beeld.cams, traj: beeld.traj, cap: VERKEER[beeld.qn], names: OPLEG }); sim.eigenWeer = false; sim.obst = new Obstakels(beeld.G, sim.pk, () => beeld.w.ch.values()); beeld.koppel(sim);
-      this.inv = this.invoer = new Invoer(this.cv, (a, m) => this.doe(a, m), () => this.vrij()); this.inv.cal = this.inst.cal; this.dlg = new Dialogen(this); this.hud = new Hud(this); this.hud.zie(false); this.kantoor = new Kantoor(this); this.menu = new Menu(this); this.wp = new Werkplaats(this); this.maker = new Maker(this); beeld.rig.pi.S.eigen = id => this.fotoVan(id);
+      this.inv = this.invoer = new Invoer(this.cv, (a, m) => this.doe(a, m), () => this.vrij()); this.inv.cal = this.inst.cal; this.dlg = new Dialogen(this); this.hud = new Hud(this); this.hud.zie(false); this.kantoor = new Kantoor(this); this.menu = new Menu(this); this.wp = new Werkplaats(this); this.maker = new Maker(this); this.bord = new Klusbord(this); this.regie = new Regie(this); beeld.rig.pi.S.eigen = id => this.fotoVan(id);
       beeld.onTraag = () => { const K = Object.keys(KWAL), n = K.indexOf(beeld.qn); if (this.inst.kwal !== 'auto' || n < 1) return; this.inst.lager = beeld.advies = K[n - 1]; this.instellen('kwal'); this.hud.meld('info', `Beeldkwaliteit op ${KWAL[K[n - 1]].naam.toLowerCase()} gezet, zodat het soepel loopt`); };
       beeld.sky.thunder = d => this.geluid.speel('donder', clamp(1 - d / 6000, .08, 1)); beeld.onWeg = () => { this._veilig(); this._laadscherm().fout('Het beeld is gestopt', 'De videokaart gaf het op. Je spel is bewaard. Laad de pagina opnieuw om verder te rijden.'); };
       this.instellen(); L.stap(.8, 'Je truck klaarzetten'); await beeld.truck(HUIS); this._demo(); L.stap(.84, 'De A2 opbouwen'); await this._klaarzetten(v => L.stap(.84 + v * .15, 'De A2 opbouwen'), 'halfbewolkt'); L.stap(1, 'Klaar'); this._luister(); this._wie(this.game.s?.mens); this.stand = 'menu'; this.menu.toon(); requestAnimationFrame(this._lus); await slaap(60); L.weg();
@@ -95,9 +98,10 @@ class App {
   vrij() { return this.stand === 'rijden' && !this.dlg?.open && !this.bezig; }
   beeldje(dt, ms = 0) {
     const { sim, beeld, inv, geluid, rig = this.beeld.rig } = this; if (this.bezig || document.hidden || beeld.weg) return; const vrij = this.vrij(), in_ = inv.lees(dt); if (this.stilNu !== !vrij) { this.stilNu = !vrij; geluid.stil(!vrij); }
-    if (vrij) { const f = this._traag(dt), dg = dt * f; beeld.weerNaar(sim); this._stap(dg, in_); this._bellen(); this._naKlap(dt); if (!this.vrij()) { this._teken(dg); return; } this._kijk(dt); this._teken(dg); if (ms) beeld.meet(ms); this.hud.update(dt, sim, { spring: this._spr(dt), mini: this.inst.mini || rig.cam !== 'cabine' }); geluid.update(dt, sim, { binnen: rig.cam === 'cabine', wind: beeld.sky.w.wind, regen: beeld.sky.w.regen * (1 - beeld.tun), nat: beeld.sky.nat, ut: U.uT.value }); return; }
+    if (vrij) { const f = this._traag(dt), dg = dt * f; beeld.weerNaar(sim); this._stap(dg, in_); this._bellen(); this._naKlap(dt); this._inHal(dt); if (!this.vrij()) { this._teken(dg); return; } this._kijk(dt); this._teken(dg); if (ms) beeld.meet(ms); this.hud.update(dt, sim, { spring: this._spr(dt), mini: this.inst.mini || rig.cam !== 'cabine' }); geluid.update(dt, sim, { binnen: rig.cam === 'cabine', wind: beeld.sky.w.wind, regen: beeld.sky.w.regen * (1 - beeld.tun), nat: beeld.sky.nat, ut: U.uT.value }); return; }
     if (this.stand === 'menu' || this.stand === 'nieuw') { if (this.maker.el) this._maak(dt); else if (this.toonkamer) { this._draai(dt); this._teken(dt, 'halfbewolkt', cam => this._opzij(cam)); } else if (this.menu.stap !== 1 || !this.menu.o) { beeld.weerNaar(sim); this._stap(dt, STIL); this._shot(dt); this._teken(dt, 'halfbewolkt'); } if (ms) beeld.meet(ms); return; }
     if (this.stand === 'maker') { if (this.maker.el) this._maak(dt); if (ms) beeld.meet(ms); return; }
+    if (this.stand === 'klus') { this._klus(dt); if (ms) beeld.meet(ms); return; }
     if (this.stand === 'werkplaats') { this.wp.draai(dt); this._teken(dt, 'halfbewolkt', cam => this._opzij(cam)); if (ms) beeld.meet(ms); return; }
     if (this.nodig) this._teken(0); inv.muis();
   }
@@ -151,7 +155,7 @@ class App {
 
   // ---------- meldingen uit de simulatie ----------
   _bericht(m) {
-    const { hud, geluid, dlg, beeld, sim } = this; if (m.t === 'liv') { beeld.liv.set(m.i, m.txt); return; } if (this.stand !== 'rijden') return;
+    const { hud, geluid, dlg, beeld, sim } = this; if (m.t === 'liv') { beeld.liv.set(m.i, m.txt); return; } if (this.stand === 'klus') { if (m.t !== 'snd' && m.t !== 'geld') this.later.push(m); return; } if (this.stand !== 'rijden') return;
     switch (m.t) {
       case 'snd': geluid.speel(m.txt); break;
       case 'boete': if (m.flits) { hud.flitsen(); geluid.speel('flits'); const c = h('canvas', { width: 360, height: 240, role: 'img', 'aria-label': 'Foto van de flitspaal' }); this.foto = { canvas: c, klaar: () => hud.boete(m.b, c) }; } else { geluid.speel('papier'); hud.boete(m.b); } break;
@@ -172,6 +176,7 @@ class App {
   /** voert een handeling uit; geeft terug of er iets gebeurde */
   doe(a, menu) {
     const { sim, dlg } = this; if (this.stand === 'laden' || this.bezig) return false; if (a === 'verborgen') { this._veilig(); if (this.vrij()) this.pauze(); return true; }
+    if (this.stand === 'klus') { if (a === 'pauze' || a === 'spring') { this.klusOver(); return true; } return false; }
     if (menu || !this.vrij()) { if (dlg.open) return a === 'pauze' ? dlg.sluit() : false; if (this.stand === 'kantoor') { if (a === 'pauze' || a === 'kaart' && this.kantoor.tab === 'kaart') { this.kantoorDicht(); return true; } if (a === 'kaart') { this.kantoor.open('kaart'); return true; } return false; } if (this.stand === 'werkplaats') return a === 'pauze' && this.wp.terug(); if (this.maker.el) return a === 'pauze' && this.maker.terug(); if (this.stand === 'nieuw' || this.stand === 'menu') return a === 'pauze' && this.menu.terug(); return false; }
     if (/^camera\d$/.test(a)) { this.camera(CAMS[+a[6] - 1]); return true; }
     switch (a) {
@@ -195,7 +200,7 @@ class App {
       case 'hulp': this.klapM = null; await this.hulp(); break; case 'berg': await this.bergen(); break; case 'herstel': dlg.berging({ nog: 1 }); break;
       case 'laden': await this.gordijn('Laden', () => { u = sim.laden(); }, { kort: true }); if (u) { this.geluid.speel('koppel'); dlg.vrachtbrief(u); } break;
       case 'lossen': await this.gordijn('Lossen', () => { u = sim.lossen(); }, { kort: true }); if (u) { this.geluid.speel('munt'); dlg.afrekening(u); } break;
-      case 'tank': dlg.tanken(a.q); break; case 'rust': dlg.rusten(); break; case 'vest': dlg.vestiging(a.q, a.eigen); break; case 'was': dlg.wassen(); break; case 'band': dlg.banden({ band: true }); break; case 'dealer': dlg.dealer(a.q); break; case 'verz': dlg.verzekeraar(); break;
+      case 'tank': dlg.tanken(a.q); break; case 'rust': dlg.rusten(); break; case 'vest': dlg.vestiging(a.q, a.eigen); break; case 'was': dlg.wassen(a.q); break; case 'band': dlg.banden({ band: true, q: a.q }); break; case 'dealer': dlg.dealer(a.q); break; case 'verz': dlg.verzekeraar(); break;
     }
   }
   pauze() {
@@ -212,6 +217,23 @@ class App {
   /** de wereld rond de truck laden, het weer zetten en het verkeer laten rijden */
   async _klaarzetten(stap, weer) { const { beeld, sim } = this, P = sim.P; await beeld.haal(P.x, P.y, P.z, stap); await beeld.hemel(sim.game, weer); beeld.weerNaar(sim); sim._ctx(); if (!sim.T.V.length) sim.T.fill(sim.c); const g = beeld.wrak?.gaten; g?.warm(true); this._warm(weer, 1); g?.warm(false); this._warm(weer, 2); }
   _warm(weer, n) { for (let i = 0; i < n; i++) this._teken(.016, weer, this.toonkamer ? cam => this._opzij(cam) : undefined); }
+  // ---------- werk aan je truck ----------
+  /** sta je op de streep in een hal, dan komt het scherm vanzelf één keer tevoorschijn */
+  _inHal(dt) {
+    const { sim, regie } = this, H = sim.hal; regie.rijden(); if (!H.in) this.halG = null; if (!H.goed || H.klaar || !sim.stil || this.halG === H.q) { this.halT = 0; return; } if ((this.halT = (this.halT || 0) + dt) < .8) return; this.halT = 0; this.halG = H.q; const a = sim.akt.find(a => a.q === H.q && a.binnen); if (a) this._actie(a).then(() => { const d = this.dlg.L[this.dlg.L.length - 1]; if (d) { const f = d.o.bijSluiten; d.o.bijSluiten = r => { f?.(r); if (this.stand === 'rijden') H.klaar = true; }; } });
+  }
+  /** truck op de streep laten zetten */
+  async binnen(q) { this.dlg.alles(); await this.gordijn('Je truck wordt binnengezet', () => { this.sim.parkeer(q); this.halG = q; }); const a = this.sim.akt.find(a => a.q === q && a.binnen !== undefined); if (a) this._actie(a); }
+  /** een klus die je ziet gebeuren. o: zie klus.js; q: tankstation, dan komt de truck eerst netjes naast de pomp */
+  async klus(o, q) {
+    if (this.bezig || this.stand !== 'rijden') return; const { sim, regie, hud } = this; this.dlg.alles(); sim.hal.klaar = false; this._pronkUit(); this._inslagUit(); this.later = []; hud.zie(false); this.inv.leeg(); const k = new Klus(this.game, o); if (q) await this.gordijn('', async () => { sim.parkeer(q); await regie.open(k); }, { kort: true }); else { this.bezig = true; try { await regie.open(k); } finally { this.bezig = false; } } this.k = k; this.stand = 'klus'; this.bord.open(k, () => this.klusOver()); this.tv = 0; this.cv.focus({ preventScroll: true });
+  }
+  _klus(dt) { const k = this.k, { geluid, beeld: { rig, sky }, sim } = this; if (!k) return; this.inv.muis(); const door = k.stap(dt); if (k.klaar) this.geluid.speel(k.klaar.fout ? 'waarsch' : 'goed'); if (!door) { this._klusUit(); return; } this.regie.stap(dt); this.bord.stap(); { const O = sim.opt, m = O.makkelijk; O.makkelijk = false; this._stap(dt, STIL); O.makkelijk = m; } /* de hulp start anders de motor weer */ this._teken(dt); geluid.stil(false); this.stilNu = false; geluid.update(dt, sim, { binnen: rig.cam === 'cabine', wind: 0, regen: 0, nat: sky.nat, ut: U.uT.value }); }
+  /** meteen naar het eind: alles wordt afgemaakt en geboekt */
+  async klusOver() { const k = this.k; if (!k || this.bezig || this.stand !== 'klus') return; await this.gordijn('', () => { k.overslaan(); this._klusUit(); }, { kort: true }); }
+  _klusUit() {
+    const k = this.k, { hud, regie } = this; this.k = null; this.stand = 'rijden'; this.bord.dicht(); regie.dicht(); hud.zie(true); const af = k.werk.filter(w => !w.fout), mis = k.werk.filter(w => w.fout); if (af.length) { this.geluid.speel('munt'); hud.meld('geld', k.soort === 'tank' ? `${round(af[0].r?.l ?? af[0].maat)} liter getankt voor ${eur(af[0].r?.n ?? af[0].prijs)}` : `${k.soort === 'was' ? this.game.truck.vuil < .05 ? 'Je truck glimt weer' : 'Je truck is een stuk schoner' : af.length > 1 ? `${af.length} klussen klaar` : `${af[0].naam}: klaar`}. ${k.betaald ? 'Betaald: ' + eur(k.betaald) : ''}`); } for (const w of mis) this.fout(`${w.naam}: ${w.fout}`); this.naTijd(); for (const m of this.later.splice(0)) this._bericht(m); this.tv = 0; if (!this.dlg.open) this.cv.focus({ preventScroll: true });
+  }
   /** tijd vooruit na werkplaats, tanken of een cursus */
   naTijd() { const { sim, beeld } = this, t = sim.game.s.t; sim._plek(); this.bewaar(); if (abs(t - (this.tH || 0)) > .4) { beeld.hemel(sim.game); this.nodig = true; } this.tH = t; }
   slaap(u) { const lang = u > 5; return this.gordijn(lang ? 'Slapen' : 'Pauze', () => { this.sim.rust(u); }, { kort: true }).then(() => { this.hud.meld('goed', lang ? 'Uitgeslapen. Je mag weer 9 uur rijden' : 'Je mag weer 4,5 uur rijden', { ik: 'klok' }); }); }

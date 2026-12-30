@@ -2,6 +2,9 @@
 import { h, zet, ikoon, knop, getal } from './dom.js';
 import { SPEC } from './drive.js';
 import { eur, kma, CARGO } from './econ.js';
+import { BEURTUUR, BANDUUR } from './game.js';
+import { klok } from './mapview.js';
+import { duurTekst } from './klusbord.js';
 const { min, max, round } = Math;
 export const pct = v => round(v * 100) + '%';
 /** staafje 0-1; o.om: hoog is slecht */
@@ -26,10 +29,10 @@ export function polissen(app, p, t, klaar) {
 /** banden vergelijken en laten monteren. plek: {band: true} bij de bandenpartner */
 export function banden(app, plek, klaar) {
   const g = app.game, t = g.truck, L = [...g.prod.values()].filter(q => q.werking === 'band'), kan = plek?.band || plek?.depot, f = g.fak ** .3 * (plek?.band ? .88 : 1), m = max(...L.map(q => q.km));
-  return h('div.producten', L.map(q => { const aan = t.band.id === q.id; return h('article.product', { class: aan ? 'aan' : '' }, h('div.product-k', h('h4', q.naam), h('b', eur(q.prijs * f))), h('p', q.uitleg), h('dl.maten', h('dt', 'Grip'), h('dd', balk((q.grip - .85) / .3, { k: 'n', label: 'Grip' })), h('dt', 'Grip in regen'), h('dd', balk((q.nat - .8) / .4, { k: 'n', label: 'Grip in regen' })), h('dt', 'Zuinig'), h('dd', balk((1.12 - q.rol) / .32, { k: 'n', label: 'Zuinig' })), h('dt', 'Gaat mee'), h('dd', balk(q.km / m, { k: 'n', label: 'Levensduur' }), h('small', `${kma(q.km)} km`))), aan ? h('span.actief', ikoon('band'), `Ligt eronder, ${pct(1 - t.band.sl)} over`) : null, kan ? knop(aan ? 'Nieuwe set' : 'Monteren', () => { const r = g.banden(q.id, plek); if (typeof r === 'string') app.fout(r); else { app.geluid.speel('munt'); app.hud.meld('geld', `${q.naam} gemonteerd`); app.naTijd(); klaar?.(); } }, { k: 'blauw' }) : null); }));
+  return h('div.producten', L.map(q => { const aan = t.band.id === q.id; return h('article.product', { class: aan ? 'aan' : '' }, h('div.product-k', h('h4', q.naam), h('b', eur(q.prijs * f))), h('p', q.uitleg), h('dl.maten', h('dt', 'Grip'), h('dd', balk((q.grip - .85) / .3, { k: 'n', label: 'Grip' })), h('dt', 'Grip in regen'), h('dd', balk((q.nat - .8) / .4, { k: 'n', label: 'Grip in regen' })), h('dt', 'Zuinig'), h('dd', balk((1.12 - q.rol) / .32, { k: 'n', label: 'Zuinig' })), h('dt', 'Gaat mee'), h('dd', balk(q.km / m, { k: 'n', label: 'Levensduur' }), h('small', `${kma(q.km)} km`))), aan ? h('span.actief', ikoon('band'), `Ligt eronder, ${pct(1 - t.band.sl)} over`) : null, kan ? knop(aan ? 'Nieuwe set' : 'Monteren', () => { if (plek.q) { app.klus({ soort: 'band', titel: 'Banden wisselen', plek: plek.q.n, werk: [{ id: 'band', naam: q.naam, uren: BANDUUR, prijs: round(q.prijs * f), doe: () => g.banden(q.id, plek) }] }); return; } const r = g.banden(q.id, plek); if (typeof r === 'string') app.fout(r); else { app.geluid.speel('munt'); app.hud.meld('geld', `${q.naam} gemonteerd`); app.naTijd(); klaar?.(); } }, { k: 'blauw', uit: plek.q && !app.sim.hal.goed }) : null); }));
 }
-export function wassen(app, klaar) {
-  const g = app.game, t = g.truck, L = [...g.prod.values()].filter(q => q.werking === 'was'); return h('div.producten', L.map(q => h('article.product', h('div.product-k', h('h4', q.naam), h('b', eur(q.prijs * g.fak ** .3))), h('p', q.uitleg), h('ul.dekt', h('li', `${pct(q.vuil)} van het vuil eraf`), h('li', `Duurt ${q.min} minuten`), q.laag ? h('li', `Waslaag voor ${kma(q.laag)} km`) : null), knop('Wassen', () => { const r = g.was(q.id); if (typeof r === 'string') app.fout(r); else { app.geluid.speel('munt'); app.hud.meld('goed', t.vuil < .05 ? 'Je truck glimt weer' : 'Je truck is een stuk schoner'); app.naTijd(); klaar?.(); } }, { k: 'blauw' }))));
+export function wassen(app, q0, binnen) {
+  const g = app.game, L = [...g.prod.values()].filter(q => q.werking === 'was'); return h('div.producten', L.map(q => h('article.product', h('div.product-k', h('h4', q.naam), h('b', eur(q.prijs * g.fak ** .3))), h('p', q.uitleg), h('ul.dekt', h('li', `${pct(q.vuil)} van het vuil eraf`), h('li', `Duurt ${q.min} minuten`), q.laag ? h('li', `Waslaag voor ${kma(q.laag)} km`) : null), knop('Wassen', () => app.klus({ soort: 'was', titel: 'Truckwash', plek: q0.n, werk: [{ id: 'was', naam: q.naam, uren: q.min / 60, prijs: round(q.prijs * g.fak ** .3), schoon: q.vuil, zonder: q.zonder, doe: () => g.was(q.id) }] }), { k: 'blauw', uit: !binnen }))));
 }
 /** onderhoud en schadeherstel. plek: {merk} bij een dealer of {depot} op je vestiging */
 export function onderhoud(app, plek, klaar) {
@@ -43,3 +46,14 @@ export function koopTruck(app, k, klaar) {
 }
 export const ladingZin = r => `${CARGO[r.c].n}, ${getal(r.kg / 1000, 1)} ton`;
 export { h, zet, ikoon, knop, getal, eur, kma, CARGO, SPEC };
+
+/** je staat nog niet op de streep: rijd zelf naar binnen, of laat het doen */
+export function buiten(app, q, zin) { const H = app.sim.hal; if (H.q === q && H.goed) return null; return h('div.buiten', ikoon('pijl'), h('div', h('b', 'Rijd eerst naar binnen'), h('span', zin)), knop('Laat hem binnenzetten', () => app.binnen(q), { k: 'stil' })); }
+/** werkbon van de garage: kies wat er moet gebeuren en zie vooraf wat het kost en hoe lang het duurt */
+export function werkbon(app, q) {
+  const g = app.game, t = g.truck, plek = { merk: q.p.b }, d = g.herstel(t, plek), nu = g.s.t / 24 + 1, H = app.sim.hal, L = [], bij = (id, naam, uren, prijs, uitleg, b, kies, doe) => L.push({ id, naam, uren, prijs, uitleg, b, kies, doe }), R = (id, naam, uitleg, b, kies) => bij(id, naam, BEURTUUR[id], round(g.beurtPrijs(id, t, plek)), uitleg, b, kies, () => g.beurt(id, plek));
+  if (d.totaal) bij('schade', 'Schade herstellen', d.uren, d.zelf, d.zelf < d.totaal ? `Kost ${eur(d.totaal)}. ${d.polis ? d.polis.naam : 'Je verzekering'} betaalt ${eur(d.totaal - d.zelf)}` : 'Plaatwerk, lak en techniek', balk(max(t.schade.cabine + t.schade.dcabine, t.schade.chassis + t.schade.dchassis, t.schade.motor), { om: 1, label: 'Schade' }), true, () => g.repareer(plek));
+  R('beurt', 'Grote beurt', `Motor ${pct(1 - t.sl.motor)}, ${kma(t.beurt)} km sinds de vorige beurt`, balk(1 - t.sl.motor, { label: 'Motor' }), t.sl.motor > .4); R('rem', 'Remmen', `Nog ${pct(1 - t.sl.rem)} over`, balk(1 - t.sl.rem, { label: 'Remmen' }), t.sl.rem > .5); R('chassis', 'Vering en ophanging', `Nog ${pct(1 - t.sl.chassis)} over`, balk(1 - t.sl.chassis, { label: 'Vering' }), t.sl.chassis > .5); R('apk', 'APK-keuring', t.apk > nu ? `Geldig, nog ${round(t.apk - nu)} dagen` : 'Verlopen: kans op een boete', balk((t.apk - nu) / 365, { label: 'APK' }), t.apk - nu < 30);
+  const som = h('b'), tijd = h('span'), start = knop('Laat de monteur beginnen', () => app.klus({ soort: 'garage', titel: 'Werkplaats', plek: q.n, werk: L.filter(w => w.kies) }), { k: 'groen', ik: 'moer', focus: true }), zie = () => { const M = L.filter(w => w.kies), p = M.reduce((a, w) => a + w.prijs, 0), u = M.reduce((a, w) => a + w.uren, 0), arm = !g.kan(p); som.textContent = eur(p); tijd.textContent = !M.length ? 'Kies wat er moet gebeuren' : arm ? `Je komt ${eur(p - g.s.geld)} tekort` : `Klaar om ${klok(g.s.t + u)}, het duurt ${duurTekst(u)}`; start.disabled = !M.length || arm || !(H.q === q && H.goed); };
+  zie(); return h('div.werkbon', h('ul', L.map(w => h('li', h('label', h('input', { type: 'checkbox', checked: w.kies, onchange: e => { w.kies = e.target.checked; zie(); } }), h('div', h('b', w.naam), h('span', w.uitleg)), w.b, h('span.uur', duurTekst(w.uren)), h('span.prijs', w.prijs ? eur(w.prijs) : 'In je contract'))))), h('footer', h('div', { 'aria-live': 'polite' }, som, tijd), start));
+}

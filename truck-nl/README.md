@@ -34,7 +34,7 @@ Open daarna http://localhost:5173. Stoppen doe je met Ctrl+C in hetzelfde venste
 | L | Lampen |
 | B, + en − | Cruisecontrol |
 | J en K | Retarder |
-| T | Lang stuk snelweg overslaan |
+| T | Lang stuk snelweg overslaan, of het werk in de garage, wasstraat of bij de pomp |
 | U | Rijhulp: uit, strook houden of automatisch |
 | H | Toeter |
 | Esc of P | Pauze |
@@ -65,6 +65,14 @@ Ga naar Kantoor (Tab), Trucks en kies Pimpen. In de werkplaats kies je een compl
 - **Interieur:** leer in je eigen kleur, een bekleed dashboard en sfeerverlichting.
 
 Uitproberen is gratis. Je betaalt pas als je alles laat monteren, en wat je al hebt gekocht betaal je niet nog een keer. Een deel van het geld krijg je terug als je de truck verkoopt. Je eigen foto blijft op je eigen computer.
+
+## Garage, wasstraat en tanken
+
+- Garage en bandencentrum: rijd het terrein op en dan de linkerdeur in. De deur gaat vanzelf open. Stop met je voorbumper bij de witte streep. Dan verschijnt de werkbon. Je kiest wat er moet gebeuren en ziet vooraf wat het kost en hoe lang het duurt. De monteur gaat de put in, werkt aan de wielen of loopt de keuring na. Per onderdeel zie je een balk.
+- Wasstraat: rijd naar binnen tot de streep, kies een programma en blijf zitten.
+- Tanken: stop bij een tankstation, druk op E en kies hoeveel liter. Je chauffeur stapt vanzelf uit en tankt.
+- Wil je niet wachten, druk dan op T. De klok, je geld en je truck komen dan net zo uit.
+- Sta je lang genoeg stil bij de garage, dan telt dat mee als pauze.
 
 ## Een ongeluk gehad?
 
@@ -111,7 +119,7 @@ Er is nog met geen enkele partner een overeenkomst. Regel vóór een openbare la
 - Straatnaamborden hebben de echte namen. Waar de kaart geen bord heeft, zet het spel er een op de hoek.
 - Verzonnen: waar fietsen en kliko's staan, en de ophaaldag. De affiches in bushokjes en reclamezuilen zijn verzonnen. Die met een partner erop hebben het label "Conceptvoorbeeld".
 - Geschat: hoeveel mensen er lopen en fietsen. Dat volgt uit de gebouwen langs de straat, het uur en het weer. Er lopen bewust geen kinderen langs de weg.
-- Verzonnen: de terreinen waar je laadt, lost, tankt en wast, met hun hallen, kantoren, pompen en vlaggen. Ze liggen bij het echte adres, maar zien er niet uit zoals het bedrijf in het echt.
+- Verzonnen: de terreinen waar je laadt, lost, tankt en wast, met hun hallen, werkplaatsen, wasstraten, kantoren, pompen en vlaggen. Ze liggen bij het echte adres, maar zien er niet uit zoals het bedrijf in het echt. Een deel staat wat verderop, omdat er bij het adres geen plek was voor een hal waar je doorheen rijdt.
 - Verzonnen: vrachtprijzen, polissen, voorwaarden en het rijgedrag van het verkeer.
 
 Van de trucks is nu de nieuwe DAF XF klaar. Andere merken volgen.
@@ -132,7 +140,7 @@ De bakwagen, de ambulance, de wagen van Rijkswaterstaat en de bus zijn nog algem
 npm test
 ```
 
-Dit controleert het wegennet, de verkeersborden, het rijgedrag van de truck, botsingen, straatspullen, voetgangers en fietsers, de bedrijfsvoering, het pimpen, je eigen chauffeur en een hele rit zonder beeld.
+Dit controleert het wegennet, de verkeersborden, het rijgedrag van de truck, botsingen, de garage en wasstraat, straatspullen, voetgangers en fietsers, de bedrijfsvoering, het pimpen, je eigen chauffeur en een hele rit zonder beeld.
 
 ## Mappen
 
@@ -162,7 +170,7 @@ Beeld:
 - Welke boomsoort waar staat is geschat. De plek en hoogte van losse bomen komen van de kaart, voor zover ze daarop staan.
 - Luchten, asfalt, straatstenen, stucwerk, hout, leer, bladeren, varens, boomschors, gras, puin en andere materialen: scans en foto's van [ambientCG](https://ambientcg.com/) en [Poly Haven](https://polyhaven.com/), vrij te gebruiken onder [CC0 1.0](https://docs.ambientcg.com/license/)
 - De DAF XF, de auto's, de motoren, de fietsen en het straatmeubilair zijn zelf gemodelleerd en opgemeten uit foto's van de fabrikanten en uit nieuwsfoto's. De foto's zelf zitten niet in het spel.
-- De mensen op straat en hun bewegingen: [Microsoft Rocketbox Avatar Library](https://github.com/microsoft/Microsoft-Rocketbox), © 2020 Microsoft, onder de MIT-licentie (`public/assets/mens/LICENSE.txt`). Voor het spel zijn ze vereenvoudigd en krijgen ze andere kleuren kleding. Uit dezelfde bibliotheek komen de gezichten, kapsels, baarden en kleren van je eigen chauffeur (`public/assets/ch/LICENSE.txt`). Die zijn uit elkaar gehaald, zodat je ze kunt mengen.
+- De mensen op straat, de monteurs en hun bewegingen: [Microsoft Rocketbox Avatar Library](https://github.com/microsoft/Microsoft-Rocketbox), © 2020 Microsoft, onder de MIT-licentie (`public/assets/mens/LICENSE.txt`). Voor het spel zijn ze vereenvoudigd en krijgen ze andere kleuren kleding. Uit dezelfde bibliotheek komen de gezichten, kapsels, baarden en kleren van je eigen chauffeur (`public/assets/ch/LICENSE.txt`). Die zijn uit elkaar gehaald, zodat je ze kunt mengen.
 - Lettertypen: Overpass, Overpass Mono en Michroma, onder de SIL Open Font License. Voor teksten op de truck ook Alfa Slab One, Anton, Great Vibes, Kaushan Script, Pacifico, Racing Sans One, Rye en UnifrakturCook, onder dezelfde licentie (`public/assets/letters/OFL.txt`)
 - Schilderijen voor de airbrush en de affiches, vrij van auteursrecht volgens de musea:
   - Cleveland Museum of Art: [Jean-Léon Gérôme](https://www.clevelandart.org/art/1945.25), [Jacob van Ruisdael](https://www.clevelandart.org/art/1967.19) en [Martin Johnson Heade](https://www.clevelandart.org/art/1970.161)
