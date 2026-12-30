@@ -1,7 +1,7 @@
 // Bruggen, viaducten, tunnels, vangrails, geluidsschermen, stoepranden en hekken van één vak.
 import { K, VELD } from './grond.js';
 const { floor, ceil, min, max, abs, hypot, round, atan2, cos, sin, PI } = Math, KM = 1000;
-const BETON = [168, 165, 158], BETON2 = [140, 138, 133], STAAL = [176, 181, 184], DONKER = [60, 63, 66];
+const BETON = [146, 142, 134], BETON2 = [124, 121, 115], STAAL = [176, 181, 184], DONKER = [60, 63, 66];
 export const HOOG = 5.4;   // vrije hoogte in een tunnel
 
 export class Kunstwerk {
@@ -126,6 +126,6 @@ export class Kunstwerk {
   }
   _hek(P, h, st, col, hout) { const S = this.S; for (let j = 1; j < P.length; j++) for (const y of hout ? [h * .92, h * .6, h * .3] : [h, h * .55, h * .15]) S.bar([P[j - 1][0], P[j - 1][2] + y, -P[j - 1][1]], [P[j][0], P[j][2] + y, -P[j][1]], hout ? .012 : .035, hout ? DONKER : col, 1); this._stuk(P, st, (a, b, l, t) => S.box(a[0], a[2] - .2, -a[1], t, hout ? .09 : .05, hout ? .09 : .05, h + .22, col, hout ? 8 : 1)); }
   /** gemetselde muur: huis.js maakt hem met echte bakstenen */
-  _tuinmuur(P, i) { const q = i * 7 % 10; P = this._volg(P); this.muren.push({ P, h: q < 3 ? .65 : q < 8 ? .95 : 1.25, w: .22, zaad: i & 255 }); for (let j = 1; j < P.length; j++) this.rails.push(P[j - 1][0], P[j - 1][1], P[j][0], P[j][1], (P[j - 1][2] + P[j][2]) / 2, 2); }
+  _tuinmuur(P, i) { const q = i * 7 % 10; this.muren.push({ P: this._volg(P), h: q < 3 ? .65 : q < 8 ? .95 : 1.25, w: .22, zaad: i & 255 }); }
   _muur(P, h, w, col, m) { this._stuk(P, 12, (a, b, l, t) => this.S.box((a[0] + b[0]) / 2, min(a[2], b[2]) - .3, -(a[1] + b[1]) / 2, t, l + .04, w, h + .3 + abs(a[2] - b[2]), col, m)); }
 }

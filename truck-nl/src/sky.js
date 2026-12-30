@@ -36,7 +36,7 @@ uniform sampler2D uSkyA, uSkyB; uniform vec4 uSkA, uSkB; uniform vec3 uTiA, uTiB
 vec2 skyUV(vec3 d, vec4 k) { float e = asin(clamp(d.y, 0., 1.)) * .63661977; e = e * k.y / (1. + (k.y - 1.) * e); return vec2(atan(d.z, d.x) * .15915494 + k.x, 1. - e); }
 vec3 skyF(sampler2D t, vec2 u, float l) { vec3 c = textureLod(t, u, l).rgb; return c / max(2.2 - 2.2 * c, vec3(.03)); }
 /** rgb = lucht in richting d, a = patroon van de wolken (gemiddeld 1); l = hoe wazig */
-vec4 skyL(vec3 d, float l) { vec3 c = vec3(0.), p = vec3(0.); if (uMixS < .999) { vec3 a = skyF(uSkyA, skyUV(d, uSkA), l) * (1. - uMixS); p += a; c += a * uTiA; } if (uMixS > .001) { vec3 b = skyF(uSkyB, skyUV(d, uSkB), l) * uMixS; p += b; c += b * uTiB; } float q = dot(p, vec3(.668, 2.247, .227)); return vec4(c + uNb + uStad * (exp(-max(d.y, 0.) * 7.) + uNw * q), q); }
+vec4 skyL(vec3 d, float l) { vec3 c = vec3(0.), p = vec3(0.); if (uMixS < .999) { vec3 a = skyF(uSkyA, skyUV(d, uSkA), l) * (1. - uMixS); p += a; c += a * uTiA; } if (uMixS > .001) { vec3 b = skyF(uSkyB, skyUV(d, uSkB), l) * uMixS; p += b; c += b * uTiB; } float q = dot(p, vec3(.668, 2.247, .227)); float cy = max(min(c.g, c.b) - c.r, 0.); c += vec3(.20, 0., .20) * cy; /* de foto's zijn wat groenig blauw: terug naar het blauw van een heldere dag */ return vec4(c + uNb + uStad * (exp(-max(d.y, 0.) * 7.) + uNw * q), q); }
 vec4 skyTex(vec3 d) { return vec4(skyL(d, 5.).rgb, uZonZ); }
 `;
 const VOL = /* glsl */`varying vec2 vUv; uniform float uZ; uniform float uN;

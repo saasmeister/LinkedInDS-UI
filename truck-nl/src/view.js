@@ -3,9 +3,9 @@ import * as T from 'three';
 import { Kit } from './kit.js';
 import { U } from './materials.js';
 import { glasStuk } from './deuk.js';
-import { WAGENS, lak } from './wagens.js';
-import { ZONE } from './wrak.js';
-const { cos, sin, hypot, abs, max, min, PI, tan, floor } = Math, ZN = new Map(Object.entries(ZONE).map(([k, z]) => [z, k])), zoneVan = l => ZN.get(l.zone) || 'auto';
+import { geparkeerd } from './wagens.js';
+import { ZONE, VORM } from './wrak.js';
+const { cos, sin, hypot, abs, max, min, PI, tan } = Math, ZN = new Map(Object.entries(ZONE).map(([k, z]) => [z, k])), zoneVan = l => ZN.get(l.zone) || 'auto';
 
 // ---------- losse voorwerpen ----------
 const ROOD = [.55, .02, .015], WIT = [.72, .72, .70], ORJ = [.80, .13, .01], HOUT = [.34, .22, .11], GEEL = [.80, .52, .02], ZW = [.015, .015, .017];
@@ -55,8 +55,8 @@ export class View {
   _matrix() { const w = this.w; let n = 0; const Pp = this.mP.array, K = this.mK.array; for (const c of w.ch.values()) for (const g of c.o.gantries || []) for (let i = 0; i < g.p.length && n < this.cap; i++) { const k = this._bord(g.e, g.s, i, g.p.length); if (!k) continue; const p = g.p[i]; Pp.set([p[0] + c.ox, p[1], p[2] + c.oz, g.a], n * 4); K[n++] = k; } this.mm.geometry.instanceCount = n; this.mm.visible = n > 0; this.mP.needsUpdate = this.mK.needsUpdate = true; }
   /** opleggers aan het dok, showtrucks bij de dealer en losse opleggers van de speler */
   _park(cam, los) {
-    const w = this.w, f = this.f, V = this.voor, ver = w.q.stil, C = [[.62, .64, .63], [.02, .05, .16], [.30, .02, .02], [.02, .10, .06], [.05, .05, .055]];
-    for (const c of w.ch.values()) { const L = c.o.park; if (c.lod || !L?.length) continue; if (hypot(max(c.ox - cam.x, 0, cam.x - c.ox - 1000), max(c.oz - 1000 - cam.z, 0, cam.z - c.oz)) > 420) continue; for (const q of L) { const x = q.x + c.ox, z = q.z + c.oz; const dx = x - cam.x, dz = z - cam.z, af = hypot(dx, dz); if (af > (q.dicht ? ver : 480) || q.dicht && V && dx * V[0] + dz * V[1] < -70) continue; const tr = q.m.startsWith('t:'), wg = q.m in WAGENS, u = tr ? -2.05 : wg || q.m === 'van' ? 0 : 5.39, n = floor(q.c * 997); f.add({ k: tr ? q.m.slice(2) : q.m, x: x + cos(q.a) * u, y: q.y + .02, z: z - sin(q.a) * u, a: q.a, p: q.p || 0, stil: q.dicht, c: tr ? C[n % 5] : lak(q.c, q.m), seed: (1 + n % 30) / 31.99, liv: wg ? -1 : q.liv ?? 1 + n % 21, li: 0 }); } }
+    const w = this.w, f = this.f, V = this.voor, ver = w.q.stil;
+    for (const c of w.ch.values()) { const L = c.o.park; if (c.lod || !L?.length) continue; if (hypot(max(c.ox - cam.x, 0, cam.x - c.ox - 1000), max(c.oz - 1000 - cam.z, 0, cam.z - c.oz)) > 420) continue; for (const q of L) { if (q.weg) continue; const x = q.x + c.ox, z = q.z + c.oz; const dx = x - cam.x, dz = z - cam.z, af = hypot(dx, dz); if (af > (q.dicht ? ver : 480) || q.dicht && V && dx * V[0] + dz * V[1] < -70) continue; const G = q.b_ ||= geparkeerd(q); f.add({ k: G.k, x: x + cos(q.a) * G.u, y: q.y + .02, z: z - sin(q.a) * G.u, a: q.a, p: q.p || 0, stil: q.dicht, c: G.c, seed: G.seed, liv: G.liv, li: 0 }); } }
     for (const l of los || []) f.add({ k: l.k, x: l.x - w.o.x, y: l.z + .01, z: w.o.y - l.y, a: l.a, p: l.p, c: [.35, .36, .38], seed: l.seed ?? .9, liv: l.liv ?? 0, li: 0 });
   }
   /** een aangereden wagen: gedeukt, scheef of op zijn kant. Lampen knipperen als hij stilstaat */
@@ -67,7 +67,7 @@ export class View {
   draw(dt, cam, licht, los) {
     this._park(cam, los);
     const w = this.w, f = this.f, g = this.g, t = this.T, sx = x => x - w.o.x, sz = y => w.o.y - y;
-    for (const v of t.V) { const bl = v.zw === 1 ? 1 : v.zw === 2 ? -1 : 0, tow = v.tk && !v.art; if (v.wr) { this._wrak(v); continue; } f.add({ k: v.k, x: sx(v.x), y: v.z, z: sz(v.y), a: v.h, p: v.p, r: v.rl, c: v.c, seed: v.seed, liv: v.liv, br: v.br, ind: v.ind, li: v.li, d: v.dd, st: v.mt ? 0 : v.st, dirt: v.dirt, bl, id: v, v: v.v }); if (v.art) f.add({ bl: v.tk === 'berg' ? -1 : 0, id: v.ta_ ||= {}, v: v.v, k: v.tk, x: sx(v.x + cos(v.h) * v.KP), y: v.z + tan(v.p) * v.KP, z: sz(v.y + sin(v.h) * v.KP), a: v.ta, p: v.tp, c: v.c, seed: v.tseed, liv: v.liv, br: v.br, ind: v.ind, li: v.li, d: v.dd, dirt: v.dirt }); else if (tow) f.add({ id: v.ta_ ||= {}, v: v.v, k: v.tk, x: sx(v.ax), y: v.z, z: sz(v.ay), a: v.ta, p: v.tp, br: v.br, ind: v.ind, li: v.li, d: v.dd, seed: v.seed }); }
+    for (const v of t.W?.gp || []) this._wrak(v); for (const v of t.V) { const bl = v.zw === 1 ? 1 : v.zw === 2 ? -1 : 0, tow = v.tk && !v.art; if (v.wr) { this._wrak(v); continue; } f.add({ D: v.deuk, zone: v.deuk ? (VORM[v.k] || VORM.hatch)[4] : '', k: v.k, x: sx(v.x), y: v.z, z: sz(v.y), a: v.h, p: v.p, r: v.rl, c: v.c, seed: v.seed, liv: v.liv, br: v.br, ind: v.ind, li: v.li, d: v.dd, st: v.mt ? 0 : v.st, dirt: v.dirt, bl, id: v, v: v.v }); if (v.art) f.add({ bl: v.tk === 'berg' ? -1 : 0, id: v.ta_ ||= {}, v: v.v, k: v.tk, x: sx(v.x + cos(v.h) * v.KP), y: v.z + tan(v.p) * v.KP, z: sz(v.y + sin(v.h) * v.KP), a: v.ta, p: v.tp, c: v.c, seed: v.tseed, liv: v.liv, br: v.br, ind: v.ind, li: v.li, d: v.dd, dirt: v.dirt }); else if (tow) f.add({ id: v.ta_ ||= {}, v: v.v, k: v.tk, x: sx(v.ax), y: v.z, z: sz(v.ay), a: v.ta, p: v.tp, br: v.br, ind: v.ind, li: v.li, d: v.dd, seed: v.seed }); }
     const E = t.E; if (E) for (const p of E.props) { if (p.weg) continue; f.add({ k: p.k, x: sx(p.x), y: p.z, z: sz(p.y), a: p.a, r: p.om || 0, li: p.k === 'pijlwagen' ? 1 : 0, bl: p.k === 'pijlwagen' ? -1 : 0 }); if (p.k === 'pijlwagen' && (U.uT.value * 1.3) % 1 < .62) { const m = p.dir === 2 ? 1 : -1, c = cos(p.a), s = sin(p.a), B = licht * 3.2; for (const [u, h] of PIJL) { const lat = -m * u * -1, X = p.x - c * .97 + s * lat, Y = p.y - s * .97 - c * lat; g.add(sx(X), p.z + 2.32 + h, sz(Y), .075, B * 1.5, B * .72, B * .04, 1); } } }
     // verkeerslichten
     const B = licht * 2.3 + .35; this.kop = null; for (const [c, L] of this.li) { if (c.lod) continue; if (hypot(max(c.ox - cam.x, 0, cam.x - c.ox - 1000), max(c.oz - 1000 - cam.z, 0, cam.z - c.oz)) > 750) continue; for (const [l, q] of L) { const st = t.li.state(q, t.t)[0], x = l.x + c.ox, z = l.z + c.oz, d = hypot(x - cam.x, z - cam.z); if (d > 900) continue; const fc = (cam.x - x) * -cos(l.a) + (cam.z - z) * sin(l.a); if (fc < 0) continue; const y = l.y + [.16, .49, .82][st], C = [[.05, 1, .42], [1.2, .52, .02], [1.3, .05, .02]][st]; g.add(x, y, z, .105, C[0] * B, C[1] * B, C[2] * B, 1); if (d > 25) g.add(x, y, z, .30, C[0] * B * .5, C[1] * B * .5, C[2] * B * .5, 0); } }

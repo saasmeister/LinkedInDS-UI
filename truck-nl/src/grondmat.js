@@ -28,9 +28,14 @@ Mat los(float l, vec2 p, float t) { vec4 q = texture2D(uNoise, p / 11.); Mat a =
 /** basis van elk asfalt; ondergrond en rijstrooklaag gebruiken dezelfde functie, dus je ziet geen rand */
 Mat asfalt(vec2 p, float z) {
   vec4 N0 = texture2D(uNoise, p / 50.), N1 = texture2D(uNoise, p / 12.5); Mat m = haal(z > .5 ? ${S.zoab} : ${S.asfalt}, p / 2.5), k = haal(z > .5 ? ${S.zoab} : ${S.asfalt}, p.yx / 3.125 + .41); m = meng(m, k, smoothstep(.3, .7, N1.a));
-  // de scans zijn van droog, uitgebleekt asfalt en overbelicht: terug naar gemeten waarden (8 tot 11 % weerkaatsing) met rustigere steentjes; elke streek heeft een andere leeftijd
-  float g = dot(m.c, vec3(.30, .59, .11)), gm = z > .5 ? .181 : .198, oud = texture2D(uNoise, p / 780. + .17).g; m.c = mix(vec3(g), m.c, .22) / max(g, 1e-3) * mix(gm, g, .58) * (z > .5 ? vec3(.424, .424, .430) : vec3(.470, .465, .460)) * mix(.80, 1.26, smoothstep(.25, .75, oud));
-  m.c *= .89 + .22 * N0.r; m.c *= 1. - .09 * smoothstep(.55, .80, N1.r) - .08 * smoothstep(.55, .85, N0.g); m.r = clamp(m.r * .8 + .24, .4, 1.); return m;
+  // de scans zijn van droog, uitgebleekt asfalt en overbelicht: terug naar 5 tot 8 % weerkaatsing met rustigere steentjes; elke streek heeft een andere leeftijd
+  float g = dot(m.c, vec3(.30, .59, .11)), gm = z > .5 ? .181 : .198, oud = texture2D(uNoise, p / 780. + .17).g; m.c = mix(vec3(g), m.c, .22) / max(g, 1e-3) * mix(gm, g, z > .5 ? .50 : .42) * (z > .5 ? vec3(.352, .352, .358) : vec3(.352, .347, .345)) * mix(.80, 1.28, smoothstep(.25, .75, oud));
+  m.c *= .82 + .36 * N0.r; m.c *= 1. - .12 * smoothstep(.55, .80, N1.r) - .12 * smoothstep(.55, .85, N0.g); m.r = clamp(m.r * .8 + .24, .4, 1.);
+  if (z < .5) { float fw = max(length(fwidth(p)), 1e-3);
+    // oude reparaties: rechte vakken, per buurt in dezelfde richting als de straten
+    vec2 bl = floor(p / 210.); float hb = h21(bl + 3.), an = hb * 3.14159; vec2 q = vec2(p.x * cos(an) + p.y * sin(an), p.y * cos(an) - p.x * sin(an)) / vec2(17., 11.), id = floor(q); float h = h21(id + 11.);
+    if (h < .20) { float h2 = h21(id + 47.), h3 = h21(id + 83.); vec2 e = vec2(.9 + 5.2 * h2 * h2, .6 + 1.5 * h3), o = (q - id - .5) * vec2(17., 11.) - (vec2(h3, h2) - .5) * vec2(5., 5.), d = e - abs(o); float in_ = smoothstep(-fw, fw, d.x) * smoothstep(-fw, fw, d.y), ra = in_ * (1. - smoothstep(.025, .05 + fw, min(d.x, d.y))) * min(1., .08 / fw); m.c *= 1. - in_ * mix(.42, -.16, step(.72, h2) * h3); m.c *= 1. - .45 * ra; m.r = mix(m.r, .5, ra); }
+  } return m;
 }
 /** berm en gazon: gras op drie schalen, met kale en dorre plekken */
 Mat gazon(vec2 p, float af, float droog, float ruig) {
@@ -56,13 +61,13 @@ export const grondMat = () => surface({ key: 'grond', def: { GRASLICHT: 1 }, vh:
     as = assen(vU); vec2 u = vU; float vuil = smoothstep(.55, .8, n1) * .5; por = .6;
     if (${R('klinker', 'parkeerklinker', 'drempelsteen', 'inrit')}) { m = haal(${S.klinker}, u / 1.6); m.c *= (k == ${K.klinker} ? vec3(.98, 1., 1.04) : vec3(.86, .92, 1.)) * (.80 + .40 * n0); }
     else if (${R('steen', 'parkeer', 'eilandsteen')}) { m = haal(${S.steen}, u / 2.); m.c *= vec3(.92, .90, .88) * (.80 + .36 * n0); }
-    else if (${R('tegel', 'stoepsteen')}) { m = haal(${S.tegel}, u / 1.5); m.c *= vec3(1.32, 1.28, 1.22) * (.82 + .32 * n0); }
+    else if (${R('tegel', 'stoepsteen')}) { m = haal(${S.tegel}, u / 1.5); m.c *= vec3(1.06, 1.02, .97) * (.78 + .40 * n0) * (1. - .16 * smoothstep(.5, .8, n1)); { vec2 gq = floor(p * 2.6); float gh = h21(gq + 5.); m.c *= 1. - .38 * step(gh, .11) * smoothstep(.034, .022, length((fract(p * 2.6) - .3 - .4 * vec2(fract(gh * 71.), fract(gh * 137.))) / 2.6)) * smoothstep(26., 8., af); } }
     else if (k == ${K.fietstegel}) { m = haal(${S.tegel}, u / 1.5); m.c *= vec3(1.75, .84, .66) * (.82 + .32 * n0); }
     else if (${R('grasbeton', 'parkeergras')}) m = haal(${S.grasbeton}, u / 2.4);
     else { m = haal(${S.beton}, u / 4.); float vg = abs(fract(u.y / 5.) - .5) * 5.; m.c *= (.62 + .25 * n0) * (1. - .4 * smoothstep(2.47, 2.49, vg) * smoothstep(60., 20., af)); }
     // mos en vuil in de voegen en langs de randen
     m.c = mix(m.c, m.c * vec3(.62, .66, .52), vuil * (1. - smoothstep(.55, .95, m.h)) + vuil * .25); }
-  else if (${R('eilandbeton', 'kunstwerk', 'trap', 'terrein', 'spoor')}) { m = haal(k == ${K.spoor} ? ${S.grind} : ${S.beton}, p / (k == ${K.spoor} ? 2. : 4.)); m.c *= k == ${K.spoor} ? vec3(.80, .72, .66) : vec3(.60) * (.8 + .4 * n0); }
+  else if (${R('eilandbeton', 'kunstwerk', 'trap', 'terrein', 'spoor')}) { m = haal(k == ${K.spoor} ? ${S.grind} : ${S.beton}, p / (k == ${K.spoor} ? 2. : 4.)); m.c *= k == ${K.spoor} ? vec3(.80, .72, .66) : vec3(.415, .400, .375) * (.72 + .5 * n0) * (1. - .30 * smoothstep(.45, .80, n1)) * (1. - .18 * smoothstep(.5, .8, n2)); }
   else if (${R('grind', 'pad', 'inritpad', 'zandweg', 'zand')}) { Mat g = los(${S.grind}, p, 2.), z = los(${S.zand}, p, 2.5), a = los(${S.aarde}, p, 2.5); if (k == ${K.grind}) m = g; else if (k == ${K.zand}) m = z; else m = meng(meng(a, g, .35 + (n1 - .5) * .8), z, .25 + (n0 - .5) * .8); m.c *= .86; por = 1.; bs = 1.2; if (k == ${K.zandweg} || k == ${K.pad}) { Mat gr = gazon(p, af, .4, .3); m = meng(m, gr, smoothstep(.60, .80, n2) * .8); } }
   else if (${R('bos', 'naaldbos')}) { m = los(k == ${K.bos} ? ${S.blad} : ${S.naald}, p, 2.5); Mat a = los(${S.aarde}, p, 2.5); m = meng(m, a, .25 + (n1 - .5)); m.c *= .72; groen = true; bs = 1.3; }
   else if (k == ${K.perk}) { m = los(${S.aarde}, p, 2.5); m = meng(m, los(${S.blad}, p, 2.5), .45 + (n1 - .5)); m = meng(m, gazon(p, af, .2, .8), .4 + (n0 - .5) * 1.4); m.c *= .85; groen = true; bs = 1.2; }
@@ -76,7 +81,7 @@ export const grondMat = () => surface({ key: 'grond', def: { GRASLICHT: 1 }, vh:
   else { m = gazon(p, af, k == ${K.gras} ? .02 : .14, k == ${K.gras} ? .1 : .4); groen = true; }
   if (steil && !groen) { float vg = min(abs(fract(zij.x / 2.5) - .5) * 2.5, abs(fract(zij.y / 1.25) - .5) * 1.25); m = haal(${S.beton}, zij / 3.); m.c *= vec3(.64, .63, .60) * (.74 + .42 * n0) * (1. - .45 * smoothstep(.030, .012, vg) * smoothstep(60., 18., af)); m.c = mix(m.c, m.c * vec3(.62, .68, .50), smoothstep(.45, .8, n1) * .6); por = .8; }
   gWeg = groen ? .45 : 1.; vec3 c = m.c; gAO = mix(1., .55 + .45 * m.h, groen ? .8 : .6); gRough = clamp(m.r * .9 + .12, .35, 1.); gN = steil ? normalize(NG + (opz ? vec3(0., m.n.y, m.n.x) : vec3(m.n.x, m.n.y, 0.)) * .8 * smoothstep(110., 12., af)) : bult(N, m.n, as, (groen ? 1.1 : .85) * bs * smoothstep(110., 12., af));
-  if (groen) { float veld = max(step(uGrR, 1.), smoothstep(uGrR * .55, uGrR, af)); c *= mix(.52, .80, veld); gRough = .95; gSpec = .22; gThru = (${R('bos', 'naaldbos', 'perk')}) ? .05 : .30; gN = normalize(gN + vec3(uSunW.x, 0., uSunW.z) * .4 * gThru * 3.); wetgras(c, smoothstep(.72, .84, n1) * .3); }
+  if (groen) { float veld = max(step(uGrR, 1.), smoothstep(uGrR * .55, uGrR, af)); c *= mix(k == ${K.gras} || k == ${K.tuin} ? .70 : .52, .80, veld); gRough = .95; gSpec = .22; gThru = (${R('bos', 'naaldbos', 'perk')}) ? .05 : .30; gN = normalize(gN + vec3(uSunW.x, 0., uSunW.z) * .4 * gThru * 3.); wetgras(c, smoothstep(.72, .84, n1) * .3); }
   else wetten(c, por, smoothstep(.60, .80, texture2D(uNoise, p / 26.).g * .8 + .2 * n1));
   diffuseColor.rgb = c;` });
 
@@ -143,12 +148,18 @@ export const roadMat = () => surface({ key: 'road', def: { WEGDEK: 1 }, vh: `att
   c *= 1. - inr * rand * (.34 * (1. - smoothstep(.010, .010 + fx, abs(tr * W - .24 - (N1.r - .5) * .05))) * min(1., .04 / fx) * step(.3, h21(vec2(vk, zin))) + .38 * (1. - smoothstep(.02, .02 + fs, (vak - vk) * 260.)) * min(1., .08 / fs));
   // ingereden wielsporen: gladder, iets donkerder en echt ingedrukt, met een oliespoor in het midden
   float ta = (tr - .24) * 8., tb = (tr - .76) * 8., ea = exp(-ta * ta), eb = exp(-tb * tb), tk = (ea + eb) * inr, kuil = -(ta * ea + tb * eb) * inr * (.10 + .22 * n2) * (mw ? 1. : .6);
-  c *= 1. - tk * .13 * (.4 + n2); c *= 1. - .15 * exp(-pow((tr - .5) * 6., 2.)) * inr * (.3 + N0.r); gRough = clamp(m.r - tk * .14, .28, 1.);
+  { float zw = mw ? (rij < .5 ? 1.35 : rij < 1.5 ? 1. : .7) : 1.; c *= 1. - tk * .19 * zw * (.35 + n2); c *= 1. - .22 * zw * exp(-pow((tr - .5) * 6., 2.)) * inr * (.25 + N0.r); } gRough = clamp(m.r - tk * .14, .28, 1.);
   // reparatievakken met een randje bitumen
   { float cl = mw ? 130. : 34., pc = h21(vec2(floor(s / cl), zin + 3.)); if (inr > .5 && pc < (mw ? .07 : .10)) { vec2 q = vec2((tr - .5) * W, mod(s, cl) - 4. - pc * 60.); float le = 3. + pc * (mw ? 260. : 90.); vec2 e = vec2(W * .43 - abs(q.x), min(q.y, le - q.y)); float in_ = smoothstep(-fx, fx, e.x) * smoothstep(-fs, fs, e.y), ra = in_ * (1. - smoothstep(.02, .05 + fx, min(e.x, e.y))) * min(1., .08 / fx); c = mix(c, c * mix(.74, .88, fract(pc * 91.)), in_); c *= 1. - .5 * ra; gRough = mix(gRough, .45, ra); } }
   // remsporen
   { float rs = floor(s / 90.), hk = h21(vec2(rs * 1.7 + st, zin * 3.1 + nH)); if (hk < .10 && inr > .5) { float q = (s - rs * 90. - 10. - hk * 200.) / (12. + hk * 230.), x = (tr - .5) * W - (hk * 15. - 1.) * .6 * q * q, rm = (1. - smoothstep(.09, .13 + fx, abs(abs(x) - .95))) * smoothstep(0., .3, q) * smoothstep(1., .96, q) * (.40 + .60 * smoothstep(.25, .75, texture2D(uNoise, vec2(x * 1.9, s / 31.)).b)); c *= 1. - .42 * rm; gRough = mix(gRough, .55, rm); } }
-  float cr = texture2D(uNoise, p / 34. + .3).b; c *= 1. - .30 * smoothstep(.010, .0, abs(cr - .5)) * smoothstep(120., 20., af) * (mw ? .2 : 1.) * rand;
+  // scheuren die met bitumen zijn dichtgegoten: lang naast de streep of kronkelend dwars over de rijstrook, alleen op versleten stukken
+  if (!mw && inr > .5) { float zs = smoothstep(.50, .62, texture2D(uNoise, vec2(s / 330. + zin * .13, st * .21 + nH * .37)).r); if (zs > .01) { float ww = (textureLod(uNoise, vec2(s / 41., zin * .17 + .3), 3.).g - .5) * 1.0 + (textureLod(uNoise, vec2(s / 6.3, zin * .31), 2.).b - .5) * .13, l1 = abs((tr - .30 - .42 * h21(vec2(zin, floor(s / 330.)))) * W - ww), on1 = smoothstep(.40, .46, texture2D(uNoise, vec2(s / 71., zin * .23 + .6)).b);
+    float ds = floor(s / 13.), dh = h21(vec2(ds, zin + 21.)), dw = (textureLod(uNoise, vec2(lat / 23., ds * .37), 3.).g - .5) * 1.3 + (textureLod(uNoise, vec2(lat / 3.7, ds * .71), 2.).b - .5) * .14, l2 = dh < .42 ? abs(s - (ds + .5) * 13. - (dh - .2) * 14. - dw) : 9., b_ = max((1. - smoothstep(.026, .042 + fx, l1)) * on1 * min(1., .07 / fx), (1. - smoothstep(.026, .042 + fs, l2)) * min(1., .07 / fs)) * zs; c *= 1. - .58 * b_; gRough = mix(gRough, .70, b_); gSpec *= 1. - .5 * b_; m.n *= 1. - .7 * b_; } }
+  // voor een kruispunt: rubber in de sporen en olie van wachtend verkeer
+  { float w_ = heen ? smoothstep(34., 3., vQ.w - s) : smoothstep(34., 3., s - vQ.z); if (w_ > 0. && inr > 0.) { float vl = smoothstep(.40, .75, texture2D(uNoise, vec2(lat * .9, s * .23)).b); c *= 1. - w_ * inr * (.24 * min(1., tk) + (.16 + .34 * vl) * exp(-pow((tr - .5) * 5., 2.))); gRough = mix(gRough, .48, w_ * inr * .35 * exp(-pow((tr - .5) * 5., 2.))); } }
+  // putdeksels in de bebouwde kom
+  if (st > 3.5 && st < 4.5 && af < 90.) { float pc = floor(s / 41.), ph = h21(vec2(pc, 7. + nH)); vec2 pq = vec2(lat - ((heen ? 1. : -1.) * (.35 + .5 * ph) * W * .5 + (vQ.x + vQ.y) * .5), s - (pc + .2 + .6 * ph) * 41.); if ((ph < .5) == heen && ph > .12 && ph < .88) { float r_ = length(pq), fr = max(fwidth(r_), 1e-3), kr = smoothstep(.44 + fr, .44 - fr, r_), de = smoothstep(.315 + fr, .315 - fr, r_), sp_ = smoothstep(.012 + fr, .0, abs(r_ - .322)) * min(1., .02 / fr), na = smoothstep(.030, .012, abs(length(fract(pq * 11.) - .5) - .22) / 11. * 3.) * smoothstep(.03, .004, fr); c = mix(c, c * .80, kr); c = mix(c, vec3(.040, .037, .034) * (1. + .9 * na), de); c *= 1. - .75 * sp_; gRough = mix(gRough, .42, de); m.n *= 1. - .8 * de; } }
   // op een brug of op afstand: zand en stof langs de rand
   float zoom = 9.; if (!los_) { float kb = clamp(fx / max(fwidth(vC.w), 1e-6), 2., 60.); zoom = min(vC.w, 1. - vC.w) * kb; c = mix(c, vec3(.105, .098, .082) * (.7 + .6 * N0.r), clamp(smoothstep(.6, -.1, zoom + (N1.g - .5) * .6) * .6, 0., .7)); }
   vec4 as = assen(vec2(lat, s)); gN = bult(normalize(vNo), m.n, vec4(1., 0., 0., -1.), .8 * smoothstep(110., 12., af) * mix(1., smoothstep(42., 5., af) * .8, step(.001, uHC.x) * uWx.w)); gN = normalize(gN + vec3(as.x, 0., as.y) * kuil * .20); gAO = .7 + .3 * m.h;

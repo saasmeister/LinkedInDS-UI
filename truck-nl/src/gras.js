@@ -62,10 +62,10 @@ const KIES = /* glsl */`
     if (s < 1.5) {
       if (wg > .5) { k = ${C.kort1} + int(h.z * 2.99); hg *= 1.5; br = wg > .9 ? .6 : .9; }
       else if (wg < .1 && kies < .22 * smoothstep(.57, .68, pl)) { k = ${C.fluit}; hg = .70 + .35 * h2.y; br = .85; }
-      else if (wg < .1 && kies > 1. - .20 * smoothstep(.55, .66, n1 * .7 + n0 * .3)) { k = ${C.margriet}; hg = .75 + .40 * h2.y; br = .9; }
+      else if (wg < .1 && kies > 1. - .12 * smoothstep(.56, .67, n1 * .7 + n0 * .3)) { k = ${C.margriet}; hg = .75 + .40 * h2.y; br = .9; }
       else if (wg < .1 && kies > .42 && kies < .42 + .16 * smoothstep(.56, .67, 1. - n1 * .7 - n0 * .3)) { k = ${C.kruis}; hg = .8 + .45 * h2.y; br = .9; }
       else if (wg < .1 && kies < .60 * ho) { k = h2.z < .5 ? ${C.lang1} : ${C.lang2}; hg = .45 + .40 * h2.y; br = .9; }
-      else if (kies > 1. - .20 * smoothstep(.57, .68, 1. - pl)) { k = ${C.paardenbloem}; hg = .9 + .4 * h2.y; }
+      else if (kies > 1. - .09 * smoothstep(.57, .68, 1. - pl)) { k = ${C.paardenbloem}; hg = .9 + .4 * h2.y; }
       else if (kies > .98 - .38 * smoothstep(.50, .68, n0 * .5 + n2 * .5)) { k = ${C.dor}; hg *= .85; }
       else k = int(h.z * 2.99); }
     else if (s < 2.5) { if (n1 > .47 && wg < .1) { k = ${C.riet}; hg = .85 + .40 * h2.y; keep = 2.6; } else if (kies < .35 * smoothstep(.50, .62, pl)) { k = ${C.netel}; hg = .75 + .4 * h2.y; } else { k = h2.z < .5 ? ${C.lang1} : ${C.lang2}; hg = .55 + .45 * h2.y; } }
@@ -76,7 +76,7 @@ const KIES = /* glsl */`
     else if (s < 5.5) { if (kies < .78) { k = ${C.heide}; hg = .7 + .6 * h2.y; } else { k = ${C.dor}; hg *= .9; } }
     else if (s < 6.5) { if (kies < .75 * smoothstep(.56, .64, pl)) { k = ${C.netel}; hg = .7 + .5 * h2.y; } else if (kies < .45 * smoothstep(.54, .66, 1. - pl)) { k = ${C.fluit}; hg = .8 + .4 * h2.y; } else if (kies < .80) { k = h2.z < .5 ? ${C.lang1} : ${C.lang2}; hg = .55 + .45 * h2.y; } else k = ${C.berm1}; if (wg > .5) hg *= .6; }
     else if (s < 7.5) {
-      if (wg < .7 && ho > .75) { k = int(h.z * 2.99); hg *= .75; } else if (wg < .9 && kies > 1. - .30 * smoothstep(.57, .70, pl)) { k = ${C.madelief}; hg = .9 + .4 * h2.y; } else if (kies > 1. - .11 * smoothstep(.57, .70, 1. - pl)) { k = ${C.paardenbloem}; hg = .75 + .4 * h2.y; } else k = ${C.kort1} + int(h.z * 2.99);
+      if (wg < .7 && ho > .75) { k = int(h.z * 2.99); hg *= .75; } else if (wg < .9 && kies > 1. - .07 * smoothstep(.60, .72, pl)) { k = ${C.madelief}; hg = .9 + .4 * h2.y; } else if (kies > 1. - .022 * smoothstep(.57, .70, 1. - pl)) { k = ${C.paardenbloem}; hg = .75 + .4 * h2.y; } else k = ${C.kort1} + int(h.z * 2.99);
       if (wg > .9) br = .5; }
     else if (s < 8.5) { vec2 pv = p + (h2.xy - .5) * 1.6; float v = h21v(floor((pv + 1.7 * sin(pv.yx * .37)) / 7.5)); // plantvakken met een rafelige rand
       k = ${C.struik}; keep = wg > .9 ? 1.4 : 3.4; hg = .7 + .7 * v + .3 * h2.y; br = wg > .9 ? .6 : 1.1; ti = (v < .62 ? vec3(1.) : v < .80 ? vec3(1.42, 1.22, .8) : v < .97 ? vec3(.85, 1.02, 1.15) : vec3(1.55, .92, .86)) * (.8 + .4 * h2.z); }

@@ -10,6 +10,18 @@ import { letter, LETTER } from './stickers.js';
 /** lagen die uit een scan komen, met breedte en hoogte in meters */
 const SCAN = ['stuc', 'hout', 'beton', 'riet'], MAAT = [[3, 1.5], [4.64, 2.32], [4, 2], [2.5, 1.721]];
 const TX = { uGc: { value: null }, uGn: { value: null }, uNaam: { value: null } };
+/** baksteen per soort: gewone, donkere en lichte steen */
+export const ST = [[.300, .112, .066], [.185, .070, .050], [.385, .170, .098], [.415, .172, .088], [.310, .120, .066], [.480, .235, .130], [.245, .118, .084], [.140, .078, .068], [.325, .172, .118], [.470, .345, .200], [.375, .262, .148], [.555, .435, .275], [.165, .098, .064], [.102, .064, .046], [.225, .138, .088], [.078, .060, .057], [.045, .038, .040], [.122, .090, .078], [.275, .218, .166], [.165, .128, .102], [.372, .306, .238]];
+// ---------- gaten ----------
+const { floor, sin, max, min } = Math, mod = (a, b) => a - b * floor(a / b), fr = v => v - floor(v), h21 = (x, y) => { let a = fr(x * .1031), b = fr(y * .1030), c = fr(x * .0973); const d = a * (b + 33.33) + b * (c + 33.33) + c * (a + 33.33); a += d; b += d; c += d; return fr((a + b) * c); };
+/** gaten in muren, voor het beeld: midden en halve breedte; richting langs de muur, hoogte en zaad; diepte */
+export const MAXGAT = 6, GAT = { uGk: { value: 0 }, uGa: { value: Array.from({ length: MAXGAT }, () => new T.Vector4()) }, uGb: { value: Array.from({ length: MAXGAT }, () => new T.Vector4()) }, uGd: { value: Array.from({ length: MAXGAT }, () => new T.Vector4()) } };
+/** Rand van een gat: onder 1 is de muur weg. t = langs de muur vanaf het midden, y = hoogte, l = halve breedte, H = hoogte van het gat, z = zaad */
+export const gatrand = (t, y, l, H, z) => { y = max(y, 0); const f = min(y / H, 1), e = l * (1.04 - .12 * f) + .09 * sin(y * 2.3 + z) + .06 * sin(y * 5.1 + z * 2.7), h = H * (1 - .10 * t * t / (l * l)) + .11 * sin(t * 2.9 + z * 1.3) + .07 * sin(t * 6.3 + z * 3.1), a = (t / e) ** 2, b = (y / max(h, .1)) ** 2; return a * a * a + b * b * b; };
+/** hetzelfde in de grafische kaart */
+export const GATRAND = 'float gatrand(float t, float y, float l, float H, float z) { y = max(y, 0.); float f = min(y / H, 1.), e = l * (1.04 - .12 * f) + .09 * sin(y * 2.3 + z) + .06 * sin(y * 5.1 + z * 2.7), h = H * (1. - .10 * t * t / (l * l)) + .11 * sin(t * 2.9 + z * 1.3) + .07 * sin(t * 6.3 + z * 3.1), a = t / e, b = y / max(h, .1); a *= a; b *= b; return a * a * a + b * b * b; }\n';
+/** de stenen van een laag tussen a en b, in hetzelfde verband als metsel(): [begin, eind, nummer] */
+export function laagstenen(rij, vb, a, b) { const L = []; if (vb === 2) { const o = floor(h21(rij, 7) * 10) * .055; for (let c = floor((a + o) / .55); c * .55 - o < b; c++) { const r = h21(c, rij), m = r < .34 ? .11 : .22, n = r < .67 ? .33 : .44; [[0, m], [m, n], [n, .55]].forEach(([p, q], i) => L.push([c * .55 + p - o, c * .55 + q - o, c * 3 + i])); } } else { const kop = vb === 0 && mod(rij, 2) > .5, s = kop ? .11 : vb === 3 ? .30 : .22, o = kop ? .055 : vb === 0 ? (mod(rij, 4) < 1 ? 0 : .11) : vb === 3 ? .05 * mod(rij * 2, 6) : .11 * mod(rij, 2); for (let i = floor((a + o) / s); i * s - o < b; i++) L.push([i * s - o, (i + 1) * s - o, i]); } return L; }
 /** wat er op de winkels staat: acht namen per soort (kleding, dozen en apparaten, schappen, eten en drinken) */
 const NAMEN = [['Mode', 'smal'], ['Schoenen', 'strak'], ['De Jurkenkast', 'penseel'], ['Herenmode', 'blok'], ['Tweedehands', 'snel'], ['Kapsalon', 'rond'], ['Stoffenhuis', 'strak'], ['Kinderkleding', 'rond'], ['Avondwinkel', 'smal'], ['Speelgoed', 'rond'], ['Huishoudwinkel', 'strak'], ['Dierenwinkel', 'blok'], ['Elektro', 'snel'], ['Drogisterij', 'strak'], ['Verf en behang', 'smal'], ['Fietsenmaker', 'blok'],
   ['Boekhandel', 'blok'], ['Apotheek', 'strak'], ['Opticien', 'strak'], ['Reisbureau', 'snel'], ['Makelaar', 'smal'], ['Bloemen en planten', 'penseel'], ['Slijterij', 'blok'], ['Telefoonwinkel', 'strak'], ['Eetcafé', 'penseel'], ['Lunchroom', 'rond'], ['Pizzeria', 'penseel'], ['Cafetaria', 'smal'], ['Bakkerij', 'rond'], ['Grillroom', 'blok'], ['IJssalon', 'rond'], ['Koffie en taart', 'penseel']];
@@ -42,18 +54,21 @@ Stof stof(vec2 p, float l, vec2 dx, vec2 dy) { l -= 7.; vec2 m = vec2(1., -1.) /
 float blok(float x, float w, float b, float f) { f = max(f, 1e-4); float a = x - .5 * f, c = x + .5 * f; return clamp((floor(c / w) * b + min(mod(c, w), b) - floor(a / w) * b - min(mod(a, w), b)) / f, 0., 1.); }
 // ---------- metselwerk ----------
 const float LH = .0625; // een laag: steen van 5 cm en voeg
-const vec3 ST[21] = vec3[21]( // per soort: gewone, donkere en lichte steen
-  vec3(.300, .112, .066), vec3(.185, .070, .050), vec3(.385, .170, .098), vec3(.415, .172, .088), vec3(.310, .120, .066), vec3(.480, .235, .130), vec3(.245, .118, .084), vec3(.140, .078, .068), vec3(.325, .172, .118),
-  vec3(.470, .345, .200), vec3(.375, .262, .148), vec3(.555, .435, .275), vec3(.165, .098, .064), vec3(.102, .064, .046), vec3(.225, .138, .088), vec3(.078, .060, .057), vec3(.045, .038, .040), vec3(.122, .090, .078), vec3(.275, .218, .166), vec3(.165, .128, .102), vec3(.372, .306, .238));
+const vec3 ST[21] = vec3[21](${ST.map(c => `vec3(${c.map(v => v.toFixed(3)).join(', ')})`).join(', ')});
 const vec3 VG[4] = vec3[4](vec3(.50, .455, .385), vec3(.335, .315, .285), vec3(.120, .114, .108), vec3(.46, .39, .29)); // voeg: licht, grijs, donker en diep, zandkleurig
 struct Stn { vec3 c; vec2 t; float ao; float zon; };
+/** welke steen ligt hier? id = nummer en laag, x en y = plek in de steen, a en b = waar hij begint en ophoudt */
+struct Pl { vec2 id; float x; float y; float a; float b; float laag; };
+Pl plek(vec2 p, int vb) {
+  float laag = vb == 3 ? .05 : LH, rij = floor(p.y / laag), y = p.y - rij * laag, a = 0., b = .22, x; vec2 id;
+  if (vb == 2) { float u = p.x + floor(h21(vec2(rij, 7.)) * 10.) * .055, c = floor(u / .55), r = h21(vec2(c, rij)), m = r < .34 ? .11 : .22, n = r < .67 ? .33 : .44; x = u - c * .55; float i = x < m ? 0. : x < n ? 1. : 2.; a = i < .5 ? 0. : i < 1.5 ? m : n; b = i < .5 ? m : i < 1.5 ? n : .55; id = vec2(c * 3. + i, rij); }
+  else { bool kop = vb == 0 && mod(rij, 2.) > .5; b = kop ? .11 : vb == 3 ? .30 : .22; float u = p.x + (kop ? .055 : vb == 0 ? (mod(rij, 4.) < 1. ? 0. : .11) : vb == 3 ? .05 * mod(rij * 2., 6.) : .11 * mod(rij, 2.)), i = floor(u / b); x = u - i * b; id = vec2(i, rij); }
+  return Pl(id, x, y, a, b, laag); }
 vec3 baksteen(vec2 id, int l, float k) { float h = h21(id), g = h21(id + 31.5); vec3 a = ST[l * 3], b = ST[l * 3 + 1], c = ST[l * 3 + 2]; return mix(a * .68 + b * .18 + c * .14, (h < .18 ? b : h > .86 ? c : a) * (.84 + .32 * g), k); }
 /** muur in verband vb (0 kruis, 1 halfsteens, 2 wild, 3 lange dunne stenen). f = beeldpunt in meters langs beide assen, s = richting van de zon */
 Stn metsel(vec2 p, vec2 f, int l, int vb, int vo, vec3 s) {
-  float pix = max(f.x, f.y), g = vb == 3 ? .007 : .011, laag = vb == 3 ? .05 : LH; if (pix < .008) p += (texture2D(uNoise, p * 2.3).rg - .5) * .007 * smoothstep(.008, .003, pix);
-  float rij = floor(p.y / laag), y = p.y - rij * laag, a = 0., b = .22, x; vec2 id;
-  if (vb == 2) { float u = p.x + floor(h21(vec2(rij, 7.)) * 10.) * .055, c = floor(u / .55), r = h21(vec2(c, rij)), m = r < .34 ? .11 : .22, n = r < .67 ? .33 : .44; x = u - c * .55; float i = x < m ? 0. : x < n ? 1. : 2.; a = i < .5 ? 0. : i < 1.5 ? m : n; b = i < .5 ? m : i < 1.5 ? n : .55; id = vec2(c * 3. + i, rij); }
-  else { bool kop = vb == 0 && mod(rij, 2.) > .5; b = kop ? .11 : vb == 3 ? .30 : .22; float u = p.x + (kop ? .055 : vb == 0 ? (mod(rij, 4.) < 1. ? 0. : .11) : vb == 3 ? .05 * mod(rij * 2., 6.) : .11 * mod(rij, 2.)), i = floor(u / b); x = u - i * b; id = vec2(i, rij); }
+  float pix = max(f.x, f.y), g = vb == 3 ? .007 : .011; if (pix < .008) p += (texture2D(uNoise, p * 2.3).rg - .5) * .007 * smoothstep(.008, .003, pix);
+  Pl q = plek(p, vb); float laag = q.laag, y = q.y, a = q.a, b = q.b, x = q.x; vec2 id = q.id;
   float ex = clamp((min(x - a, b - x) - g * .5) / f.x + .5, 0., 1.), ey = blok(p.y - g * .5, laag, laag - g, f.y); ex = mix(ex, 1. - g / .17, smoothstep(.25, .8, max(f.x / .16, f.y / laag))); float st = ex * ey, k = 1. - smoothstep(.35, 1.3, max(f.x / .20, f.y / laag));
   float n = texture2D(uNoise, p * 4.7).g, dv = vo == 2 ? .010 : .0035; vec3 ks = baksteen(id, l, k) * mix(1., .78 + .44 * n, smoothstep(.025, .004, pix)), kv = VG[vo] * (.86 + .28 * n);
   // de voeg ligt iets terug: de steen erboven en ernaast geeft schaduw
@@ -83,6 +98,18 @@ const F = /* glsl */`
   vec3 kz = KOZ[min(kk, 8)], de = DEU[min(dk, 9)];
   // ---- de muur of het dak zelf ----
   int xb = int(vX * 127. + .5), vb = xb & 3, vo = (xb >> 2) & 3, dor = (xb >> 4) & 3, li = int(L + .5); vec2 fp = vec2(px, py); float zonw = 1.; bool steen = L < 6.5, verf = (vl & 64) != 0, dakpan = L > 10.5 && L < 13.5;
+#ifdef GAT
+  bool weg = false; float kier = 0., gruis = 0., ruw_ = 0.; vec3 dw_ = vWP;
+  /* een raam of deur dat door de klap is geraakt, ligt er helemaal uit: alleen het kozijn en wat scherven blijven staan */
+  vec2 s_ = vO.zw, q_ = p - vO.xy; if (vR.x > 0.) q_.x -= floor((q_.x + (vR.x - s_.x) * .5) / vR.x) * vR.x; if (vR.y > 0.) q_.y -= floor((q_.y + (vR.y - s_.y) * .5) / vR.y) * vR.y; bool gat_ = so_ > 0 && so_ < ${G.KAS} && so_ != ${G.BALKON} && so_ != ${G.GALERIJ} && so_ != ${G.PARKEER} && q_.x > 0. && q_.y > 0. && q_.x < s_.x && q_.y < s_.y || so_ == ${G.LOOPDEUR}, plat_ = so_ == ${G.DEUR} || so_ == ${G.GARAGE} || so_ == ${G.ROLDEUR} || so_ == ${G.DOK} || so_ == ${G.LOOPDEUR};
+  if (gat_) { float br_ = so_ == ${G.STROOK} ? 1.35 : so_ == ${G.WINKEL} ? 2.1 : so_ == ${G.RAMEN} ? .95 : 99.; s_.x /= max(1., floor(s_.x / br_ + .5)); q_.x -= floor(q_.x / s_.x) * s_.x; }
+  for (int i = 0; i < ${MAXGAT}; i++) { if (i >= uGk) break; vec4 A = uGa[i], G_ = uGb[i], D_ = uGd[i]; vec2 r_ = vec2(-G_.y, G_.x), w_ = dw_.xz - A.xz; float t = dot(w_, G_.xy), q = dot(w_, r_), y = dw_.y - A.y; bool dun = D_.y > 0.; if (abs(dun ? (q + D_.y * .5) * 4. : q) > .9 || abs(t) > A.w + 5. || y > G_.z + 3.6) continue;
+    bool vlak = (abs(q) < .07 || dun && abs(q + D_.y) < .07) && abs(dot(N.xz, r_)) > .9; vec2 k = vec2(t, y); float j = 0.; if (vlak && gat_) j = .10 * sin(p.x * 31. + p.y * 23.); else if (vlak && steen && !dak) { Pl s = plek(max(px, py) < .008 ? p + (texture2D(uNoise, p * 2.3).rg - .5) * .007 * smoothstep(.008, .003, max(px, py)) : p, vb); k += vec2((s.a + s.b) * .5 - s.x, s.laag * .5 - s.y); j = (dun ? .80 : .30) * sin(s.id.x * 2.4 + s.id.y * 1.7 + G_.w); } else if (vlak) { if (L < 13.5) j = .55 * (h21(floor(p / .13) + floor(G_.w)) - .5); if (L > 6.5 && L < 13.5) j += .9 * (texture2D(uNoise, p / 1.1).g - .5); }
+    float r = gatrand(k.x, k.y, A.w, G_.z, G_.w) + j; if (D_.x > .12 && r < (vlak ? 1. : .92)) weg = true; if (!vlak) continue;
+    if (gat_) { vec2 lo = k - q_, nb = clamp(vec2(0., G_.z * .4), lo, lo + s_); if (D_.x > .12 && gatrand(nb.x, nb.y, A.w, G_.z, G_.w) < 1.) { vec2 e = min(q_, s_ - q_); float rn = min(e.x, e.y), u = (e.x < e.y ? q_.y : q_.x) / .17 + (e.x < e.y ? 3. : 0.), h = h21(vec2(floor(u), vS.z + floor(G_.w))), f = fract(u), sc = plat_ ? 0. : (h < .45 ? .03 : .34 * (h - .40)) * min(f / (.2 + .6 * h), (1. - f) / (.8 - .6 * h)); if (rn > .072 + sc) weg = true; } continue; }
+    float af = max(0., pow(max(r, 1e-3), .16667) - 1.) * A.w; gruis = max(gruis, (1. - smoothstep(0., .55, af)) * min(1., D_.x * 4.)); if (D_.x > .12 && r < 1.45) ruw_ = max(ruw_, 1. - (r - 1.) / .45);
+    float ver_ = min(1., .35 + D_.x * 1.4), wd = mix(.0025, .0085, min(1., D_.x * 2.)); vec2 o = vec2(p.x - t, 0.); if (L < 13.5) for (int c = 0; c < 4; c++) { float f = float(c), z = fract(sin(G_.w * 3.1 + f * 7.7) * 43.7), s = c % 2 == 0 ? -1. : 1.; vec2 b = c < 2 ? vec2(s * A.w * (.86 - .2 * z), G_.z * (.90 + .08 * z)) : vec2(s * A.w, G_.z * (.30 + .30 * z)); kier = max(kier, scheur(p, o + b, s, (c < 2 ? 20. + 20. * z : 7. + 12. * z) * ver_, wd * (.5 + .7 * z), steen ? vb : -1, vec2(px, py), G_.w + f * 2.3)); } }
+#endif
   if (dakpan) {
     if (so_ == ${G.VORST}) { // nokvorst: halfronde pannen die over elkaar vallen
       float q = fract(p.x / .40) * .40, kr = blok(p.x, .40, .035, px), nd = blok(p.x - .035, .40, .012, px); c = ti * .5 * (.90 + .2 * h21(vec2(floor(p.x / .40), 3.)) * smoothstep(.5, .1, px / .4)) * (1. + .10 * kr) * (1. - .55 * nd); gRough = .72; gN = normalize(N + Ta * (q < .035 ? .0 : -.05)); gAO = 1. - .3 * nd;
@@ -216,8 +243,25 @@ const F = /* glsl */`
       if (dot(on, N) < .5) oz *= step(0., dot(on, uSunW));
       c = mix(c, oc, open); gN = normalize(mix(gN, on, step(.5, open))); gRough = mix(gRough, orr, open); gSpec = mix(1., osp, open); gMetal = mix(gMetal, om, open); gAO = mix(gAO, oa, open); gZon = mix(zonw, oz, open); gEm = oe * open; nat = 1. - open * .8; } } }
   if (so_ == 0) gZon = zonw;
-  gHo = dak ? 0. : 1. - smoothstep(4.6, 8.2, vU.y); c *= mix(1., dak ? .62 : .78, uWx.x * nat); gRough = mix(gRough, gRough * (dak ? .45 : .7), uWx.x * nat); diffuseColor.rgb = c;`;
+  gHo = dak ? 0. : 1. - smoothstep(4.6, 8.2, vU.y); c *= mix(1., dak ? .62 : .78, uWx.x * nat); gRough = mix(gRough, gRough * (dak ? .45 : .7), uWx.x * nat); 
+#ifdef GAT
+  if (weg) discard;
+  if (L > 13.5 && ruw_ > 0. && !gat_) { float e = ruw_ * ruw_; gN = normalize(gN + Ta * (.75 * sin(p.y * 4.7 + p.x * 1.9) + .35 * sin(p.y * 11.3)) * e + Ba * .55 * sin(p.x * 5.3 + p.y * 3.1) * e); gRough = mix(gRough, .62, e); }
+  if (ruw_ > 0. && !gat_ && L < 13.5) { float h = h21(floor(p / .031) + 5.); if (h < ruw_ * .55) { c = mix(c, c * 1.35 + .05, .6); gRough = .97; gAO *= .8; } } /* afgesprongen hoekjes */
+  if (kier > 0. && !gat_) { c *= 1. - .82 * kier; gAO *= 1. - .7 * kier; gZon *= 1. - kier; gSpec *= 1. - kier; }
+  if (gruis > 0. && !gat_) { float g = gruis * smoothstep(.42, .80, fi * .35 + texture2D(uNoise, p * 1.3).r * .35 + texture2D(uNoise, p * 6.1).g * .30 + gruis * .12); c = mix(c, vec3(.33, .295, .255), g * .30); gRough = mix(gRough, .95, g); }
+#endif
+  diffuseColor.rgb = c;`;
 
+/** Scheur in een muur. In metselwerk loopt hij als een trapje door de voegen, in stucwerk grillig. o = begin, s = kant op, n = aantal lagen omhoog, w = wijdte onderaan */
+const SCHEUR = /* glsl */`
+float scheur(vec2 p, vec2 o, float s, float n, float w, int vb, vec2 f, float z) {
+  float laag = vb == 3 ? .05 : LH, j0 = floor(o.y / laag), j = floor(p.y / laag), d = j - j0; if (d < 0. || d > n || abs(p.x - o.x) > n * .14 + .6) return 0.; w = w * (1. - d / n) * (.75 + .5 * sin(d * 1.3 + z)) + .0012;
+  if (vb < 0) { float y = p.y - o.y, x = o.x + s * y * .62 + .09 * sin(y * 6.1 + z) + .035 * sin(y * 17. + z * 3.) + .02 * sin(y * 41. + z); return clamp((w * .5 - abs(p.x - x) * .8) / f.x + .5, 0., 1.) * min(1., w / f.x); }
+  float k = floor(o.x / .11 + .5); k += mod(k + j0, 2.); /* meestal een halve steen opzij per laag, soms recht omhoog door een steen */
+  #define SX(d, j) (.11 * (k + s * floor((d) * (.62 + .30 * sin(z * 5.)) + .9 * sin((d) * .47 + z) + .6 * sin((d) * 1.21 + z * 2.) - .9 * sin(z) - .6 * sin(z * 2.) + .5)) - (vb == 0 && mod(j, 2.) > .5 ? .055 : 0.))
+  float x = SX(d, j), v = clamp((w * .5 - abs(p.x - x)) / f.x + .5, 0., 1.) * min(1., w / f.x), y = p.y - j * laag; bool op = y > laag * .5; float e = op ? 1. : -1., x1 = SX(d + e, j + e), h = clamp((w * .5 - (op ? laag - y : y)) / f.y + .5, 0., 1.) * min(1., w / f.y) * step(min(x, x1) - w * .5, p.x) * step(p.x, max(x, x1) + w * .5); return d + e < 0. ? v : max(v, h); }
+`;
 const RAAM = /* glsl */`
 struct Rm { float h; float d; vec2 n; float v; float g; float r; vec2 c; };
 /** raam in een kozijn. w = maat, n en nb = ruiten naast elkaar onder en boven, ty = hoogte van het bovenlicht, sx = plek van een smalle ruit opzij, fk = breedte van het kozijn, fr = breedte van het draaiende deel, roe = 1 roeden, 2 glas in lood.
@@ -230,4 +274,5 @@ Rm raam(vec2 g, vec2 w, float n, float nb, float ty, float sx, float fk, float f
   return Rm(h, d, dir * nabij * (bak(z, fr - .015, fr, e) * .75 + bak(z, -.008, 0., e) * .55 - (fr > 0. ? bak(z, .006, .015, e) * .45 : 0.)), i + (bo ? 20. : 0.), fr > 0. ? bak(z, 0., .006, e) * smoothstep(.030, .008, pix) : 0., ro, c);
 }
 `;
-export const gevelMat = () => surface({ key: 'gevel', u: TX, def: { GEVEL: 1 }, vh: VH, v: 'vNo = objectNormal; vU = u * .01 - vec2(0., 1.); vO = vec4(op.xy * .01 - vec2(0., 1.), op.zw * .01); vR = rp * .01; vS = st; vC = kl; vX = ex;', fh: FH + RAAM, f: F });
+/** gat: versie die stenen kan weglaten; alleen voor stukken gevel waar een gat in zit, want dat kost overal tijd */
+export const gevelMat = (gat = false) => surface({ key: gat ? 'gevelgat' : 'gevel', u: gat ? { ...TX, ...GAT } : TX, def: gat ? { GEVEL: 1, GAT: 1 } : { GEVEL: 1 }, vh: VH, v: 'vNo = objectNormal; vU = u * .01 - vec2(0., 1.); vO = vec4(op.xy * .01 - vec2(0., 1.), op.zw * .01); vR = rp * .01; vS = st; vC = kl; vX = ex;', fh: FH + RAAM + (gat ? `uniform int uGk; uniform vec4 uGa[${MAXGAT}], uGb[${MAXGAT}], uGd[${MAXGAT}];\n` + GATRAND + SCHEUR : ''), f: F });

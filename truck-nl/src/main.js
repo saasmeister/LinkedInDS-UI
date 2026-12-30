@@ -23,7 +23,7 @@ import { HUISSTIJL } from './stijlen.js';
 import { schoon } from './pimpdata.js';
 import { Menu } from './menu.js';
 import { Obstakels } from './plek.js';
-import { CAMS } from './rig.js';
+import { CAMS, ORB } from './rig.js';
 import { OPEN } from './drive.js';
 import { KLEUR } from './econ.js';
 import { OPLEG } from './poi.js';
@@ -176,7 +176,7 @@ class App {
     } return true;
   }
   /** je nieuwe truck van buiten bekijken; zodra je wegrijdt weer de gewone camera */
-  _pronkUit() { if (!this.pronk) return; this.pronk = false; const rig = this.beeld.rig; rig.cam = this.inst.cam; rig.ca = null; Object.assign(rig.orb, { y: 0, p: .24, d: 22 }); this.kijkY = this.kijkP = 0; }
+  _pronkUit() { if (!this.pronk) return; this.pronk = false; const rig = this.beeld.rig; rig.cam = this.inst.cam; rig.ca = null; Object.assign(rig.orb, ORB); this.kijkY = this.kijkP = 0; }
   camera(k) { if (!CAMS.includes(k)) return; this._pronkUit(); this._inslagUit(); const rig = this.beeld.rig; if (rig.cam !== k) this.hud.meld('info', CAMNAAM[k], { s: 1.2 }); rig.cam = k; rig.lc = null; this.kijkY = this.kijkP = 0; if (k === 'langs') return; this.inst.cam = k; this.instBewaar(); }
   /** E: het belangrijkste wat je hier kunt doen, of kiezen als er meer is */
   actie() {
@@ -204,7 +204,7 @@ class App {
     g.classList.remove('dicht'); setTimeout(() => { if (!this.bezig) g.hidden = true; }, 320); if (this.stand === 'rijden' && !this.dlg.open) this.cv.focus({ preventScroll: true });
   }
   /** de wereld rond de truck laden, het weer zetten en het verkeer laten rijden */
-  async _klaarzetten(stap, weer) { const { beeld, sim } = this, P = sim.P; await beeld.haal(P.x, P.y, P.z, stap); await beeld.hemel(sim.game, weer); beeld.weerNaar(sim); sim._ctx(); if (!sim.T.V.length) sim.T.fill(sim.c); this._warm(weer, 3); }
+  async _klaarzetten(stap, weer) { const { beeld, sim } = this, P = sim.P; await beeld.haal(P.x, P.y, P.z, stap); await beeld.hemel(sim.game, weer); beeld.weerNaar(sim); sim._ctx(); if (!sim.T.V.length) sim.T.fill(sim.c); const g = beeld.wrak?.gaten; g?.warm(true); this._warm(weer, 1); g?.warm(false); this._warm(weer, 2); }
   _warm(weer, n) { for (let i = 0; i < n; i++) this._teken(.016, weer, this.toonkamer ? cam => this._opzij(cam) : undefined); }
   /** tijd vooruit na werkplaats, tanken of een cursus */
   naTijd() { const { sim, beeld } = this, t = sim.game.s.t; sim._plek(); this.bewaar(); if (abs(t - (this.tH || 0)) > .4) { beeld.hemel(sim.game); this.nodig = true; } this.tH = t; }
@@ -222,7 +222,7 @@ class App {
   async begin(o) { this.game.nieuw({ ...o, naam: o.naam || 'Chauffeur' }); this.fotoRuim(new Set()); this.kiekWeg(this.game.truck.id); this.menu.o = null; await this._speel(); this._welkom(); }
   async verder() { await this._speel(); if (this.inst.tips) this._tips(); }
   async _speel(titel = 'Naar je truck') {
-    const g = this.game, s = g.s, t = g.truck, { beeld, sim } = this; this.menu.weg(); await this.gordijn(titel, async () => { this.toonkamer = false; this.stand = 'rijden'; sim.game = g; this.instellen(); beeld.liv.set(0, s.bedrijf); if (this.firma !== s.bedrijf) { this.firma = s.bedrijf; beeld.w.firm(s.bedrijf); } sim.start(); for (const m of sim.uit.splice(0)) this._bericht(m); await beeld.truck(t); const rig = beeld.rig; rig.cam = this.inst.cam; rig.fov = this.inst.fov; Object.assign(rig.orb, { y: 0, p: .24, d: 22 }); this.kijkY = this.kijkP = 0; sim.T.clear(); }); this.tH = s.t; this.hud.t = 0; this.hud.update(.1, sim, { spring: null, mini: this.inst.mini || beeld.rig.cam !== 'cabine' }); this.hud.zie(true); this.bewaar();
+    const g = this.game, s = g.s, t = g.truck, { beeld, sim } = this; this.menu.weg(); await this.gordijn(titel, async () => { this.toonkamer = false; this.stand = 'rijden'; sim.game = g; this.instellen(); beeld.liv.set(0, s.bedrijf); if (this.firma !== s.bedrijf) { this.firma = s.bedrijf; beeld.w.firm(s.bedrijf); } sim.start(); for (const m of sim.uit.splice(0)) this._bericht(m); await beeld.truck(t); const rig = beeld.rig; rig.cam = this.inst.cam; rig.fov = this.inst.fov; Object.assign(rig.orb, ORB); this.kijkY = this.kijkP = 0; sim.T.clear(); }); this.tH = s.t; this.hud.t = 0; this.hud.update(.1, sim, { spring: null, mini: this.inst.mini || beeld.rig.cam !== 'cabine' }); this.hud.zie(true); this.bewaar();
   }
   _welkom() {
     const s = this.game.s, d = this.dlg.toon(`Je truck staat klaar in ${this.poi.depots[s.vest[0].i].n}`, [h('p', `${s.bedrijf} is begonnen. Kies in je kantoor een rit: je haalt de lading op bij de klant en brengt hem op tijd weg.`), h('p.dof', `Rustig rijden, op tijd zijn en je houden aan de regels levert het meeste op. Je mag 80 km per uur met een vrachtwagen.`), h('div.dlg-v', knop('Eerst rondkijken', () => { d.dicht(); this._tips(); }, { k: 'stil' }), knop('Rit kiezen', () => { d.dicht(); this.kantoorOpen('ritten'); }, { k: 'groen', focus: true, ik: 'rit' }))], { klas: 'klein' });

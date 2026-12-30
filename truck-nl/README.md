@@ -59,6 +59,8 @@ Uitproberen is gratis. Je betaalt pas als je alles laat monteren, en wat je al h
 
 Bij een harde klap zie je de botsing eerst vertraagd. Daarna krijg je een schadeformulier. Kan de truck niet meer rijden, bel dan met E eerst 112 en laat hem bergen. In de werkplaats betaal je het herstel, of je verzekering doet dat. Heb je te weinig geld, dan kan het op rekening.
 
+Wat je raakt gaat ook kapot. Geparkeerde auto's deuken in en schuiven weg. In een huis, winkel, schuur of hal komt een gat, met de kamer erachter en puin op straat. Tuinmuren vallen om. Vangrails, geluidsschermen, hekken en heggen gaan nog niet stuk zoals een muur. De schade aan andermans spullen staat op je schadeformulier.
+
 Het vertraagde beeld zet je uit bij Instellingen.
 
 ## Loopt het niet soepel?
@@ -92,7 +94,7 @@ Er is nog met geen enkele partner een overeenkomst. Regel vóór een openbare la
 
 - Echt: het wegennet (snelwegen, provinciale wegen en doorgaande wegen), wegnummers, straatnamen, wegvlakken, parkeervakken, strepen, vangrails, heggen en muren die in de kaart staan, water, bos, spoor, hoogte en de plek van de bedrijven, op schaal 1:1.
 - Echt per gebouw: de plek, de vorm van muren en dak, de hoogte, het bouwjaar en het gebruik (woning, winkel, kantoor, bedrijf, school of kerk).
-- Benaderd: ramen, deuren, stenen en kleuren van gebouwen. Die kiest het spel op basis van het soort gebouw en het bouwjaar. Welke auto in een parkeervak staat, is toeval. Hoogte en soort van heggen en muren zijn geschat.
+- Benaderd: ramen, deuren, stenen en kleuren van gebouwen. Die kiest het spel op basis van het soort gebouw en het bouwjaar. Welke auto in een parkeervak staat, is toeval. Hoogte en soort van heggen en muren zijn geschat. De kamer die je ziet als je door een muur rijdt, is verzonnen.
 - Ook benaderd: het aantal rijstroken en de strepen op wegen waar de officiële kaart ze niet heeft, en het verloop van diepe tunnels.
 - Verzonnen: de terreinen waar je laadt, lost, tankt en wast, met hun hallen, kantoren, pompen en vlaggen. Ze liggen bij het echte adres, maar zien er niet uit zoals het bedrijf in het echt.
 - Verzonnen: vrachtprijzen, polissen, voorwaarden en het rijgedrag van het verkeer.
@@ -141,7 +143,7 @@ Beeld:
 
 - Baksteen en dakpannen worden steen voor steen berekend, op echte maat. De indeling van ramen en deuren, de steenkleur en de dakkapellen zijn geschat uit bouwjaar en soort gebouw. De namen op de winkels zijn verzonnen.
 - Welke boomsoort waar staat is geschat. De plek en hoogte van losse bomen komen van de kaart, voor zover ze daarop staan.
-- Luchten, asfalt, straatstenen, stucwerk, hout, leer, bladeren, varens, boomschors, gras en andere materialen: scans en foto's van [ambientCG](https://ambientcg.com/) en [Poly Haven](https://polyhaven.com/), vrij te gebruiken onder [CC0 1.0](https://docs.ambientcg.com/license/)
+- Luchten, asfalt, straatstenen, stucwerk, hout, leer, bladeren, varens, boomschors, gras, puin en andere materialen: scans en foto's van [ambientCG](https://ambientcg.com/) en [Poly Haven](https://polyhaven.com/), vrij te gebruiken onder [CC0 1.0](https://docs.ambientcg.com/license/)
 - De DAF XF, de auto's en de motoren zijn zelf gemodelleerd en opgemeten uit foto's van de fabrikanten en uit nieuwsfoto's. De foto's zelf zitten niet in het spel.
 - Lettertypen: Overpass, Overpass Mono en Michroma, onder de SIL Open Font License. Voor teksten op de truck ook Alfa Slab One, Anton, Great Vibes, Kaushan Script, Pacifico, Racing Sans One, Rye en UnifrakturCook, onder dezelfde licentie (`public/assets/letters/OFL.txt`)
 - Schilderijen voor de airbrush, vrij van auteursrecht volgens de musea:

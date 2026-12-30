@@ -31,9 +31,9 @@ const TV = 'attribute vec4 q; attribute vec4 ax; attribute float zij; attribute 
 const TVB = weg => `{ ${DRAAI} vec3 kijk = (uCamP - iP.xyz) / iP.w; kijk = vec3(cr * kijk.x - sr * kijk.z, kijk.y, sr * kijk.x + cr * kijk.z) / 1.6 - position; vec3 p = sway(naar(position, ax, zij, kijk) * 1.6, iP.xyz, iP.w, q.z, q.w); p.xz = vec2(cr * p.x + sr * p.z, -sr * p.x + cr * p.z) * (.86 + .3 * fract(iR * 7.31)); transformed = iP.xyz + p * iP.w; vD = length(iP.xyz - uCamP); ${weg ? 'float fk = fract(q.w * 11.7 + iR * 5.3); if (vD > uFa.w || vD < uFa.x || (q.x > .99 && (fk >= smoothstep(uFa.x, uFa.y, vD) || fk < smoothstep(uFa.z, uFa.w, vD)))) transformed = vec3(0., -9e3, 0.);' : ''} } vT = q.xyw; vU2 = uv; vRn = iR;`;
 const IGN = 'float ig(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); }\n';
 /** elke boom net een andere kleur groen, elk takje een beetje lichter of donkerder */
-const TINT = 'vec3 tint(float r, float k) { return mix(vec3(.80, .87, .80), vec3(1.18, 1.07, .98), fract(r * 13.7)) * (.90 + .20 * k); }\n';
+const TINT = 'vec3 tint(float r, float k) { return mix(vec3(.70, .78, .74), vec3(1.06, .98, .88), fract(r * 13.7)) * (.90 + .20 * k); }\n';
 /** licht dat door het blad heen komt is geler dan het blad zelf */
-export const DOOR = 'vec3(1.28, 1.36, .55)';
+export const DOOR = 'vec3(.92, 1.02, .34)';
 /** de scans zijn wat te koel: blad in de zon is op foto's olijfgroen (gemeten aan een bosrand in de zomer) */
 export const GROEN = 'vec3(1.27, 1.03, .78)';
 /** berkenbast: warm wit met fijne liggende streepjes, onderaan de stam ruw en donker, hier en daar een zwarte plek */
@@ -50,7 +50,7 @@ function boomMat(uFa, los) {
       float vb = smoothstep(.8, 3.2, length(vViewPosition)); if (uA2 > .3 && ig(gl_FragCoord.xy) >= vb) discard; // takken vlak voor de camera houden de truck niet uit beeld
       const vec2 W = vec2(2048., 6144.); vec4 l = texture2D(uGc, vU2); vec2 d1 = du * W, d2 = dv * W; al = dek(l.a, d1, d2, .45) * smoothstep(.10, .34, abs(dot(n, V))) * (uA2 > .3 ? 1. : vb); if (al < uA2) discard; // een takje precies van opzij is een streep: weg
       vec3 k = texture2D(uGn, vU2).xyz; k.xy = (k.xy * 2. - 1.) * 1.6; if (dot(cross(b, t), V) < 0.) k.xy = -k.xy; vec3 nl = normalize(t * k.x - b * k.y + n * sqrt(max(.06, 1. - dot(k.xy, k.xy))));
-      float bn = texture2D(uNoise, vU2 * vec2(16., 48.) + vT.z * 3.7).g; c = l.rgb * ${GROEN} * tint(vRn, vT.z) * (.74 + .52 * bn); gZon = mix(.35, 1., k.z); gDoor = c * ${DOOR}; gBl = (viewMatrix * vec4(normalize(nl + nb * .35), 0.)).xyz; gN = normalize(nb * .42 + nl); gRough = mix(.50, .80, clamp(.17 * log2(max(dot(d1, d1), dot(d2, d2)) + 1e-6), 0., 1.)); gSpec = .6; gAO = vT.y * mix(1., k.z, .8); c *= mix(1., .80, uWx.x); }
+      float bn = texture2D(uNoise, vU2 * vec2(16., 48.) + vT.z * 3.7).g; c = l.rgb * ${GROEN} * tint(vRn, vT.z) * (.74 + .52 * bn); gZon = mix(.42, 1., k.z); gDoor = c * ${DOOR}; gBl = (viewMatrix * vec4(normalize(nl + nb * .35), 0.)).xyz; gN = normalize(nb * .42 + nl); gRough = mix(.50, .80, clamp(.17 * log2(max(dot(d1, d1), dot(d2, d2)) + 1e-6), 0., 1.)); gSpec = .6; gAO = (.10 + .90 * vT.y) * mix(1., k.z, .7); c *= mix(1., .80, uWx.x); }
     else {
       float lg = floor(vT.x * 255. + .5); vec2 u = vU2 * 32.; vec4 h = vec4(1.); vec3 k = vec3(.5, .5, .85); if (lg > 6.5) h.rgb = berk(u * .5); else { h = texture(uC, vec3(u, ${SCH}. + lg)); k = texture(uN, vec3(u, ${SCH}. + lg)).xyz; } c = h.rgb; if (lg > 3.5 && lg < 4.5) c *= mix(vec3(.60, .60, .66), vec3(1.22, .90, .66), smoothstep(5., 13., u.y + 5. * texture2D(uNoise, u * .11).r)) * mix(.55, 1.12, smoothstep(.35, .85, h.a)); /* den: onderaan grijze platen, hogerop oranje */ k.xy = k.xy * 2. - 1.; gN = normalize(nb + (t * k.x - b * k.y) * 1.1); gRough = k.z; gAO = vT.y * h.a;
       float mos = smoothstep(.52, .80, texture2D(uNoise, u * .09 + vRn).g) * smoothstep(-.2, .8, nb.z * -.8 + nb.x * -.4 + .3); c = mix(c, c * vec3(.72, .92, .48), mos * .7); c *= mix(1., .55, uWx.x); } // groene aanslag aan de natte kant
