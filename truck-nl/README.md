@@ -6,8 +6,9 @@ Vrachtwagensimulator op de echte Nederlandse wegen. Je begint met een budget, ko
 
 Je hebt [Node.js](https://nodejs.org) 22.12 of nieuwer nodig, en Chrome of Edge. In Safari en Firefox is het spel nog niet getest.
 
+Ga in Terminal naar de map van het spel en voer dit uit:
+
 ```
-cd truck-nl
 npm install
 npm run dev
 ```

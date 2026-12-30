@@ -2,3 +2,5 @@ node_modules
 dist
 tools/cache
 __pycache__
+# notities en plannen van de maker, bewust niet in git
+werkmap/
