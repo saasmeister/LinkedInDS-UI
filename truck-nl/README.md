@@ -116,7 +116,7 @@ De bakwagen, de ambulance, de wagen van Rijkswaterstaat en de bus zijn nog algem
 npm test
 ```
 
-Dit controleert het wegennet, het rijgedrag van de truck, botsingen, de bedrijfsvoering, het pimpen en een hele rit zonder beeld.
+Dit controleert het wegennet, de verkeersborden, het rijgedrag van de truck, botsingen, de bedrijfsvoering, het pimpen en een hele rit zonder beeld.
 
 ## Mappen
 
@@ -131,6 +131,7 @@ Kaart:
 
 - Wegvlakken, parkeervakken, heggen, muren, bermen, water, borden en lantaarnpalen: Basisregistratie Grootschalige Topografie (BGT), via [PDOK](https://www.pdok.nl/)
 - Strepen, pijlen en vangrails van de rijkswegen: Digitaal Topografisch Bestand (DTB) van Rijkswaterstaat
+- Verkeersborden: open data van het [Nationaal Dataportaal Wegverkeer (NDW)](https://docs.ndw.nu/algemeen/data-gebruiksvoorwaarden/), onder CC0 1.0. De borden zijn zelf getekend naar de officiële vormen. De plek klopt op één à twee meter; hoogte en grootte zijn geschat uit het soort weg.
 - Hoogtes: Actueel Hoogtebestand Nederland (AHN4), en op grotere afstand Terrain Tiles (Mapzen, op AWS)
 - Wegennet, straatnamen en maximumsnelheden: © OpenStreetMap-bijdragers, onder de [Open Database License](https://opendatacommons.org/licenses/odbl/)
 - Vorm en hoogte van gebouwen: © [3DBAG](https://docs.3dbag.nl/en/copyright/) by tudelft3d and 3DGI, onder [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). De vormen zijn voor het spel vereenvoudigd en samengevoegd.
