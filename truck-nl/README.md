@@ -43,6 +43,17 @@ Een gamepad of racestuur werkt ook. Alle toetsen staan in het spel onder Kantoor
 
 Je spel wordt vanzelf bewaard in de browser. Onder Instellingen kun je het ook als bestand opslaan en op een andere computer openen.
 
+## Jezelf maken
+
+Bij een nieuw bedrijf maak je na je truck ook je eigen chauffeur. Later pas je hem aan via Kantoor (Tab), Bedrijf, Uiterlijk aanpassen.
+
+- **Gezicht:** meng twee van de 29 gezichten, en stel daarna neus, kaak, kin, mond, oren en meer apart bij.
+- **Huid en ogen:** huidskleur, oogkleur, wenkbrauwen, rimpels, sproeten en lippenstift.
+- **Haar en baard:** 28 kapsels en zeven baarden, in elke kleur en zo grijs als je wilt.
+- **Lichaam en kleding:** lengte, bouw en buik, 26 soorten kleding, en je bedrijfsnaam op de borst of rug.
+
+In de cabine zie je je eigen handen aan het stuur. Ze pakken over in bochten en bedienen de handrem, de richtingaanwijzer en de toeter. Van buiten zie je jezelf achter het stuur zitten.
+
 ## Je truck pimpen
 
 Ga naar Kantoor (Tab), Trucks en kies Pimpen. In de werkplaats kies je een complete stijl of stel je alles zelf samen:
@@ -121,7 +132,7 @@ De bakwagen, de ambulance, de wagen van Rijkswaterstaat en de bus zijn nog algem
 npm test
 ```
 
-Dit controleert het wegennet, de verkeersborden, het rijgedrag van de truck, botsingen, straatspullen, voetgangers en fietsers, de bedrijfsvoering, het pimpen en een hele rit zonder beeld.
+Dit controleert het wegennet, de verkeersborden, het rijgedrag van de truck, botsingen, straatspullen, voetgangers en fietsers, de bedrijfsvoering, het pimpen, je eigen chauffeur en een hele rit zonder beeld.
 
 ## Mappen
 
@@ -151,7 +162,7 @@ Beeld:
 - Welke boomsoort waar staat is geschat. De plek en hoogte van losse bomen komen van de kaart, voor zover ze daarop staan.
 - Luchten, asfalt, straatstenen, stucwerk, hout, leer, bladeren, varens, boomschors, gras, puin en andere materialen: scans en foto's van [ambientCG](https://ambientcg.com/) en [Poly Haven](https://polyhaven.com/), vrij te gebruiken onder [CC0 1.0](https://docs.ambientcg.com/license/)
 - De DAF XF, de auto's, de motoren, de fietsen en het straatmeubilair zijn zelf gemodelleerd en opgemeten uit foto's van de fabrikanten en uit nieuwsfoto's. De foto's zelf zitten niet in het spel.
-- De mensen op straat en hun bewegingen: [Microsoft Rocketbox Avatar Library](https://github.com/microsoft/Microsoft-Rocketbox), © 2020 Microsoft, onder de MIT-licentie (`public/assets/mens/LICENSE.txt`). Voor het spel zijn ze vereenvoudigd en krijgen ze andere kleuren kleding.
+- De mensen op straat en hun bewegingen: [Microsoft Rocketbox Avatar Library](https://github.com/microsoft/Microsoft-Rocketbox), © 2020 Microsoft, onder de MIT-licentie (`public/assets/mens/LICENSE.txt`). Voor het spel zijn ze vereenvoudigd en krijgen ze andere kleuren kleding. Uit dezelfde bibliotheek komen de gezichten, kapsels, baarden en kleren van je eigen chauffeur (`public/assets/ch/LICENSE.txt`). Die zijn uit elkaar gehaald, zodat je ze kunt mengen.
 - Lettertypen: Overpass, Overpass Mono en Michroma, onder de SIL Open Font License. Voor teksten op de truck ook Alfa Slab One, Anton, Great Vibes, Kaushan Script, Pacifico, Racing Sans One, Rye en UnifrakturCook, onder dezelfde licentie (`public/assets/letters/OFL.txt`)
 - Schilderijen voor de airbrush en de affiches, vrij van auteursrecht volgens de musea:
   - Cleveland Museum of Art: [Jean-Léon Gérôme](https://www.clevelandart.org/art/1945.25), [Jacob van Ruisdael](https://www.clevelandart.org/art/1967.19) en [Martin Johnson Heade](https://www.clevelandart.org/art/1970.161)

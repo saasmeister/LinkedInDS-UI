@@ -17,7 +17,7 @@ const LAGEN = { leernerf: 0, leer: 1, kunststof: 2, stof: 3, rubber: 4, weefsel:
   ['STOF', .036, .036, .038, .97, 0, 'weefsel', 26, .55], ['GORDIJN', .285, .255, .220, .97, 0, 'stof', 24, .45], ['RUBBER', .022, .022, .023, .82, 0, 'rubber', 11, .8], ['MAT', .026, .026, .027, .90, 0, 'kunststof', 18, .6], ['INZET', .155, .155, .158, .50, 0, 'kunststof', 20, .3],
   ['KNOP', .024, .024, .025, .48, 0, 'kunststof', 24, .25], ['ICOON', .024, .024, .025, .48, 0, 'kunststof', 24, .25], ['KLOK', .002, .002, .003, .11, 0, '', 0, 0], ['SCHERM', .002, .002, .003, .13, 0, '', 0, 0], ['SPIEGEL', .002, .002, .003, .13, 0, '', 0, 0], ['BEELD', .002, .002, .002, .16, 0, '', 0, 0],
   ['ROOD', .55, .02, .015, .33, 0, '', 0, 0], ['STAAL', .50, .50, .51, .28, 1, '', 0, 0], ['STIK', .40, .33, .25, .85, 0, '', 0, 0], ['BIES', .42, .34, .26, .58, 0, 'leer', 9, .6], ['GORDEL', .028, .028, .029, .84, 0, 'weefsel', 40, .6], ['LAMP', .70, .70, .68, .40, 0, '', 0, 0], ['DONKER', .003, .003, .003, .85, 0, '', 0, 0],
-  ['MATRAS', .30, .275, .245, .97, 0, 'weefsel', 20, .5], ['TAFEL', .225, .175, .135, .58, 0, 'leernerf', 15, .60], ['LAK', .5, .5, .5, .28, 0, '', 0, 0], ['RIBBEL', .245, .200, .165, .60, 0, 'kunststof', 22, .25],
+  ['MATRAS', .30, .275, .245, .97, 0, 'weefsel', 20, .5], ['TAFEL', .215, .156, .112, .58, 0, 'leernerf', 15, .60], ['LAK', .5, .5, .5, .28, 0, '', 0, 0], ['RIBBEL', .240, .176, .128, .60, 0, 'kunststof', 22, .25],
   ['AIRBAG', .66, .645, .60, .94, 0, 'weefsel', 52, .40]];
 const g1 = v => Number(v).toFixed(5), K = Object.fromEntries(S.map((s, i) => [s[0], i]));
 
@@ -29,7 +29,7 @@ uniform vec2 uDe; varying vec3 vK; flat varying float vM; varying vec2 vU; varyi
 const VBC = stuur => /* glsl */`vK = aC.rgb; vM = aC.a * 255.; vU = aU; vO = position; vN0 = objectNormal; vS = aS.rg;
 ${stuur === 2 ? 'vP = (uSM * vec4(position, 1.)).xyz; vN1 = mat3(uSM) * objectNormal; vL = l0; vR = r0.xyz;' : stuur ? 'vP = (uSM * vec4(position, 1.)).xyz; vN1 = mat3(uSM) * objectNormal; vL = l0 * uSt.x + l1 * uSt.y + l2 * uSt.z + l3 * uSt.w; vR = r0.xyz * uSt.x + r1.xyz * uSt.y + r2.xyz * uSt.z + r3.xyz * uSt.w;' : 'vP = position; vN1 = objectNormal; vL = l0; vR = r0.xyz; if (uDe.x > .5) { vec3 d_; transformed = deuk(transformed, uDe.x, uDe.y, d_); }'}`;
 const FHC = stuur => /* glsl */`
-uniform mat4 uKM; uniform highp sampler2DArray uKor; uniform samplerCube uKub; uniform sampler2D uIco, uKlo, uSch, uBee, uMir; uniform vec3 uLak; uniform float uScr, uCab, uSpK; uniform vec4 uGloed, uEi[3], uSf;
+uniform mat4 uKM; uniform highp sampler2DArray uKor; uniform samplerCube uKub; uniform sampler2D uIco, uKlo, uSch, uBee, uMir, uLm; uniform vec3 uLak; uniform float uScr, uCab, uSpK; uniform vec4 uExp; uniform vec4 uGloed, uEi[3], uSf;
 ${stuur ? 'uniform mat4 uSM;' : ''}
 varying vec3 vK; flat varying float vM; varying vec2 vU; varying vec3 vP, vO, vN1, vN0, vR; varying vec4 vL; varying vec2 vS;
 const vec4 MC[${S.length}] = vec4[${S.length}](${S.map(s => `vec4(${s.slice(1, 5).map(g1)})`)});
@@ -48,17 +48,18 @@ if (id == ${K.LAK}) c = uLak; else if (id != ${K.ICOON}) c *= vK * vK;
 if (uEi[0].w > .5) { if (id == ${K.LEER} || id == ${K.PERF} || id == ${K.LEERS} || id == ${K.STOF}) { c = uEi[0].rgb * vK * vK * (id == ${K.LEERS} ? .80 : 1.); ru = min(ru, .56); } else if (id == ${K.STIK} || id == ${K.BIES}) c = uEi[2].rgb; }
 if (uEi[1].w > .5) { if (id == ${K.KAP}) c = uEi[1].rgb * vK * vK * .60; else if (id == ${K.BEIGE}) c = uEi[1].rgb * vK * vK; }
 if (b.w > 0.) { // korrel uit een scan, langs drie assen geplakt zodat er geen naden in zitten
-  vec3 w = N0 * N0; w *= w; w *= w; w /= w.x + w.y + w.z; vec3 p = vO * b.z, dx = dFdx(p), dy = dFdy(p); vec4 g = vec4(0.), t;
-  if (w.x > .03) { t = textureGrad(uKor, vec3(p.zy, b.y), dx.zy, dy.zy) - .5; nd += w.x * vec3(0., t.g, t.r); g += w.x * t; }
-  if (w.y > .03) { t = textureGrad(uKor, vec3(p.xz, b.y), dx.xz, dy.xz) - .5; nd += w.y * vec3(t.r, 0., t.g); g += w.y * t; }
-  if (w.z > .03) { t = textureGrad(uKor, vec3(p.xy, b.y), dx.xy, dy.xy) - .5; nd += w.z * vec3(t.r, t.g, 0.); g += w.z * t; }
+  vec3 w = N0 * N0; w *= w; w *= w; w /= w.x + w.y + w.z; vec3 p = vO * b.z, dx = dFdx(p), dy = dFdy(p); vec4 g = vec4(0.), t; float hp = b.y > 1.5 ? .92 : 0.; /* kunststof en stof: alleen de fijne korrel, anders zie je de scan zich herhalen */
+  if (w.x > .03) { t = textureGrad(uKor, vec3(p.zy, b.y), dx.zy, dy.zy) - mix(vec4(.5), textureLod(uKor, vec3(p.zy, b.y), 4.6), hp); nd += w.x * vec3(0., t.g, t.r); g += w.x * t; }
+  if (w.y > .03) { t = textureGrad(uKor, vec3(p.xz, b.y), dx.xz, dy.xz) - mix(vec4(.5), textureLod(uKor, vec3(p.xz, b.y), 4.6), hp); nd += w.y * vec3(t.r, 0., t.g); g += w.y * t; }
+  if (w.z > .03) { t = textureGrad(uKor, vec3(p.xy, b.y), dx.xy, dy.xy) - mix(vec4(.5), textureLod(uKor, vec3(p.xy, b.y), 4.6), hp); nd += w.z * vec3(t.r, t.g, 0.); g += w.z * t; }
   nd *= b.w; float fijn = smoothstep(.7, 3.5, 512. * max(length(dx), length(dy))) * min(1., b.w); ru = clamp(ru + g.b * .55 * (1. - fijn), .05, 1.); ru = mix(ru, max(ru, .74), fijn); c *= clamp(1. + g.a * .55, .6, 1.5); }
 if (id == ${K.PERF}) { vec2 u = vU / .0034; float fw = max(length(fwidth(u)) * .5, .02); if (fw < .7) { vec3 h = gaatjes(u, fw); float z = smoothstep(.7, .25, fw); c *= 1. - .85 * h.x * z; ru = mix(ru, .95, h.x * z); vec3 tu = normalize(cross(N0, vec3(.0, .2, 1.)) + 1e-4), tv = cross(N0, tu); nd += (tu * h.y + tv * h.z) * .5 * z; } else c *= .80; }
 if (id == ${K.RIBBEL}) { float u = vU.y / .0031, fw = max(length(vec2(dFdx(u), dFdy(u))), .001), z = smoothstep(.75, .22, fw), h = fract(u) - .5, sl = smoothstep(.10, .30, abs(h)) * smoothstep(.5, .40, abs(h)) * sign(h); nd += normalize(vec3(0., .0, 1.) + 1e-4) * sl * -.55 * z; c *= 1. - .34 * smoothstep(.36, .5, abs(h)) * z - .10 * (1. - z); }
 vec3 N2 = normalize(N0 - nd); ${stuur ? 'N2 = normalize(mat3(uSM) * N2);' : ''} float dun; { vec3 u = dFdx(N2), v = dFdy(N2); float k = .5 * (dot(u, u) + dot(v, v)); dun = smoothstep(.03, .5, k); k = min(k, .22); float q = ru * ru; ru = pow(min(1., q * q + k), .25); } mat3 KM = mat3(uKM); gN = normalize(KM * N2);
 if (id == ${K.ICOON}) { vec4 t = texture2D(uIco, vU); vec3 k = t.rgb * vK * vK; c = mix(c, k * .72, t.a); em += k * t.a * (uWx.w * .055 + .004); }
 else if (id == ${K.KLOK}) em += texture2D(uKlo, vU).rgb * uScr; else if (id == ${K.SCHERM}) em += texture2D(uSch, vU).rgb * uScr; else if (id == ${K.BEELD}) em += texture2D(uBee, vU).rgb * uScr;
-else if (id == ${K.SPIEGEL}) em += texture2D(uMir, vec2((vP.x > 0. ? .5 : 0.) + (1. - vU.x) * .5, vU.y)).rgb * uSpK * (1. + .8 * uWx.w) * smoothstep(.0035, .006, abs(vU.y - .42));
+else if (id == ${K.SPIEGEL}) { // een spiegelscherm hoort zo licht te zijn als buiten; het beeld maakt donkere dingen in de cabine lichter (post.js), dus dat rekenen we hier terug
+  vec3 v = texture2D(uMir, vec2((vP.x > 0. ? .5 : 0.) + (1. - vU.x) * .5, vU.y)).rgb * .85 * (1. + .8 * uWx.w) * smoothstep(.0035, .006, abs(vU.y - .42)); float ex = exp2(clamp(uExp.x - texture2D(uLm, vec2(.5)).r, uExp.y, uExp.z)) * uExp.w, V_ = dot(v, vec3(.2126, .7152, .0722)) * ex; em += v / max(1., 1. + uSpK * (1. - V_ / .55)); }
 gRough = ru; gAO = 0.;
 { // licht van buiten via de ramen, met alle kaatsingen binnen
   vec3 op = vec3(0., 1., 0.), vo = -KM[2], re = KM[0], og = omg(uKM[3].xyz), kr = mix(vec3(1.), vec3(.34, .40, .31), min(1., og.x)), la = LAMP * og.y * uLamp * .16;
@@ -92,7 +93,7 @@ const _a = new T.Matrix4(), _b = new T.Matrix4();
 export class Cabine {
   static async maak(scene, base, naam) { return new Cabine(scene, await laad(base, naam)); }
   constructor(scene, d) {
-    this.scene = scene; this.d = d; this.ck = new Schermen(T); const v = x => ({ value: x }); this.u = { uKM: v(new T.Matrix4()), uSM: v(new T.Matrix4()), uSt: v(new T.Vector4(1, 0, 0, 0)), uSpK: v(.3), uKor: v(d.kt), uKub: v(d.ku), uIco: v(d.it), uKlo: v(this.ck.gt), uSch: v(this.ck.nt), uBee: v(this.ck.kt), uLak: v(new T.Color(.02, .09, .22)), uDk: DU.uDk, uDe: v(new T.Vector2()), uGloed: v(new T.Vector4(.05, .085, .14, 0)), uScr: V.uScr, uCab: V.uCab, uMir: V.uMir, uEi: v([new T.Vector4(), new T.Vector4(), new T.Vector4()]), uSf: v(new T.Vector4(.80, .88, 1, 0)) };
+    this.scene = scene; this.d = d; this.ck = new Schermen(T); const v = x => ({ value: x }); this.u = { uKM: v(new T.Matrix4()), uSM: v(new T.Matrix4()), uSt: v(new T.Vector4(1, 0, 0, 0)), uSpK: v(0), uLm: v(null), uExp: v(new T.Vector4(-2.4, -6, 6, 1)), uKor: v(d.kt), uKub: v(d.ku), uIco: v(d.it), uKlo: v(this.ck.gt), uSch: v(this.ck.nt), uBee: v(this.ck.kt), uLak: v(new T.Color(.02, .09, .22)), uDk: DU.uDk, uDe: v(new T.Vector2()), uGloed: v(new T.Vector4(.05, .085, .14, 0)), uScr: V.uScr, uCab: V.uCab, uMir: V.uMir, uEi: v([new T.Vector4(), new T.Vector4(), new T.Vector4()]), uSf: v(new T.Vector4(.80, .88, 1, 0)) };
     const mat = this.mat = s => surface({ key: 'cabine' + ['', 'S', 'B'][+s], randen: 1, u: this.u, vh: VHC(s), v: VBC(s), fh: FHC(s), f: FC(s) }, { side: T.DoubleSide }), mk = (g, m) => { const q = new T.Mesh(g, m); q.matrixAutoUpdate = q.matrixWorldAutoUpdate = false; q.frustumCulled = false; q.castShadow = false; q.receiveShadow = true; scene.add(q); return q; };
     this.cab = mk(d.cabine, mat(false)); this.st = mk(d.stuur, mat(true)); this.st.renderOrder = -2; this.cab.renderOrder = -1; // grove dubbelganger die alleen schaduw geeft, anders schijnt de zon dwars door het dashboard
     const sm = this.sm = new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: T.DoubleSide }); this.sch = d.sch.map(g => { const q = new T.Mesh(g, sm); q.matrixAutoUpdate = q.matrixWorldAutoUpdate = false; q.frustumCulled = false; q.castShadow = true; q.renderOrder = -3; scene.add(q); return q; }); this.plek = new T.Vector3(...d.h.stuur.plek); this.hoek = d.h.stuur.hoek;

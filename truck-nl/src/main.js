@@ -19,6 +19,8 @@ import { Hud } from './hud.js';
 import { Dialogen } from './dialoog.js';
 import { Kantoor } from './kantoor.js';
 import { Werkplaats } from './werkplaats.js';
+import { Maker } from './maker.js';
+import { STAND } from './mensdata.js';
 import { HUISSTIJL } from './stijlen.js';
 import { schoon } from './pimpdata.js';
 import { Menu } from './menu.js';
@@ -61,10 +63,10 @@ class App {
       this.game = new Game({ poi: this.poi, partners, store: opslag }); if (this.game.heeft && this.game.laad_()) this._bij(this.game.s);
       this.demo = new Game({ poi: this.poi, partners, store: geheugen() }); this.demo.nieuw({ bedrijf: 'Truck NL', vest: max(0, this.poi.depots.findIndex(d => d.n === 'Utrecht')), truck: OPEN[0], kleur: KLEUR[0][1], polis: 'basis-wa' });
       const sim = this.sim = new Sim({ G: beeld.G, poi: this.poi, game: this.demo, cams: beeld.cams, traj: beeld.traj, cap: VERKEER[beeld.qn], names: OPLEG }); sim.eigenWeer = false; sim.obst = new Obstakels(beeld.G, sim.pk, () => beeld.w.ch.values()); beeld.koppel(sim);
-      this.inv = this.invoer = new Invoer(this.cv, (a, m) => this.doe(a, m), () => this.vrij()); this.inv.cal = this.inst.cal; this.dlg = new Dialogen(this); this.hud = new Hud(this); this.hud.zie(false); this.kantoor = new Kantoor(this); this.menu = new Menu(this); this.wp = new Werkplaats(this); beeld.rig.pi.S.eigen = id => this.fotoVan(id);
+      this.inv = this.invoer = new Invoer(this.cv, (a, m) => this.doe(a, m), () => this.vrij()); this.inv.cal = this.inst.cal; this.dlg = new Dialogen(this); this.hud = new Hud(this); this.hud.zie(false); this.kantoor = new Kantoor(this); this.menu = new Menu(this); this.wp = new Werkplaats(this); this.maker = new Maker(this); beeld.rig.pi.S.eigen = id => this.fotoVan(id);
       beeld.onTraag = () => { const K = Object.keys(KWAL), n = K.indexOf(beeld.qn); if (this.inst.kwal !== 'auto' || n < 1) return; this.inst.lager = beeld.advies = K[n - 1]; this.instellen('kwal'); this.hud.meld('info', `Beeldkwaliteit op ${KWAL[K[n - 1]].naam.toLowerCase()} gezet, zodat het soepel loopt`); };
       beeld.sky.thunder = d => this.geluid.speel('donder', clamp(1 - d / 6000, .08, 1)); beeld.onWeg = () => { this._veilig(); this._laadscherm().fout('Het beeld is gestopt', 'De videokaart gaf het op. Je spel is bewaard. Laad de pagina opnieuw om verder te rijden.'); };
-      this.instellen(); L.stap(.8, 'Je truck klaarzetten'); await beeld.truck(HUIS); this._demo(); L.stap(.84, 'De A2 opbouwen'); await this._klaarzetten(v => L.stap(.84 + v * .15, 'De A2 opbouwen'), 'halfbewolkt'); L.stap(1, 'Klaar'); this._luister(); this.stand = 'menu'; this.menu.toon(); requestAnimationFrame(this._lus); await slaap(60); L.weg();
+      this.instellen(); L.stap(.8, 'Je truck klaarzetten'); await beeld.truck(HUIS); this._demo(); L.stap(.84, 'De A2 opbouwen'); await this._klaarzetten(v => L.stap(.84 + v * .15, 'De A2 opbouwen'), 'halfbewolkt'); L.stap(1, 'Klaar'); this._luister(); this._wie(this.game.s?.mens); this.stand = 'menu'; this.menu.toon(); requestAnimationFrame(this._lus); await slaap(60); L.weg();
     } catch (e) { console.error(e); L.fout('Het laden is niet gelukt', e.message || 'Onbekende fout'); }
   }
   /** hectometerpaal die oploopt tot 100,0 */
@@ -94,7 +96,8 @@ class App {
   beeldje(dt, ms = 0) {
     const { sim, beeld, inv, geluid, rig = this.beeld.rig } = this; if (this.bezig || document.hidden || beeld.weg) return; const vrij = this.vrij(), in_ = inv.lees(dt); if (this.stilNu !== !vrij) { this.stilNu = !vrij; geluid.stil(!vrij); }
     if (vrij) { const f = this._traag(dt), dg = dt * f; beeld.weerNaar(sim); this._stap(dg, in_); this._bellen(); this._naKlap(dt); if (!this.vrij()) { this._teken(dg); return; } this._kijk(dt); this._teken(dg); if (ms) beeld.meet(ms); this.hud.update(dt, sim, { spring: this._spr(dt), mini: this.inst.mini || rig.cam !== 'cabine' }); geluid.update(dt, sim, { binnen: rig.cam === 'cabine', wind: beeld.sky.w.wind, regen: beeld.sky.w.regen * (1 - beeld.tun), nat: beeld.sky.nat, ut: U.uT.value }); return; }
-    if (this.stand === 'menu' || this.stand === 'nieuw') { if (this.toonkamer) { this._draai(dt); this._teken(dt, 'halfbewolkt', cam => this._opzij(cam)); } else if (this.menu.stap !== 1 || !this.menu.o) { beeld.weerNaar(sim); this._stap(dt, STIL); this._shot(dt); this._teken(dt, 'halfbewolkt'); } if (ms) beeld.meet(ms); return; }
+    if (this.stand === 'menu' || this.stand === 'nieuw') { if (this.maker.el) this._maak(dt); else if (this.toonkamer) { this._draai(dt); this._teken(dt, 'halfbewolkt', cam => this._opzij(cam)); } else if (this.menu.stap !== 1 || !this.menu.o) { beeld.weerNaar(sim); this._stap(dt, STIL); this._shot(dt); this._teken(dt, 'halfbewolkt'); } if (ms) beeld.meet(ms); return; }
+    if (this.stand === 'maker') { if (this.maker.el) this._maak(dt); if (ms) beeld.meet(ms); return; }
     if (this.stand === 'werkplaats') { this.wp.draai(dt); this._teken(dt, 'halfbewolkt', cam => this._opzij(cam)); if (ms) beeld.meet(ms); return; }
     if (this.nodig) this._teken(0); inv.muis();
   }
@@ -131,13 +134,14 @@ class App {
   /** truck laten meenemen en op de vestiging de schade afhandelen */
   async bergen() { const { sim, beeld, game: g } = this; if (this.bezig) return; let r = null; await this.gordijn('De berger brengt je truck naar huis', async () => { r = sim.berging(); const t = g.truck; await beeld.truck(t); beeld.rig.cam = this.inst.cam; beeld.rig.ca = null; Object.assign(beeld.rig.orb, { y: 2.5, p: .16, d: 17 }); beeld.rig.cam = 'achter'; }); this.klapM = null; if (r) this.dlg.berging(r); }
 
-  _teken(dt, weer, kijk) { const o = { weer, kijk }, f = this.foto; if (f) { this.foto = null; o.foto = f; } this.beeld.teken(dt, this.sim, o); this.nodig = false; if (f) f.klaar(); }
+  _maak(dt) { const m = this.maker; m.draai(dt); this._teken(dt, 'halfbewolkt', cam => m.kijk(cam), m.scherp); }
+  _teken(dt, weer, kijk, scherp) { const o = { weer, kijk, scherp }, f = this.foto; if (f) { this.foto = null; o.foto = f; } this.beeld.teken(dt, this.sim, o); this.nodig = false; if (f) f.klaar(); }
   _spr(dt) { if ((this.sprT -= dt) <= 0) { this.sprT = .25; this.spr = this.sim.kanSpringen(); } return this.spr; }
   /** rondkijken met muis, toetsen of de rechterstick */
   _kijk(dt) {
     const { inv, inst } = this, rig = this.beeld.rig, P = this.sim.P, L = rig.look, I = inv.in, [dx, dy, wiel] = inv.muis(), zij = I.has('kijkl') ? 1.15 : I.has('kijkr') ? -1.15 : 0;
     if (rig.cam === 'cabine') { this.kijkY = clamp(this.kijkY - dx * .0034, -2.2, 2.2); this.kijkP = clamp(this.kijkP - dy * .0026, -.75, .6); if (inv.sleep === null && inv.kijkT > 1.8) { const f = exp(-dt * 3); this.kijkY *= f; this.kijkP *= f; } L.ty = zij || this.kijkY - (abs(this.kijkY) < .1 ? P.st * .12 : 0); L.tp = zij ? 0 : this.kijkP; if (wiel) { rig.fov = inst.fov = clamp(inst.fov + wiel * 2, 45, 80); clearTimeout(this.fovT); this.fovT = setTimeout(() => this.instBewaar(), 800); } }
-    else { const o = rig.orb; o.y -= dx * .0052; o.p = clamp(o.p + dy * .0036, .02, 1.3); o.d = clamp(o.d * (1 + wiel * .09), 9, 60); if (P.v > 3 && inv.sleep === null && inv.kijkT > 6) { const q = Math.atan2(Math.sin(o.y), Math.cos(o.y)); o.y = q * exp(-dt * .9); } L.ty = zij; L.tp = 0; }
+    else { const o = rig.orb; o.y -= dx * .0052; o.p = clamp(o.p + dy * .0036, .02, 1.3); o.d = clamp(o.d * (1 + wiel * .09), this.pronk ? 4.5 : 9, 60); if (P.v > 3 && inv.sleep === null && inv.kijkT > 6) { const q = Math.atan2(Math.sin(o.y), Math.cos(o.y)); o.y = q * exp(-dt * .9); } L.ty = zij; L.tp = 0; }
   }
   _shot(dt) { const rig = this.beeld.rig; if ((this.shotT -= dt) <= 0) { this.shotT = 14; const s = SHOTS[this.shot++ % SHOTS.length]; rig.cam = s.cam; rig.ca = rig.lc = null; if (s.d) Object.assign(rig.orb, { y: s.y, p: s.p, d: s.d }); rig.look.ty = rig.look.tp = rig.look.y = rig.look.p = 0; } this.inv.muis(); }
   /** truck in de showroom langzaam laten draaien, of slepen */
@@ -168,7 +172,7 @@ class App {
   /** voert een handeling uit; geeft terug of er iets gebeurde */
   doe(a, menu) {
     const { sim, dlg } = this; if (this.stand === 'laden' || this.bezig) return false; if (a === 'verborgen') { this._veilig(); if (this.vrij()) this.pauze(); return true; }
-    if (menu || !this.vrij()) { if (dlg.open) return a === 'pauze' ? dlg.sluit() : false; if (this.stand === 'kantoor') { if (a === 'pauze' || a === 'kaart' && this.kantoor.tab === 'kaart') { this.kantoorDicht(); return true; } if (a === 'kaart') { this.kantoor.open('kaart'); return true; } return false; } if (this.stand === 'werkplaats') return a === 'pauze' && this.wp.terug(); if (this.stand === 'nieuw' || this.stand === 'menu') return a === 'pauze' && this.menu.terug(); return false; }
+    if (menu || !this.vrij()) { if (dlg.open) return a === 'pauze' ? dlg.sluit() : false; if (this.stand === 'kantoor') { if (a === 'pauze' || a === 'kaart' && this.kantoor.tab === 'kaart') { this.kantoorDicht(); return true; } if (a === 'kaart') { this.kantoor.open('kaart'); return true; } return false; } if (this.stand === 'werkplaats') return a === 'pauze' && this.wp.terug(); if (this.maker.el) return a === 'pauze' && this.maker.terug(); if (this.stand === 'nieuw' || this.stand === 'menu') return a === 'pauze' && this.menu.terug(); return false; }
     if (/^camera\d$/.test(a)) { this.camera(CAMS[+a[6] - 1]); return true; }
     switch (a) {
       case 'actie': this.actie(); break; case 'kantoor': this.kantoorOpen(); break; case 'kaart': this.kantoorOpen('kaart'); break; case 'camera': this.camera(CAMS[(CAMS.indexOf(this.beeld.rig.cam) + 1) % CAMS.length]); break;
@@ -217,20 +221,22 @@ class App {
     const { sim, demo: g, beeld } = this, s = g.s; s.t = 117 * 24 + 19.4; s.rit = null; s.doel = null; s.tacho = { rij: 0, pauze: 0, deel: 0, dag: 0, dienst: s.t }; const t = g.truck; t.fuel = 700; t.vuil = .06; t.pos = null; sim.game = g; Object.assign(sim.opt, { hulp: 2, makkelijk: true, noodrem: true, licht: true, raar: 0 }); sim.start(); const G = beeld.G, P = sim.P; P.attach('curtain', 14000); P.tr.liv = 0;
     const L = G.near(129500, 462000, 1200).filter(q => G.cls[q.e] === 0 && !G.link[q.e] && !q.f).sort((a, b) => a.d - b.d), c = L[0]; if (c) sim._opWeg(c.e, c.s, G.ow[c.e] ? 1 : c.lat > 0 ? 1 : -1, 22); const C = sim.pk.C.map(q => [Math.hypot(q.x - P.x, q.y - P.y), q]).sort((a, b) => b[0] - a[0]); for (const [, q] of C.slice(0, 6)) if (sim.naar(q)) break; sim.T.clear(); sim._ctx(); this.shotT = 0; this.shot = 0;
   }
-  async toonkamerOpen(o) { this.stand = 'nieuw'; await this.gordijn('', async () => { this.toonkamer = true; const { sim, demo: g, beeld } = this, s = g.s, t = g.truck; s.t = 117 * 24 + 18.6; s.vest[0].i = t.vest = o.vest; t.pos = null; t.vuil = 0; Object.assign(t, { k: o.truck, kleur: o.kleur, pimp: null }); sim.game = g; sim.start(); sim.li = 1; await beeld.truck(t); this.toonBinnen(false); sim.T.clear(); }, { weer: 'halfbewolkt' }); }
+  async toonkamerOpen(o) { this.stand = 'nieuw'; await this.gordijn('', async () => { this.toonkamer = true; const { sim, demo: g, beeld } = this, s = g.s, t = g.truck; s.t = 117 * 24 + 18.6; s.vest[0].i = t.vest = o.vest; t.pos = null; t.vuil = 0; Object.assign(t, { k: o.truck, kleur: o.kleur, pimp: null }); sim.game = g; sim.start(); sim.li = 1; await beeld.truck(t); this._wie(o.mens, o.bedrijf); this.toonBinnen(false); sim.T.clear(); }, { weer: 'halfbewolkt' }); }
+  /** je chauffeur in de truck zetten. Lukt dat niet, dan rijd je gewoon door */
+  _wie(mens, naam) { return this.beeld.chauffeur(mens || STAND, naam || 'Truck NL').then(ok => { if (ok && this.stand !== 'werkplaats' && !this.maker.el) this.beeld.rig.ch.zetModus('stoel'); }).catch(e => console.error('chauffeur', e)); }
   async toonkamerDicht() { if (!this.toonkamer) { this.stand = 'menu'; return; } await this.gordijn('', async () => { this.toonkamer = false; await this.beeld.truck(HUIS); this._demo(); }, { weer: 'halfbewolkt' }); if (!this.menu.o) this.stand = 'menu'; }
   toonTruck(o) { const t = this.demo.truck; Object.assign(t, { k: o.truck, kleur: o.kleur }); return this.beeld.truck(t); }
   toonBinnen(aan) { const rig = this.beeld.rig; rig.cam = aan ? 'cabine' : 'achter'; rig.fov = 66; rig.ca = null; this.kijkY = this.kijkP = 0; rig.look.ty = rig.look.tp = rig.look.y = rig.look.p = 0; Object.assign(rig.orb, { y: 2.62, p: .10, d: 14.5 }); }
-  async begin(o) { this.game.nieuw({ ...o, naam: o.naam || 'Chauffeur' }); this.fotoRuim(new Set()); this.kiekWeg(this.game.truck.id); this.menu.o = null; await this._speel(); this._welkom(); }
-  async verder() { await this._speel(); if (this.inst.tips) this._tips(); }
+  async begin(o) { this.game.nieuw({ ...o, naam: o.naam || 'Chauffeur' }); this.fotoRuim(new Set()); this.kiekWeg(this.game.truck.id); if (!o.mens) opslag.removeItem('trucknl.pas'); this.menu.o = null; await this._speel(); this._welkom(); }
+  async verder() { await this._speel(); if (this.inst.tips) this._tips(); if (!this.game.s.mens) this.hud.meld('info', 'Nieuw: maak je eigen chauffeur', { s: 14, ik: 'mens', actie: ['Maken', () => { this.kantoorOpen('bedrijf'); this.makerOpen(); }] }); }
   async _speel(titel = 'Naar je truck') {
-    const g = this.game, s = g.s, t = g.truck, { beeld, sim } = this; this.menu.weg(); await this.gordijn(titel, async () => { this.toonkamer = false; this.stand = 'rijden'; sim.game = g; this.instellen(); beeld.liv.set(0, s.bedrijf); if (this.firma !== s.bedrijf) { this.firma = s.bedrijf; beeld.w.firm(s.bedrijf); } sim.start(); for (const m of sim.uit.splice(0)) this._bericht(m); await beeld.truck(t); const rig = beeld.rig; rig.cam = this.inst.cam; rig.fov = this.inst.fov; Object.assign(rig.orb, ORB); this.kijkY = this.kijkP = 0; sim.T.clear(); }); this.tH = s.t; this.hud.t = 0; this.hud.update(.1, sim, { spring: null, mini: this.inst.mini || beeld.rig.cam !== 'cabine' }); this.hud.zie(true); this.bewaar();
+    const g = this.game, s = g.s, t = g.truck, { beeld, sim } = this; this.menu.weg(); await this.gordijn(titel, async () => { this.toonkamer = false; this.stand = 'rijden'; sim.game = g; this.instellen(); beeld.liv.set(0, s.bedrijf); if (this.firma !== s.bedrijf) { this.firma = s.bedrijf; beeld.w.firm(s.bedrijf); } sim.start(); for (const m of sim.uit.splice(0)) this._bericht(m); await Promise.all([beeld.truck(t), Promise.race([this._wie(s.mens, s.bedrijf), slaap(9000)])]); const rig = beeld.rig; rig.cam = this.inst.cam; rig.fov = this.inst.fov; Object.assign(rig.orb, ORB); this.kijkY = this.kijkP = 0; sim.T.clear(); }); this.tH = s.t; this.hud.t = 0; this.hud.update(.1, sim, { spring: null, mini: this.inst.mini || beeld.rig.cam !== 'cabine' }); this.hud.zie(true); this.bewaar();
   }
   _welkom() {
     const s = this.game.s, d = this.dlg.toon(`Je truck staat klaar in ${this.poi.depots[s.vest[0].i].n}`, [h('p', `${s.bedrijf} is begonnen. Kies in je kantoor een rit: je haalt de lading op bij de klant en brengt hem op tijd weg.`), h('p.dof', `Rustig rijden, op tijd zijn en je houden aan de regels levert het meeste op. Je mag 80 km per uur met een vrachtwagen.`), h('div.dlg-v', knop('Eerst rondkijken', () => { d.dicht(); this._tips(); }, { k: 'stil' }), knop('Rit kiezen', () => { d.dicht(); this.kantoorOpen('ritten'); }, { k: 'groen', focus: true, ik: 'rit' }))], { klas: 'klein' });
   }
   _tips() { this.hud.toonTips([[['W', 'S'], 'Gas geven en remmen. Sta je stil, druk S dan opnieuw in voor achteruit'], [['A', 'D'], 'Sturen'], [[toets('actie')], 'Laden, lossen, tanken en meer'], [[toets('kantoor')], 'Kantoor: ritten, trucks en geld'], [[toets('kaart')], 'Kaart van Nederland'], [[toets('camera')], 'Andere camera. Sleep met de muis om rond te kijken'], [[toets('hulp')], 'Rijhulp: uit, strook houden of automatisch rijden'], [[toets('pauze')], 'Pauze']]); }
-  async naarMenu() { this._veilig(); this.kantoor.sluit(); this.hud.zie(false); this.hud.alarmeer(); this.al = false; this.stand = 'menu'; await this.gordijn('', async () => { await this.beeld.truck(HUIS); this.beeld.liv.set(0, 'Truck NL', { bg: '#0a56a3', fg: '#ffffff', style: 1 }); this._demo(); }, { weer: 'halfbewolkt' }); this.menu.toon(); }
+  async naarMenu() { this._veilig(); this.kantoor.sluit(); this.hud.zie(false); this.hud.alarmeer(); this.al = false; this.stand = 'menu'; this._wie(this.game.s?.mens); await this.gordijn('', async () => { await this.beeld.truck(HUIS); this.beeld.liv.set(0, 'Truck NL', { bg: '#0a56a3', fg: '#ffffff', style: 1 }); this._demo(); }, { weer: 'halfbewolkt' }); this.menu.toon(); }
   wis() { this.sim.game = this.demo; this.game.wis(); this.naarMenu(); }
 
   // ---------- kantoor ----------
@@ -241,10 +247,23 @@ class App {
   /** achtergrond uitzetten zolang er een dialoog open is */
   naDialoog() { const L = this.dlg.L, top = L[L.length - 1]?.wrap; for (const e of this.wortel.children) if (e !== this.gd && e !== this.hud.el) e.inert = !!top && e !== top; if (!top && this.stand === 'rijden' && !this.bezig) { this.tv = 0; this.cv.focus({ preventScroll: true }); } }
 
+  // ---------- jezelf maken ----------
+  /** vanuit het kantoor: je staat naast je eigen truck op je terrein, het echte spel wacht */
+  async makerOpen() {
+    const g = this.game, s = g.s, t = g.truck; if (this.bezig || this.stand !== 'kantoor') return; this._veilig(); this.liVoor = this.sim.li; this.kantoor.sluit(); this.stand = 'maker'; await this.gordijn('Even omkleden', async () => { this.toonkamer = true; const { sim, demo: d, beeld } = this, q = d.truck; d.s.t = 117 * 24 + 17.6; d.s.vest[0].i = q.vest = t.vest ?? s.vest[0].i; q.pos = null; q.vuil = 0; Object.assign(q, { k: t.k, kleur: t.kleur, kt: t.kt, pimp: t.pimp || null }); sim.game = d; sim.start(); sim.li = 1; await Promise.all([beeld.truck(q), beeld.chauffeur(s.mens || STAND, s.bedrijf, 40)]); this.toonBinnen(false); sim.T.clear(); }, { weer: 'halfbewolkt' });
+    this.maker.open({ mens: s.mens || STAND, naam: s.bedrijf, vraag: true, klaar: m => { s.mens = m; this._makerDicht(true); }, terug: () => this._makerDicht(false) });
+  }
+  /** pasfoto van jezelf: voor je kaart in het kantoor */
+  pasfoto(m) {
+    try { m.voorFoto(); for (let i = 0; i < 4; i++) this._maak(.016); const { cv } = this, [mx, my, q] = m.vak(cv), o = document.createElement('canvas'), W = 192, H = 240; o.width = W; o.height = H; const x = o.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(cv, mx - q * W / H / 2, my - q / 2, q * W / H, q, 0, 0, W, H); let u = o.toDataURL('image/webp', .86); if (!u.startsWith('data:image/webp')) u = o.toDataURL('image/jpeg', .86); opslag.setItem('trucknl.pas', u); } catch { /* geen plek of geen beeld: dan zonder foto */ }
+  }
+  pasVan() { return this.game.s?.mens ? opslag.getItem('trucknl.pas') : null; }
+  async _makerDicht(nieuw) { this.sim.li = this.liVoor ?? 0; const { look } = this.beeld.rig; look.y = look.p = look.ty = look.tp = 0; Object.assign(this.demo.truck, { pimp: null, kt: HUIS.kt }); await this._speel('Naar je truck'); if (!nieuw) return; const { rig } = this.beeld; rig.cam = 'achter'; rig.ca = null; const tr = !!this.sim.P.tr; Object.assign(rig.orb, { y: -2.2, p: .05, d: tr ? 4.7 : 6.5, f: tr ? 7.3 : 4.1, h: 2.45 }); this.pronk = true; this.geluid.speel('papier'); this.hud.meld('goed', 'Je zit achter het stuur', { ik: 'mens' }); }
+
   // ---------- werkplaats ----------
   /** truck id aankleden: hij staat op je eigen terrein, het echte spel wacht */
   async werkplaatsOpen(id) {
-    const g = this.game, t = g.s.trucks.find(q => q.id === id); if (!t || this.bezig || this.stand !== 'kantoor') return; this._veilig(); this.liVoor = this.sim.li; this.kantoor.sluit(); this.stand = 'werkplaats'; await this.gordijn('Naar de werkplaats', async () => { this.toonkamer = true; const { sim, demo: d, beeld } = this, q = d.truck; d.s.t = 117 * 24 + 14.2; d.s.vest[0].i = q.vest = t.vest ?? g.s.vest[0].i; q.pos = null; q.vuil = 0; Object.assign(q, { k: t.k, kleur: t.kleur, kt: t.kt, pimp: t.pimp || null }); sim.game = d; sim.start(); sim.li = 1; await beeld.truck(q); this.toonBinnen(false); sim.T.clear(); }, { weer: 'halfbewolkt' }); this.wp.open(t);
+    const g = this.game, t = g.s.trucks.find(q => q.id === id); if (!t || this.bezig || this.stand !== 'kantoor') return; this._veilig(); this.liVoor = this.sim.li; this.kantoor.sluit(); this.stand = 'werkplaats'; this.beeld.rig.ch?.zetModus('weg'); await this.gordijn('Naar de werkplaats', async () => { this.toonkamer = true; const { sim, demo: d, beeld } = this, q = d.truck; d.s.t = 117 * 24 + 14.2; d.s.vest[0].i = q.vest = t.vest ?? g.s.vest[0].i; q.pos = null; q.vuil = 0; Object.assign(q, { k: t.k, kleur: t.kleur, kt: t.kt, pimp: t.pimp || null }); sim.game = d; sim.start(); sim.li = 1; await beeld.truck(q); this.toonBinnen(false); sim.T.clear(); }, { weer: 'halfbewolkt' }); this.wp.open(t);
   }
   /** terug naar het spel; een andere truck dan waar je in rijdt: terug naar het kantoor */
   async werkplaatsDicht(t, schets) {

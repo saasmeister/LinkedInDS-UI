@@ -1,12 +1,13 @@
-// Hoofdmenu als portaal boven de snelweg, en de vier stappen om een bedrijf te beginnen.
+// Hoofdmenu als portaal boven de snelweg, en de vijf stappen om een bedrijf te beginnen.
 import { h, zet, ikoon, knop, getal, tekst } from './dom.js';
 import { Kaart } from './kaart.js';
 import { SPEC, OPEN } from './drive.js';
 import { KLEUR, eur, kma, NEUTRAAL } from './econ.js';
 import { rij, foto, concept, soort, perWeek } from './deel.js';
 import { kleurKiezer } from './dialoog.js';
+import { STAND } from './mensdata.js';
 const { hypot } = Math;
-const START = 60000, STAPPEN = ['Jouw bedrijf', 'Vestiging', 'Truck', 'Verzekering'];
+const START = 60000, STAPPEN = ['Jouw bedrijf', 'Vestiging', 'Truck', 'Jij', 'Verzekering'];
 
 /** vakwerk van een portaal, als herhalend patroon */
 const portaal = () => { const N = 'http://www.w3.org/2000/svg', s = document.createElementNS(N, 'svg'); s.setAttribute('class', 'vakwerk'); s.setAttribute('aria-hidden', 'true'); s.setAttribute('height', '64'); s.setAttribute('width', '100%'); s.innerHTML = '<defs><linearGradient id="buis" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d5dadd"/><stop offset=".45" stop-color="#a9b1b6"/><stop offset="1" stop-color="#6b747a"/></linearGradient><pattern id="vak" width="72" height="64" patternUnits="userSpaceOnUse"><path d="M0 57 36 7 72 57" fill="none" stroke="#7d868c" stroke-width="5"/><path d="M0 57 36 7 72 57" fill="none" stroke="#c3cace" stroke-width="2"/><path d="M36 7V57" stroke="#8c959b" stroke-width="4"/><rect width="72" height="9" fill="url(#buis)"/><rect y="55" width="72" height="9" fill="url(#buis)"/></pattern></defs><rect width="100%" height="64" fill="url(#vak)"/>'; return s; };
@@ -24,16 +25,17 @@ export class Menu {
     a.wortel.append(this.el); this.el.querySelector('[autofocus]')?.focus({ preventScroll: true });
   }
   /** Escape: een stap terug; geeft true als dat kon */
-  terug() { if (!this.o) return false; if (this.stap > 0) this.ga(this.stap - 1); else this.dicht(); return true; }
+  terug() { if (!this.o) return false; if (this.app.maker.el) return this.app.maker.terug(); if (this.stap > 0) this.ga(this.stap - 1); else this.dicht(); return true; }
   /** terug naar het menu; wat al is ingevuld blijft klaarstaan */
   dicht() { this.oud = this.o; this.o = null; this.app.toonkamerDicht(); this.toon(); }
   over() { this.app.dlg.toon('Over dit spel', [h('p', 'De wegen, plaatsen, gebouwen en bedrijven staan op hun echte plek. Hoe ramen, deuren en gevels eruitzien, is geschat uit het soort gebouw en het bouwjaar.'), h('p', 'Kaart: © OpenStreetMap-bijdragers via Overture Maps (Open Database License), BGT, BAG en AHN via PDOK, DTB van Rijkswaterstaat, Terrain Tiles op AWS. Gebouwen: ', h('a', { href: 'https://docs.3dbag.nl/en/copyright/', target: '_blank', rel: 'noopener' }, '© 3DBAG by tudelft3d and 3DGI'), ' (CC BY 4.0), vereenvoudigd voor dit spel. Materialen: ambientCG en Poly Haven (CC0).'), h('p', this.app.partners.tekst_demo), h('p', 'Namen en merken van bedrijven zijn van hun eigenaren. Het spel is fictief en zij zijn er niet bij betrokken.'), h('p.dof', 'Gemaakt met three.js en Blender. Lettertype: Overpass.')]); }
   instellingen() { const a = this.app, i = a.inst, d = a.dlg.toon('Instellingen', []), vul = () => d.vul(h('label.veld', h('span', 'Beeldkwaliteit'), h('select', { onchange: e => { i.kwal = e.target.value; a.instellen('kwal'); } }, [['auto', `Automatisch (${a.kwalNaam(a.beeld.advies)})`], ['laag', 'Laag'], ['middel', 'Middel'], ['hoog', 'Hoog'], ['ultra', 'Ultra']].map(([k, n]) => h('option', { value: k, selected: i.kwal === k }, n)))), h('div.schaks', [['geluid', 'Geluid'], ['stem', 'Gesproken route'], ['makkelijk', 'Makkelijk rijden'], ['noodrem', 'Noodrem'], ['raar', 'Verrassingen op de weg'], ['veeg', 'Bewegingsonscherpte'], ['diep', 'Scherptediepte']].map(([k, n]) => h('label.schak', h('input', { type: 'checkbox', checked: i[k], onchange: e => { i[k] = e.target.checked; a.instellen(k); } }), h('span', h('b', n))))), h('p.dof', 'In je kantoor vind je alle instellingen en toetsen.'), h('div.dlg-v', knop('Gamepad of stuur instellen', () => a.stuurInstellen(), { k: 'stil' }), knop('Klaar', () => d.dicht(), { k: 'blauw' }))); vul(); }
 
   // ---------- nieuw bedrijf ----------
-  nieuw() { const P = this.app.poi.depots; this.o = { naam: '', bedrijf: '', mode: 'vlot', vest: P.findIndex(d => d.n === 'Utrecht'), truck: OPEN[0], kleur: KLEUR[0][1], polis: this.app.game.partners('verzekeraar')[0]?.producten.find(q => q.werking === 'casco')?.id || NEUTRAAL.wa.id, ...this.oud }; this.binnen = false; this.ga(0); }
+  nieuw() { const P = this.app.poi.depots; this.o = { naam: '', bedrijf: '', mode: 'vlot', vest: P.findIndex(d => d.n === 'Utrecht'), truck: OPEN[0], kleur: KLEUR[0][1], mens: null, polis: this.app.game.partners('verzekeraar')[0]?.producten.find(q => q.werking === 'casco')?.id || NEUTRAAL.wa.id, ...this.oud }; this.binnen = false; this.ga(0); }
   async ga(n) {
-    const a = this.app, was = this.stap; if (this.bezig) return; this.bezig = true; try { if (n === 2 && !a.toonkamer) await a.toonkamerOpen(this.o); else if (n < 2 && a.toonkamer) await a.toonkamerDicht(); } finally { this.bezig = false; } void was; if (!this.o) return; this.stap = n; this.weg(); const lijf = h('div.wz-l', { tabindex: -1 }), kop = h('header.wz-k', h('ol.stappen', { 'aria-label': `Stap ${n + 1} van 4` }, STAPPEN.map((t, i) => h('li', { class: i === n ? 'nu' : i < n ? 'klaar' : '', 'aria-current': i === n ? 'step' : null }, h('i', i + 1), h('span', t)))));
+    const a = this.app, was = this.stap; if (this.bezig) return; this.bezig = true; try { if (n === 2 && !a.toonkamer) await a.toonkamerOpen(this.o); else if (n < 2 && a.toonkamer) await a.toonkamerDicht(); } finally { this.bezig = false; } void was; if (!this.o) return; this.stap = n; this.weg(); const lijf = h('div.wz-l', { tabindex: -1 }), stappen = h('ol.stappen', { 'aria-label': `Stap ${n + 1} van ${STAPPEN.length}` }, STAPPEN.map((t, i) => h('li', { class: i === n ? 'nu' : i < n ? 'klaar' : '', 'aria-current': i === n ? 'step' : null }, h('i', i + 1), h('span', t)))), kop = h('header.wz-k', stappen);
+    if (n === 3) { const o = this.o; a.toonBinnen(false); a.maker.open({ mens: o.mens || STAND, naam: o.bedrijf, stappen, verder: 'Verder', klaar: m => { o.mens = m; a.beeld.rig.ch?.zetModus('stoel'); this.ga(4); }, terug: m => { o.mens = m; a.beeld.rig.ch?.zetModus('stoel'); this.ga(2); } }); return; }
     this.el = h('main.wizard', { class: 'w' + n }, h('section.wz', kop, lijf)); a.wortel.append(this.el); this['_s' + n](lijf); (lijf.querySelector('[autofocus]') || lijf).focus({ preventScroll: true });
   }
   _voet(terug, verder, doe, o = {}) { this.vk = knop(verder, doe, { k: 'groen', uit: o.uit, ik: o.ik }); return h('footer.wz-v', knop(terug, () => this.stap ? this.ga(this.stap - 1) : this.dicht(), { k: 'stil' }), this.vk); }
@@ -51,7 +53,7 @@ export class Menu {
     const bin = h('button.knop.stil', { type: 'button', 'aria-pressed': String(this.binnen), onclick: () => { this.binnen = !this.binnen; bin.setAttribute('aria-pressed', String(this.binnen)); tekst(bin, this.binnen ? 'Buiten kijken' : 'Binnen kijken'); a.toonBinnen(this.binnen); } }, this.binnen ? 'Buiten kijken' : 'Binnen kijken');
     zet(el, h('h1', K.length > 1 ? 'Kies je eerste truck' : 'Jouw eerste truck'), K.length > 1 ? lijst : null, det, kleurKiezer(o.kleur, x => { o.kleur = x; a.toonTruck(o); }), h('div.rijtje', bin, h('span.dof', 'Sleep over het beeld om rond te kijken')), geld, this._voet('Terug', 'Verder', () => this.ga(3))); zie();
   }
-  _s3(el) {
+  _s4(el) {
     const a = this.app, o = this.o, g = a.game, p = SPEC[o.truck], B = [...g.prod.values()].filter(q => ['wa', 'beperkt', 'casco'].includes(q.werking)), v = g.partners('verzekeraar')[0], prijs = q => q.premie * (q.werking === 'casco' ? .55 + p.prijs / 130000 * .6 : 1);
     el.append(h('div.t-kop', h('h1', 'Hoe verzeker je hem?'), v?.status === 'demo' ? concept(a) : null), h('p', 'Een WA-verzekering is verplicht. Met casco is ook schade aan je eigen truck gedekt.'), h('div.p-kies', { role: 'radiogroup', 'aria-label': 'Verzekering' }, B.sort((x, y) => prijs(y) - prijs(x)).map(q => { const pt = g.pn.get(q.partner); return h('label', { style: pt ? { '--pb': pt.kleur[0], '--pf': pt.kleur[1] } : {} }, h('input', { type: 'radio', name: 'polis', checked: q.id === o.polis, onchange: () => { o.polis = q.id; } }), h('span.p-merk', { class: pt ? '' : 'kaal' }, pt?.kort || 'Basis'), h('span.p-t', h('b', soort(q)), h('small', q.uitleg)), h('span.p-p', h('b', perWeek(prijs(q))), q.eigenrisico ? h('small', `eigen risico ${eur(q.eigenrisico)}`) : null)); })), this._voet('Terug', 'Begin met rijden', () => { this.oud = null; a.begin(this.o); }, { ik: 'rit' }));
   }
