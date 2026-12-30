@@ -22,7 +22,7 @@ export function lijn(P, n = 14) { const U = [], N = P.length, g = i => P[max(0, 
 function kwast(x, L, b, v = () => 0) { const N = L.length, A = [], B = []; let s = 0; const S = L.map((p, i) => i ? s += hypot(p[0] - L[i - 1][0], p[1] - L[i - 1][1]) : 0); for (let i = 0; i < N; i++) { const p = L[max(0, i - 1)], q = L[min(N - 1, i + 1)], l = hypot(q[0] - p[0], q[1] - p[1]) || 1, nx = -(q[1] - p[1]) / l, ny = (q[0] - p[0]) / l, t = S[i] / (s || 1), w = b(t), o = v(t); A.push([L[i][0] + nx * (o + w), L[i][1] + ny * (o + w)]); B.push([L[i][0] + nx * (o - w), L[i][1] + ny * (o - w)]); } x.beginPath(); A.forEach((p, i) => i ? x.lineTo(...p) : x.moveTo(...p)); for (const p of B.reverse()) x.lineTo(...p); x.closePath(); }
 const verf = (x, L, b, kl, v) => { kwast(x, L, b, v); x.fillStyle = kl; x.fill(); };
 const vlak = (x, P, kl) => { x.beginPath(); P.forEach((p, i) => i ? x.lineTo(...p) : x.moveTo(...p)); x.closePath(); x.fillStyle = kl; x.fill(); };
-const punt = (a, b, m) => t => m * min(1, t / a, (1 - t) / b) ** .75, dun = w => () => w, groei = (a, b) => t => a + (b - a) * t ** 1.4;
+const punt = (a, b, m) => t => m * min(1, t / a, (1 - t) / b) ** .75, dun = w => () => w;
 const rgba = (h, a) => { const n = parseInt(h.slice(1), 16); return `rgba(${n >> 16},${n >> 8 & 255},${n & 255},${a})`; };
 const mengsel = (a, b, t) => { const p = parseInt(a.slice(1), 16), q = parseInt(b.slice(1), 16), m = s => Math.round((p >> s & 255) * (1 - t) + (q >> s & 255) * t); return `#${[16, 8, 0].map(s => m(s).toString(16).padStart(2, '0')).join('')}`; };
 const zaad = n => () => (n = (n * 16807) % 2147483647) / 2147483647;

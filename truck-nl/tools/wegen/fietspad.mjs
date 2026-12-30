@@ -1,0 +1,17 @@
+// Langs welke wegen ligt een fietspad? Uit de officiële wegvlakken (public/map/v). Na elke nieuwe kaart opnieuw draaien:
+//   node tools/wegen/fietspad.mjs        -> public/map/fietspad.bin: een bit per weg
+// Naast zo'n fietspad fietst niemand op de rijbaan (src/traffic.js).
+import fs from 'node:fs'; import zlib from 'node:zlib'; import { Graph, gunzip } from '../../src/graph.js'; import { gebied, lees, K } from '../../src/vlak.js';
+const M = new URL('../../public/map/', import.meta.url), rd = f => fs.readFileSync(new URL(f, M)), ab = b => b.buffer.slice(b.byteOffset, b.byteOffset + b.length), G = new Graph(JSON.parse(rd('graph.json')), await gunzip(rd('graph.bin')), await gunzip(rd('dem.bin')));
+const FIETS = new Set([K.fietsrood, K.fietstegel, K.fietsbeton]), KM = new Map(), N = 1000, uit = new Uint8Array(Math.ceil(G.E / 8)), geb = new Map();
+/** raster van een vierkante kilometer: 1 = fietspad */
+function raster(cx, cy) {
+  const k = cx * 4096 + cy; if (KM.has(k)) return KM.get(k); const r = `${Math.floor(cx / 10)}_${Math.floor((cy - 300) / 10)}`; if (!geb.has(r)) { if (geb.size > 6) geb.delete(geb.keys().next().value); const f = new URL(`v/${r}.bin`, M); geb.set(r, fs.existsSync(f) ? gebied(ab(fs.readFileSync(f))) : null); }
+  const g = geb.get(r), u = g?.vak((cy - 300) % 10 * 10 + cx % 10); let T = null; if (u) { const A = lees(new Uint8Array(zlib.inflateRawSync(u))).A; if (A) { const rij = Array.from({ length: N }, () => []); let q = 0; for (let i = 0; i < A.n; i++) { const l = FIETS.has(A.l[i]), R = FIETS.has(A.r[i]), c = A.c[i], P = [[A.x[A.a[i]], A.y[A.a[i]]]]; let x = P[0][0], y = P[0][1]; for (let j = 0; j < c; j++, q++) P.push([x += A.dx[q], y += A.dy[q]]); P.push([A.x[A.b[i]], A.y[A.b[i]]]); if (l === R) continue; for (let j = 1; j < P.length; j++) { let [x0, y0] = P[j - 1], [x1, y1] = P[j]; x0 /= 50; x1 /= 50; y0 /= 50; y1 /= 50; const op = y1 > y0, na = op ? R : l; const a = Math.min(y0, y1), b = Math.max(y0, y1); for (let v = Math.max(0, Math.ceil(a - .5)); v < Math.min(N, b - .5); v++) rij[v].push([x0 + (x1 - x0) * (v + .5 - y0) / (y1 - y0), na]); } }
+    T = new Uint8Array(N * N); for (let v = 0; v < N; v++) { const L = rij[v].sort((a, b) => a[0] - b[0]); for (let j = 0; j < L.length; j++) if (L[j][1]) { const t = j + 1 < L.length ? L[j + 1][0] : N; for (let s = Math.max(0, Math.round(L[j][0])); s < Math.min(N, Math.round(t)); s++) { T[v * N + s] = 1; } } } } }
+  if (KM.size > 60) KM.delete(KM.keys().next().value); KM.set(k, T); return T;
+}
+const op = (x, y) => { const cx = Math.floor(x / 1000), cy = Math.floor(y / 1000), T = raster(cx, cy); return T ? T[Math.floor(y - cy * 1000) * N + Math.floor(x - cx * 1000)] : 0; };
+const V = []; for (let e = 0; e < G.E; e++) if (G.cls[e] > 1 && !G.link[e]) { const g = G.pos(e, G.len[e] / 2, 0, {}); V.push([Math.floor(g.x / 2000), Math.floor(g.y / 2000), e]); } V.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+let n = 0, km = 0, tot = 0; for (const [, , e] of V) { const L = G.len[e], m = Math.max(3, Math.min(12, Math.round(L / 30))); let h = 0; for (let i = 0; i < m; i++) { const g = G.pos(e, L * (i + .5) / m, 0, {}); let ok = 0; for (let d = 2; d < 15 && !ok; d++) for (const k of [d, -d]) if (op(g.x + g.ty * k, g.y - g.tx * k)) { ok = 1; break; } h += ok; } if (G.cls[e] === 3) tot += L; if (h / m < .5) continue; uit[e >> 3] |= 1 << (e & 7); n++; if (G.cls[e] === 3) km += L; }
+fs.writeFileSync(new URL('fietspad.bin', M), uit); console.log({ wegen: n, van: V.length, kmLokaal: Math.round(km / 1000), vanLokaal: Math.round(tot / 1000) });

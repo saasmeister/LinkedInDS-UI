@@ -63,7 +63,7 @@ export function poiParts({ S, P, B, p, t, y: y0, lod, signs, park, lamps, hash, 
 
 // ---------- servicepunten: truckwas, bandencentrum, merkdealer, verzekeraar ----------
 function service({ box, cyl, slab, sign, lamp, q3, P, Y, S, B, H, C, p, t, lod, park, hash, seed, WH, DK, ST, YE, gebouw, kantoor, flank }) {
-  const GL = [58, 82, 96], GY = [150, 154, 156], f = H + 6, totem = n => { const tu = -B.L / 2 + 1; box(tu, H - .5, -.2, .4, 2.6, 7.2, C, 16); sign(tu - .24, H - .5, 1.4, 2.4, 5.2, n, { da: 0, tot: 1 }); sign(tu + .24, H - .5, 1.4, 2.4, 5.2, n, { da: Math.PI, tot: 1 }); };
+  const f = H + 6, totem = n => { const tu = -B.L / 2 + 1; box(tu, H - .5, -.2, .4, 2.6, 7.2, C, 16); sign(tu - .24, H - .5, 1.4, 2.4, 5.2, n, { da: 0, tot: 1 }); sign(tu + .24, H - .5, 1.4, 2.4, 5.2, n, { da: Math.PI, tot: 1 }); };
   const W2 = [236, 236, 232]; slab(-B.L / 2, B.L / 2, -H + .1, -H + .24, 0, W2, 0); const auto = (i, j, bus) => bus && BUSJES.length ? kies(hash(seed, i, j + 20), 0, BUSJES) : bus ? 'van' : kies(hash(seed, i, j + 20)), truck = (u, v, m, c, a = Math.PI / 2) => { const [x, z] = P(u, v); park.push({ x, y: Y(u) - .02, z, a: B.a + a, m, c }); };
   const flags = (n, u0, v, tx) => { for (let i = 0; i < n; i++) { const u = u0 + i * 2.6; cyl(u, v, -.2, .065, .038, 9.6, 8, WH, 16); box(u + .56, v, 9.12, 1.16, .03, .03, WH, 16, true); sign(u + .60, v, 5.75, 1.05, 3.35, tx, { golf: 1 + i }); } };
   if (t === 'w') { // doorrijwasstraat: rij erin, stop, borstels draaien

@@ -59,7 +59,7 @@ export function kuilen(G) {
 export class Hoogte {
   /** wegen binnen dit gebied; maai(x, y) = maaiveld; erven = terreinen (zie bayOf in poi.js) */
   constructor(G, x0, y0, x1, y1, maai, erven = []) {
-    this.erf = erven; this.maai = maai; this.C = 20; this.G = G; this.x0 = x0; this.y0 = y0; this.x1 = x1; this.y1 = y1; this.w = Math.ceil((x1 - x0) / this.C) + 1; this.h = Math.ceil((y1 - y0) / this.C) + 1; this.c = new Array(this.w * this.h); const B = this.B = [], P = kuilen(G), S = {}; this.ov = 99; this.zr = 0; this.f = 0;
+    this.erf = erven; this.maai = maai; this.C = 20; this.G = G; this.x0 = x0; this.y0 = y0; this.x1 = x1; this.y1 = y1; this.w = Math.ceil((x1 - x0) / this.C) + 1; this.h = Math.ceil((y1 - y0) / this.C) + 1; this.c = new Array(this.w * this.h); const B = this.B = [], P = kuilen(G); this.ov = 99; this.zr = 0; this.f = 0;
     for (const e of G.edgesIn(x0 - 30, y0 - 30, x1 + 30, y1 + 30)) {
       const L = G.line(e), kuil = P.get(e); let A = {}, C = {}; G.section(e, L.s[0], A); for (let i = 0; i < L.n - 1; i++) {
         G.section(e, L.s[i + 1], C); const a = A, c = C; A = c; C = a;

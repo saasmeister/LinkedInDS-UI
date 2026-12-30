@@ -1,7 +1,7 @@
 // Regen als losse druppels in de lucht, opspattend water op de weg en nevel achter de wielen.
 import * as T from 'three';
 import { U } from './materials.js';
-const { cos, sin, max, min, abs, hypot, floor } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const { hypot, floor } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const ALPHA = m => { m.transparent = true; m.depthWrite = false; m.blending = T.CustomBlending; m.blendSrc = T.OneFactor; m.blendDst = T.OneMinusSrcAlphaFactor; m.blendSrcAlpha = T.ZeroFactor; m.blendDstAlpha = T.OneFactor; return m; };
 export class Rain {
   constructor(scene, q = {}) {

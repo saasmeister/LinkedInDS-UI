@@ -93,7 +93,7 @@ class App {
   vrij() { return this.stand === 'rijden' && !this.dlg?.open && !this.bezig; }
   beeldje(dt, ms = 0) {
     const { sim, beeld, inv, geluid, rig = this.beeld.rig } = this; if (this.bezig || document.hidden || beeld.weg) return; const vrij = this.vrij(), in_ = inv.lees(dt); if (this.stilNu !== !vrij) { this.stilNu = !vrij; geluid.stil(!vrij); }
-    if (vrij) { const f = this._traag(dt), dg = dt * f; beeld.weerNaar(sim); this._stap(dg, in_); this._naKlap(dt); if (!this.vrij()) { this._teken(dg); return; } this._kijk(dt); this._teken(dg); if (ms) beeld.meet(ms); this.hud.update(dt, sim, { spring: this._spr(dt), mini: this.inst.mini || rig.cam !== 'cabine' }); geluid.update(dt, sim, { binnen: rig.cam === 'cabine', wind: beeld.sky.w.wind, regen: beeld.sky.w.regen * (1 - beeld.tun), nat: beeld.sky.nat, ut: U.uT.value }); return; }
+    if (vrij) { const f = this._traag(dt), dg = dt * f; beeld.weerNaar(sim); this._stap(dg, in_); this._bellen(); this._naKlap(dt); if (!this.vrij()) { this._teken(dg); return; } this._kijk(dt); this._teken(dg); if (ms) beeld.meet(ms); this.hud.update(dt, sim, { spring: this._spr(dt), mini: this.inst.mini || rig.cam !== 'cabine' }); geluid.update(dt, sim, { binnen: rig.cam === 'cabine', wind: beeld.sky.w.wind, regen: beeld.sky.w.regen * (1 - beeld.tun), nat: beeld.sky.nat, ut: U.uT.value }); return; }
     if (this.stand === 'menu' || this.stand === 'nieuw') { if (this.toonkamer) { this._draai(dt); this._teken(dt, 'halfbewolkt', cam => this._opzij(cam)); } else if (this.menu.stap !== 1 || !this.menu.o) { beeld.weerNaar(sim); this._stap(dt, STIL); this._shot(dt); this._teken(dt, 'halfbewolkt'); } if (ms) beeld.meet(ms); return; }
     if (this.stand === 'werkplaats') { this.wp.draai(dt); this._teken(dt, 'halfbewolkt', cam => this._opzij(cam)); if (ms) beeld.meet(ms); return; }
     if (this.nodig) this._teken(0); inv.muis();
@@ -117,6 +117,8 @@ class App {
   _traag(dt) { const K = this.inslag; if (!K) return 1; K.t += dt; const t = K.t; if (t > 5.4) { this._inslagUit(); return 1; } const u = clamp((t - 2.1) / 1.5, 0, 1); return .15 + .85 * u * u * (3 - 2 * u); }
   _inslagUit() { const K = this.inslag; if (!K) return; this.inslag = null; const rig = this.beeld.rig; if (rig.cam === 'klap') { rig.cam = K.cam; rig.ca = rig.lc = null; } if (this.stand === 'rijden') this.hud.zie(true); }
   /** de airbag gaat af bij een flinke klap van voren */
+  /** een fietser belt als je hem de pas afsnijdt */
+  _bellen() { const { V, P } = this.sim; for (const q of V.ge) { const d = Math.hypot(q.x - P.x, q.y - P.y); if (d < 45) this.geluid.speel('bel', Math.exp(-d / 14) * (this.beeld.rig.cam === 'cabine' ? .6 : 1)); } V.ge.length = 0; }
   _airbag(m) { const P = this.sim.P, t = this.game.truck; if (t.bag || m.v < 7 || m.wat === 'rail' || (m.x - P.x) * Math.cos(P.a) + (m.y - P.y) * Math.sin(P.a) < 3.2) return; t.bag = 1; this.beeld.rig.airbag(true, true); this.geluid.speel('airbag'); }
   /** schade pas laten zien als alles stilstaat */
   _naKlap(dt) {
@@ -172,7 +174,7 @@ class App {
       case 'actie': this.actie(); break; case 'kantoor': this.kantoorOpen(); break; case 'kaart': this.kantoorOpen('kaart'); break; case 'camera': this.camera(CAMS[(CAMS.indexOf(this.beeld.rig.cam) + 1) % CAMS.length]); break;
       case 'ril': sim.richting(1); break; case 'rir': sim.richting(2); break; case 'alarm': sim.richting(3); break; case 'lampen': sim.lamp(); this.hud.meld('info', ['Lampen uit', 'Dagrijlicht', 'Dimlicht', 'Groot licht'][sim.li], { s: 2 }); break; case 'toeter': sim.toeter(); break;
       case 'cruise': sim.cruise(0); break; case 'plus': sim.cruise(1); break; case 'min': sim.cruise(-1); break; case 'retm': sim.retarder(-1); break; case 'retp': sim.retarder(1); break; case 'motor': sim.motor(); break; case 'handrem': sim.handrem(); break; case 'achteruit': sim.achteruit(); break;
-      case 'spring': this.spring(); break; case 'hulp': this.inst.hulp = (this.inst.hulp + 1) % 3; this.instellen('hulp'); this.hud.meld('info', `Rijhulp: ${HULP[this.inst.hulp]}`, { ik: 'regel' }); break; case 'pauze': this.pauze(); break; default: return false;
+      case 'spring': this.spring(); break; case 'hulp': this.inst.hulp = (this.inst.hulp + 1) % 3; this.instellen('hulp'); this.hud.meld('info', `Rijhulp: ${HULP[this.inst.hulp]}${this.inst.hulp > 1 && !this.sim.rt ? '. Kies eerst een rit of bestemming' : ''}`, { ik: 'regel' }); break; case 'pauze': this.pauze(); break; default: return false;
     } return true;
   }
   /** je nieuwe truck van buiten bekijken; zodra je wegrijdt weer de gewone camera */

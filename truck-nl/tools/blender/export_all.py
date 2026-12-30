@@ -38,7 +38,8 @@ def deel(what, k, d):
         if d == '1': lod(ob, .11, .07)
         return merge(bake(ob, maxd=1.))
     if what == 'autos':   # 2 = dichtbij, 1 = op enige afstand, 0 = ver weg: elk niveau opnieuw opgebouwd, zodat naden en lampen op hun plek blijven
-        from huid import Q; import autos; Q.fijn = int(d); ob = autos.ALL[k](); spin(ob); return merge(bake(ob, maxd=.8))
+        from huid import Q; import autos; Q.fijn = int(d); ob = autos.ALL[k](); spin(ob); A = bake([o for o in ob if o.name != 'extra'], maxd=.8); los = [o for o in ob if o.name == 'extra']   # losse spullen van een fiets geven geen schaduw op de fiets
+        return merge(A + (bake(los, .8, erbij=np.concatenate([q['v'][q['i'], :3] for q in A])) if los else []))
     if what == 'pimp':   # accessoires voor de eigen truck: buitenkant met schaduw van de truck zelf, lampen en binnenkant los
         from huid import Q; import pimp; from trekker import trekker; Q.fijn = 2; g = pimp.maten()
         if d == 'lampen': return [q for f in pimp.LAMPEN.values() for q in bake([f()], .5, None)]

@@ -14,11 +14,13 @@ export const WAGENS = {
   r1250gs: { naam: 'BMW R 1250 GS', f: 1.09, b: 1.17, w: .97, a: 4.1, kg: 345, H: 1.86, n: 25, sn: 1.2, moto: 1 },
   z900: { naam: 'Kawasaki Z900', f: 1.03, b: 1.09, w: .88, a: 5, kg: 295, H: 1.62, n: 6, sn: 1, moto: 1 },
   pol_r1250rt: { naam: 'BMW R 1250 RT politie', f: 1.04, b: 1.22, w: .98, a: 4.4, kg: 415, H: 1.78, pol: 1, moto: 1 },
+  // fietsen: hoe je erop zit staat in fietsen.js, de berijder komt uit mensen.js
+  ...Object.fromEntries(Object.entries({ fopa: ['opafiets', .93, 19], foma: ['omafiets', .93, 19], fstad: ['stadsfiets', .94, 18], febike: ['elektrische fiets', .94, 25], fsport: ['fiets', .91, 16], fbak: ['bakfiets', 1.23, 48], ffat: ['fatbike', .84, 34] }).map(([k, [naam, f, kg]]) => [k, { naam, f, b: f, w: .62, a: .9, kg, H: 1.1, fiets: 1 }])),
 };
 const groep = f => Object.keys(WAGENS).filter(k => f(WAGENS[k]));
 /** gewone auto's, bestelbussen, motoren, politieauto's en politiemotoren */
 export const BURGER = groep(w => w.n && !w.bus && !w.moto), BUSJES = groep(w => w.n && w.bus), MOTOREN = groep(w => w.n && w.moto), POLITIE = groep(w => w.pol && !w.moto), POLMOTOR = groep(w => w.pol && w.moto);
-export const isPol = k => k === 'politie' || !!WAGENS[k]?.pol, isBus = k => k === 'van' || k === 'bigvan' || !!WAGENS[k]?.bus, isMoto = k => k === 'moto' || !!WAGENS[k]?.moto;
+export const isPol = k => k === 'politie' || !!WAGENS[k]?.pol, isBus = k => k === 'van' || k === 'bigvan' || !!WAGENS[k]?.bus, isMoto = k => k === 'moto' || !!WAGENS[k]?.moto, isFiets = k => k === 'fiets' || !!WAGENS[k]?.fiets;
 /** r = 0..1; snel = op de snelweg */
 export function kies(r, snel = 0, L = BURGER) { const g = k => WAGENS[k].n ** .75 * (snel ? WAGENS[k].sn || 1 : 1); let t = 0; for (const k of L) t += g(k); let q = r * t; for (const k of L) if ((q -= g(k)) <= 0) return k; return L[L.length - 1]; }
 // Kleuren met hun aandeel: personenauto's vanaf 2017 volgens de RDW (grijs 33%, zwart 25%, wit 18%, blauw 12%, rood 5%, groen 3%); bestelbussen zijn vooral wit

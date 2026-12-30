@@ -1,6 +1,6 @@
 // Bruggen, viaducten, tunnels, vangrails, geluidsschermen, stoepranden en hekken van één vak.
 import { K, VELD } from './grond.js';
-const { floor, ceil, min, max, abs, hypot, round, atan2, cos, sin, PI } = Math, KM = 1000;
+const { ceil, min, max, abs, hypot, round, atan2 } = Math;
 const BETON = [146, 142, 134], BETON2 = [124, 121, 115], STAAL = [176, 181, 184], DONKER = [60, 63, 66];
 export const HOOG = 5.4;   // vrije hoogte in een tunnel
 
@@ -72,7 +72,7 @@ export class Kunstwerk {
 
   // ---------- alles wat als lijn op de officiële kaart staat ----------
   lijnen() {
-    const L = this.g?.v?.L, { S, c } = this; if (!L) return; let k = 0, m = 0; const H = this.g.H;
+    const L = this.g?.v?.L, { c } = this; if (!L) return; let k = 0, m = 0; const H = this.g.H;
     for (let i = 0; i < L.n; i++) {
       const t = L.k[i], n = L.c[i], P = [], DD = []; for (let j = 0; j < n; j++, k++) { const x = min(999.98, max(.02, L.x[k] / 50)), y = min(999.98, max(.02, L.y[k] / 50)); let z = t < 10 ? L.z[m++] / 10 : null, g; if (z !== null) { const h = H.bij(c.X0 + x, c.Y0 + y, z - .7, 1.6); g = H.f ? h : this.g.z(x, y); if (abs(g - z) > (t === 7 ? 12 : 2.5) && H.f) g = this.g.z(x, y); if (abs(g + (t === 7 ? 4 : .7) - z) > (t === 7 ? 8 : 2.5)) { DD.push(P.splice(0)); continue; } } else g = this.g.z(x, y); P.push([x, y, g, z]); }
       // een hek of rail op een viaduct dat niet in het wegennet zit, heeft hier geen brug om op te staan: weglaten

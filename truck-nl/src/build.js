@@ -1,12 +1,12 @@
 // Bouwt één vierkante kilometer Nederland uit de kaartdata. Draait in een worker.
 // Lokale coördinaten: x = oost (0..1000), y = hoogte (NAP), z = -noord (-1000..0).
-import { ShapeUtils, Vector2 } from 'three';
+import { inVakken } from './vakken.js';
 import { gunzip } from './graph.js';
 import { poiParts, bayOf, SERV } from './poi.js';
 import { drawSigns } from './signs.js';
 import { Grond, K } from './grond.js';
 import { gebied, losUit, lees, VELD } from './vlak.js';
-import { Wegdek, leesVerf } from './wegdek.js';
+import { Wegdek } from './wegdek.js';
 import { Kunstwerk } from './kunstwerk.js';
 import { boomsoort } from './bomen.js';
 import { huizen, leesHuizen, bouwHuizen, doosPand } from './huis.js';
@@ -51,7 +51,7 @@ export class Solid {
   }
   out() { return this.k ? { pos: new Float32Array(this.p), nor: new Int8Array(this.n), col: new Uint8Array(this.c), m: new Uint8Array(this.m), idx: this.k > 65535 ? new Uint32Array(this.i) : new Uint16Array(this.i) } : null; }
 }
-const CON = [168, 165, 158], CON2 = [140, 138, 133], STEEL = [170, 176, 180], DARK = [60, 63, 66], WHITE = [235, 236, 236], BLUE = [0, 63, 135], ROOF = [95, 97, 100];
+const CON = [168, 165, 158], STEEL = [170, 176, 180], DARK = [60, 63, 66], WHITE = [235, 236, 236];
 
 // ---------- regio's uitpakken ----------
 export function decodeRegion(u8, rx, ry) {
@@ -110,7 +110,7 @@ export class Builder {
     const wd = c.wd = new Wegdek(G, c, lod ? null : g); wd.maak(e => this.lit(e)); for (const E of c.edges) if (E.seg.length) kw.weg(E); if (!lod) { kw.lijnen(); kw.schermen(); c.out.glas = kw.glas.out(); } if (kw.hagen.length) { const h = bouwHagen(kw.hagen); c.out.haag = h.kern; c.out.haagblad = h.blad; }
     for (const q of g.auto || []) { const X = Math.cos(q.a) * 1.3, Y = Math.sin(q.a) * 1.3, v = g.z(q.x + X, q.y + Y), h = g.z(q.x - X, q.y - Y); c.out.park.push({ m: q.m, x: q.x, y: (v + h) / 2, z: -q.y, a: q.a, p: Math.atan2(v - h, 2.6), c: q.c, dicht: 1 }); } this.lines(c); this.points(c); if (!lod) this.furniture(c); c.hallen = []; for (const [p, t] of c.near) this.site(c, p, t); this.buildings(c); if (c.erf) c.out.erf = new Float32Array(c.erf); if (c.La.length) c.out.lamps = new Float32Array(c.La); if (c.pl.length) c.out.palen = new Float32Array(c.pl); this.plants(c);
     if (!lod) { c.out.rails = new Float32Array(kw.rails); const { X, Y, v: V, t: N, S, Z } = g.V; c.out.vloer = { X, Y, v: V, t: N, S, Z }; }
-    c.out.solid = c.S.out(); const T = c.tr; for (const q of [...c.out.gevel || [], ...c.out.gevelklein || [], ...c.out.haagblad || []]) for (const a of Object.values(q)) if (a.buffer) T.push(a.buffer); for (const k of ['vlak', 'land', 'meer', 'road', 'streep', 'solid', 'glas', 'haag', 'water', 'vloer']) if (c.out[k]) for (const a of Object.values(c.out[k])) if (a?.buffer) T.push(a.buffer); for (const k of ['muren', 'trees', 'treeCells', 'wires', 'turbines', 'lamps', 'rails', 'palen']) if (c.out[k]?.buffer) T.push(c.out[k].buffer);
+    c.out.solid = c.S.out(); if (c.out.solid) c.out.palen2 = inVakken(c.out.solid, c.out.palen); const T = c.tr; for (const q of [...c.out.gevel || [], ...c.out.gevelklein || [], ...c.out.haagblad || []]) for (const a of Object.values(q)) if (a.buffer) T.push(a.buffer); for (const k of ['vlak', 'land', 'meer', 'road', 'streep', 'solid', 'glas', 'haag', 'water', 'vloer']) if (c.out[k]) for (const a of Object.values(c.out[k])) if (a?.buffer) T.push(a.buffer); for (const k of ['muren', 'trees', 'treeCells', 'wires', 'turbines', 'lamps', 'rails', 'palen', 'palen2']) if (c.out[k]?.buffer) T.push(c.out[k].buffer);
     if (c.out.signs.length) { const s = drawSigns(c.out.signs, this.canvas, lod, this.firm); c.out.sign = s; T.push(s.img, s.pos.buffer, s.uv.buffer, s.nor.buffer, s.idx.buffer, s.bij.buffer); } const bv = c.bv?.out(); if (bv) { c.out.bord = bv; for (const a of Object.values(bv)) T.push(a.buffer); } delete c.out.signs; delete c.out.tr; return [c.out, T];
   }
   L(c, x, y) { return [x - c.X0, c.Y0 - y]; }   // RD -> lokaal x,z
@@ -210,7 +210,7 @@ export class Builder {
   }
   // ---------- spoor en hoogspanning ----------
   lines(c) {
-    const R = c.R, S = c.S, W = []; if (!R) return; const l = R.lines; c.rows = [];
+    const R = c.R, W = []; if (!R) return; const l = R.lines; c.rows = [];
     for (const i of R.cL[c.ci]) { const t = R.lt[i], a = l.st[i], b = l.st[i + 1];
       if (t === 41) { for (let j = a; j + 1 < b; j++) { const p = [l.X[j] + R.x0, l.Y[j] + R.y0], q = [l.X[j + 1] + R.x0, l.Y[j + 1] + R.y0], mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2; if (mx < c.X0 || mx >= c.X0 + KM || my < c.Y0 || my >= c.Y0 + KM) continue; const L = Math.hypot(q[0] - p[0], q[1] - p[1]); if (L < 60 || L > 700) continue; const h = clamp(R.lw[i] || 40, 24, 60), rx = (q[1] - p[1]) / L, ry = -(q[0] - p[0]) / L, g0 = c.h(...p), g1 = c.h(...q), N = c.lod ? 5 : 10; for (const [o, y] of [[-7.5, .62], [7.5, .62], [-5.6, .8], [5.6, .8], [-9, .62], [9, .62], [0, 1]]) { let u = null; for (let k = 0; k <= N; k++) { const f = k / N, [x, z] = this.L(c, p[0] + (q[0] - p[0]) * f + rx * o, p[1] + (q[1] - p[1]) * f + ry * o), yy = g0 + (g1 - g0) * f + h * y - (y < 1 ? L * L / 26000 : L * L / 40000) * 4 * f * (1 - f); if (u) W.push(...u, x, yy, z); u = [x, yy, z]; } } } continue; }
       if (t === 30) { c.rows.push([a, b]); continue; }
@@ -261,7 +261,7 @@ export class Builder {
       const cls = G.cls[w.e], lim = G.lim[w.e], h = cls === 0 ? 12.5 : lim >= 70 ? 10 : lim >= 50 ? 8 : 6, a0 = Math.atan2(w.ty, w.tx), u = q.N.find(b => b.e !== w.e && b.d < 7 && b.d > 0 && ((b.lat > 0) !== (w.lat > 0)) === (b.tx * w.tx + b.ty * w.ty > 0)); pole(q.lx, q.z, -q.ly, h, w.lat > 0 ? a0 + Math.PI : a0, cls === 0 ? 2.4 : lim >= 50 ? 1.6 : .8, STEEL, cls <= 1 && u && w.d > .3, bord); }
     const lampen = (x, y) => { const i = Math.floor((x - c.X0) / 50), j = Math.floor((y - c.Y0) / 50); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) if (vak.has((i + a) * 32 + j + b)) return true; return false; };
     for (const E of c.edges) {
-      const { e, A, lit, style, t0, t1, len } = E, cls = G.cls[e], ow = G.ow[e], link = G.link[e], mw = cls === 0 && !link, dtb = c.wd.D?.size && !E.eigen?.length;
+      const { e, lit, style, t0, t1, len } = E, cls = G.cls[e], ow = G.ow[e], link = G.link[e], mw = cls === 0 && !link, dtb = c.wd.D?.size && !E.eigen?.length;
       if (lit && !dtb) { const st = mw ? 55 : 36, H = mw ? 11.5 : style === 4 ? 7.2 : 9; for (let s = st / 2; s < len; s += st) { if (s < t0 || s > len - t1) continue; const p = at(e, s, 0); if (!p.in || p.f === 2 || lampen(p.x, p.y)) continue; G.section(e, s, p); const sd = mw || link ? 1 : (Math.round(s / st) & 1 ? 1 : -1); if (kw.buur(e, p, sd)) continue; const lat = sd > 0 ? p.hi + (style === 4 ? 2.25 : 1.1) : p.lo - (style === 4 ? 2.25 : 1.1), q = at(e, s, lat); pole(q.lx, p.f ? p.z : c.h(q.x, q.y), q.lz, H, p.a + (sd > 0 ? Math.PI : 0), style === 4 ? 1.6 : 2.4); } }
       const rd = (d) => { if (ow && d < 0) return; const s0 = d > 0 ? 0 : len, side = d; const spot = (k, off = 1.2) => { const s = s0 + d * k; if (s < 1 || s > len - 1) return null; const p = at(e, s, 0); if (!p.in || p.f) return null; G.section(e, s, p); if (kw.buur(e, p, side)) return null; const lat = side > 0 ? p.hi + off + (style === 4 ? 1.2 : 0) : p.lo - off - (style === 4 ? 1.2 : 0), q = at(e, s, lat); q.z = c.h(q.x, q.y); q.a = d > 0 ? p.a : p.a + Math.PI; return q; };
         // snelheidsbord waar de limiet verandert
@@ -287,7 +287,7 @@ export class Builder {
   /** alle bewegwijzering van Nederland, één keer berekend */
   exits() {
     if (this._ex) return this._ex; const G = this.g, out = this._ex = []; const J = G.meta.junctions;
-    for (const g of G.gores) { if (!g.fwd || G.cls[g.from] > 1) continue; const j = J[g.node], dst = (G.dest(g.link) || '').split('|').filter(Boolean), thr = (G.dest(g.main) || '').split('|').filter(Boolean), ref = G.ref(g.main) || G.ref(g.from); if (!dst.length && !j) continue; let e = g.from, d = 0; const place = (dist, k) => { let e = g.from, r = dist; while (r > G.len[e]) { r -= G.len[e]; const q = G.contC(e, 0); if (q < 0 || !(q & 1) || !G.ow[q >> 1] || G.link[q >> 1]) return; e = q >> 1; } const s = G.len[e] - r, p = G.pos(e, s, 0, {}); if (s < 3) return; out.push({ k, e, s, x: p.x, y: p.y, no: j?.[0] || '', nm: j?.[1] || '', dst, thr, ref, side: g.side, dist }); };
+    for (const g of G.gores) { if (!g.fwd || G.cls[g.from] > 1) continue; const j = J[g.node], dst = (G.dest(g.link) || '').split('|').filter(Boolean), thr = (G.dest(g.main) || '').split('|').filter(Boolean), ref = G.ref(g.main) || G.ref(g.from); if (!dst.length && !j) continue; const place = (dist, k) => { let e = g.from, r = dist; while (r > G.len[e]) { r -= G.len[e]; const q = G.contC(e, 0); if (q < 0 || !(q & 1) || !G.ow[q >> 1] || G.link[q >> 1]) return; e = q >> 1; } const s = G.len[e] - r, p = G.pos(e, s, 0, {}); if (s < 3) return; out.push({ k, e, s, x: p.x, y: p.y, no: j?.[0] || '', nm: j?.[1] || '', dst, thr, ref, side: g.side, dist }); };
       if (G.cls[g.main] === 0) { place(1200, 'voor'); place(610, 'voor'); } place(G.cls[g.main] ? 165 : 265, 'portaal'); { const s = Math.min(G.len[g.link] - 1, g.g + 14); if (s > 0) { const p = G.pos(g.link, s, 0, {}); out.push({ k: 'uit', e: g.link, s, x: p.x, y: p.y, no: j?.[0] || '', nm: '', dst: [], thr: [], ref, side: g.side }); } } }
     return out;
   }
@@ -306,7 +306,7 @@ export class Builder {
   site(c, p, t) { const B = this.bay(p, t), S = c.S, [ox, oz] = this.L(c, B.x, B.y), ca = Math.cos(B.a), sa = Math.sin(B.a); const P = (u, v) => [ox + ca * u + sa * v, oz - sa * u + ca * v]; poiParts({ S, P, B, p, t, y: B.z, lod: c.lod, signs: c.out.signs, park: c.out.park, lamps: c.La, hash, hallen: c.hallen }); c.out.y1 = Math.max(c.out.y1, B.z + 40); if (B.yard) { const [u0, u1, v0, v1] = B.yard; for (const [u, v] of [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]) { const [x, z] = P(u, v); (c.erf ||= []).push(x, B.z + B.su * u, z); } } }
   // ---------- bomen en struiken ----------
   plants(c) {
-    const G = this.g, T = [], X0 = c.X0, Y0 = c.Y0, R = c.R, pa = c.pa, pb = c.pb, lod = c.lod; const y = (x, n) => c.h(X0 + x, Y0 + n); const F = c.lod ? 1.7 : 1;
+    const G = this.g, T = [], X0 = c.X0, Y0 = c.Y0, R = c.R, pa = c.pa, pb = c.pb, lod = c.lod; const y = (x, n) => c.h(X0 + x, Y0 + n);
     // zichtlijnen: voor een bord langs de weg staat geen boom (ook niet voor een bord net over de rand van dit stuk)
     const zicht = c.out.signs.filter(q => q.k !== 'rv').map(q => [q.x, -q.z, Math.cos(q.a), Math.sin(q.a), q.w / 2, 120]); if (!lod) for (const g of this.exits()) { const u = g.x - X0, v = g.y - Y0; if (g.k !== 'voor' || u < -120 || v < -120 || u > KM + 120 || v > KM + 120 || (u >= 0 && v >= 0 && u < KM && v < KM)) continue; const p = G.pos(g.e, g.s, 0, {}); G.section(g.e, g.s, p); const l = p.hi + 3.6; zicht.push([p.x + p.ty * l - X0, p.y - p.tx * l - Y0, p.tx, p.ty, 2.2, 120]); }
     const opweg = (x, n, h) => { const z = c.h(X0 + x, Y0 + n); return c.g.H.raak(X0 + x, Y0 + n, z - 4, z + h * .7, -.4, true); }; let eigen = false; const binnen = (x, n) => c.kaart(x, n) !== K.buiten; 
@@ -334,7 +334,7 @@ export class Builder {
     if (R) { for (const i of R.cT[c.ci]) { const x = R.tx[i] * .2 + R.x0 - X0, n = R.ty[i] * .2 + R.y0 - Y0, h = hash(R.tx[i], R.ty[i]); if (lod && h > .5) continue; if (ok(x, n) && !binnen(x, n)) tree(x, n, R.tk[i] ? 4 : h < .5 ? 0 : h < .7 ? 2 : h < .85 ? 1 : 3, 7 + h * 9); }
       const l = R.lines; for (const [a, b] of c.rows || []) { const kd = hash(a, b) < .5 ? 0 : 1; for (let j = a; j + 1 < b; j++) { const x0 = l.X[j] + R.x0 - X0, n0 = l.Y[j] + R.y0 - Y0, dx = l.X[j + 1] - l.X[j], dy = l.Y[j + 1] - l.Y[j], L = Math.hypot(dx, dy), k = Math.max(1, Math.round(L / (lod ? 18 : 9))); for (let q = 0; q < k; q++) { const x = x0 + dx * (q + .5) / k, n = n0 + dy * (q + .5) / k; if (ok(x, n) && !binnen(x, n)) tree(x, n, kd, 12 + hash(q, j) * 5); } } } }
     // laanbomen langs N-wegen, bosjes in snelwegbermen
-    for (const { e, A, seg, len, t0, t1, style } of c.edges) {
+    for (const { e, A, seg, len } of c.edges) {
       if (c.v) break; const cls = G.cls[e], lane = !G.link[e] && cls >= 1 && G.lim[e] >= 60 && hash(e, 21) < .42, kd = hash(e, 22) < .6 ? 0 : 1; if (!seg.length) continue; const s0 = A[seg[0]].s, s1 = A[seg[seg.length - 1] + 1].s; const P = {};
       if (lane) for (let s = Math.ceil(Math.max(s0, 30) / 13) * 13; s < Math.min(s1, len - 30); s += lod ? 26 : 13) { G.pos(e, s, 0, P); if (P.f || P.z - G.ground(P.x, P.y) > .8) continue; G.section(e, s, P); for (const sd of [-1, 1]) { if (sd < 0 && G.ow[e]) continue; const l = sd > 0 ? P.hi + 3.6 : P.lo - 3.6, x = P.x + P.ty * l - X0, n = P.y - P.tx * l - Y0; if (x < 0 || n < 0 || x >= KM || n >= KM) continue; const k = c.at(x, n); if (pb[k] < 90 && ok(x, n) && hash(s, e, sd) < .93) tree(x, n, kd, 14 + hash(s, e) * 4); } }
       if (cls === 0 || lane === false) for (let s = Math.ceil(s0 / 9) * 9; s < s1; s += lod ? 27 : 9) { const nz = hash(Math.floor(s / 170), e, 31); if (nz > (cls === 0 ? .45 : .16)) continue; G.pos(e, s, 0, P); if (P.f || P.z - G.ground(P.x, P.y) > 1) continue; G.section(e, s, P); const sd = hash(s, e, 32) < .72 || cls > 0 ? 1 : -1; if (sd < 0 && G.ow[e]) continue; const l = P.hi + 9 + hash(s, e, 33) * 14, x = P.x + P.ty * l - X0, n = P.y - P.tx * l - Y0; if (x < 0 || n < 0 || x >= KM || n >= KM) continue; const k = c.at(x, n); if (pb[k] < 60 && pa[k] < 40 && pa[k + 2] < 40 && ok(x, n)) { const h = hash(s, e, 34); tree(x, n, h < .55 ? 6 : h < .8 ? 2 : 0, h < .55 ? 2 + h * 5 : 6 + h * 7); } }

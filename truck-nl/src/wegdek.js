@@ -1,7 +1,7 @@
 // Wegdek van één vak: de laag met wielsporen op de rijstroken, het dek van bruggen en tunnels, en alle strepen en pijlen.
 // Rijkswegen krijgen hun strepen uit de officiële kaart; andere wegen volgens de Nederlandse richtlijnen.
 import { K, HARD, ASFALT } from './grond.js';
-const { floor, ceil, min, max, abs, hypot, round, sin, cos, PI } = Math, KM = 1000, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const { floor, ceil, min, max, abs, hypot, sin, cos, PI } = Math, KM = 1000, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 
 /** strepen en figuren op het wegdek */
 export class Strepen {
@@ -52,7 +52,7 @@ export class Wegdek {
     if (p.f) return 2; const c = this.c, g = this.g, k = l => g.punt(clamp(p.x + p.ty * l - c.X0, 0, KM), clamp(p.y - p.tx * l - c.Y0, 0, KM), this.o).k, m = (p.l + p.r) / 2, a = k(m), b = k(p.l * .75 + p.r * .25), d = k(p.l * .25 + p.r * .75); const n = (ASFALT[a] ? 1 : 0) + (ASFALT[b] ? 1 : 0) + (ASFALT[d] ? 1 : 0); if (n === 3) return a === K.zoab ? 0 : 3; const h = (HARD[a] || a === K.zandweg ? 1 : 0) + (HARD[b] || b === K.zandweg ? 1 : 0) + (HARD[d] || d === K.zandweg ? 1 : 0); return h >= 2 ? 1 : a === K.gat || b === K.gat || d === K.gat || h === 0 ? 2 : 1;
   }
   _dichtbij(E) {
-    const { G, L } = this, { e, A, seg, len } = E, t0 = E.t0 > .6 ? E.t0 : 0, t1 = E.t1 > .6 ? len - E.t1 : len; E.dek = [];
+    const { L } = this, { e, A, seg, len } = E, t0 = E.t0 > .6 ? E.t0 : 0, t1 = E.t1 > .6 ? len - E.t1 : len; E.dek = [];
     const stuk = (s0, s1, soort) => {   // doorgaand stuk van dezelfde soort
       if (soort === 1 || s1 - s0 < .4) return; const dek = soort === 2; if (dek) E.dek.push([s0, s1]); else { s0 = max(s0, t0); s1 = min(s1, t1); if (s1 - s0 < 1) return; }
       const V = []; for (const a of A) if (a.s > s0 + .3 && a.s < s1 - .3) V.push(a.s); V.unshift(s0); V.push(s1); const S = []; for (let i = 0; i < V.length; i++) { if (i) { const n = ceil((V[i] - V[i - 1]) / 4); for (let j = 1; j < n; j++) S.push(V[i - 1] + (V[i] - V[i - 1]) * j / n); } S.push(V[i]); }

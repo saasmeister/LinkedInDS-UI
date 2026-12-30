@@ -92,10 +92,11 @@ Er is nog met geen enkele partner een overeenkomst. Regel vóór een openbare la
 
 ## Wat is echt en wat niet
 
-- Echt: het wegennet (snelwegen, provinciale wegen en doorgaande wegen), wegnummers, straatnamen, wegvlakken, parkeervakken, strepen, vangrails, heggen en muren die in de kaart staan, water, bos, spoor, hoogte en de plek van de bedrijven, op schaal 1:1.
+- Echt: het wegennet (snelwegen, provinciale wegen en doorgaande wegen), wegnummers, straatnamen, wegvlakken, parkeervakken, strepen, vangrails, stoepen, fietspaden, heggen en muren die in de kaart staan, water, bos, spoor, hoogte en de plek van de bedrijven, op schaal 1:1.
 - Echt per gebouw: de plek, de vorm van muren en dak, de hoogte, het bouwjaar en het gebruik (woning, winkel, kantoor, bedrijf, school of kerk).
 - Benaderd: ramen, deuren, stenen en kleuren van gebouwen. Die kiest het spel op basis van het soort gebouw en het bouwjaar. Welke auto in een parkeervak staat, is toeval. Hoogte en soort van heggen en muren zijn geschat. De kamer die je ziet als je door een muur rijdt, is verzonnen.
 - Ook benaderd: het aantal rijstroken en de strepen op wegen waar de officiële kaart ze niet heeft, en het verloop van diepe tunnels.
+- Geschat: hoeveel mensen er lopen en fietsen. Dat volgt uit de gebouwen langs de straat, het uur en het weer. Er lopen bewust geen kinderen langs de weg.
 - Verzonnen: de terreinen waar je laadt, lost, tankt en wast, met hun hallen, kantoren, pompen en vlaggen. Ze liggen bij het echte adres, maar zien er niet uit zoals het bedrijf in het echt.
 - Verzonnen: vrachtprijzen, polissen, voorwaarden en het rijgedrag van het verkeer.
 
@@ -107,6 +108,7 @@ Deze voertuigen in het verkeer zijn opgemeten uit foto's van het echte model:
 - Bestelbussen: Toyota Proace en Toyota Proace Max
 - Motoren: BMW R 1250 GS, BMW R 1250 RT en Kawasaki Z900
 - Politie: Škoda Enyaq en BMW R 1250 RT-P
+- Fietsen: omafiets, opafiets, stadsfiets, e-bike, sportieve e-bike, elektrische bakfiets en fatbike, zonder merk en opgemeten uit productfoto's van fietsmerken
 
 De bakwagen, de ambulance, de wagen van Rijkswaterstaat en de bus zijn nog algemene modellen zonder merk. Hoe vaak een model voorbijkomt, volgt de aantallen op kenteken uit de open data van de [RDW](https://opendata.rdw.nl/).
 
@@ -116,7 +118,7 @@ De bakwagen, de ambulance, de wagen van Rijkswaterstaat en de bus zijn nog algem
 npm test
 ```
 
-Dit controleert het wegennet, de verkeersborden, het rijgedrag van de truck, botsingen, de bedrijfsvoering, het pimpen en een hele rit zonder beeld.
+Dit controleert het wegennet, de verkeersborden, het rijgedrag van de truck, botsingen, voetgangers en fietsers, de bedrijfsvoering, het pimpen en een hele rit zonder beeld.
 
 ## Mappen
 
@@ -129,7 +131,7 @@ Dit controleert het wegennet, de verkeersborden, het rijgedrag van de truck, bot
 
 Kaart:
 
-- Wegvlakken, parkeervakken, heggen, muren, bermen, water, borden en lantaarnpalen: Basisregistratie Grootschalige Topografie (BGT), via [PDOK](https://www.pdok.nl/)
+- Wegvlakken, stoepen, fietspaden, parkeervakken, heggen, muren, bermen, water, borden en lantaarnpalen: Basisregistratie Grootschalige Topografie (BGT), via [PDOK](https://www.pdok.nl/)
 - Strepen, pijlen en vangrails van de rijkswegen: Digitaal Topografisch Bestand (DTB) van Rijkswaterstaat
 - Verkeersborden: open data van het [Nationaal Dataportaal Wegverkeer (NDW)](https://docs.ndw.nu/algemeen/data-gebruiksvoorwaarden/), onder CC0 1.0. De borden zijn zelf getekend naar de officiële vormen. De plek klopt op één à twee meter; hoogte en grootte zijn geschat uit het soort weg.
 - Hoogtes: Actueel Hoogtebestand Nederland (AHN4), en op grotere afstand Terrain Tiles (Mapzen, op AWS)
@@ -145,7 +147,8 @@ Beeld:
 - Baksteen en dakpannen worden steen voor steen berekend, op echte maat. De indeling van ramen en deuren, de steenkleur en de dakkapellen zijn geschat uit bouwjaar en soort gebouw. De namen op de winkels zijn verzonnen.
 - Welke boomsoort waar staat is geschat. De plek en hoogte van losse bomen komen van de kaart, voor zover ze daarop staan.
 - Luchten, asfalt, straatstenen, stucwerk, hout, leer, bladeren, varens, boomschors, gras, puin en andere materialen: scans en foto's van [ambientCG](https://ambientcg.com/) en [Poly Haven](https://polyhaven.com/), vrij te gebruiken onder [CC0 1.0](https://docs.ambientcg.com/license/)
-- De DAF XF, de auto's en de motoren zijn zelf gemodelleerd en opgemeten uit foto's van de fabrikanten en uit nieuwsfoto's. De foto's zelf zitten niet in het spel.
+- De DAF XF, de auto's, de motoren en de fietsen zijn zelf gemodelleerd en opgemeten uit foto's van de fabrikanten en uit nieuwsfoto's. De foto's zelf zitten niet in het spel.
+- De mensen op straat en hun bewegingen: [Microsoft Rocketbox Avatar Library](https://github.com/microsoft/Microsoft-Rocketbox), © 2020 Microsoft, onder de MIT-licentie (`public/assets/mens/LICENSE.txt`). Voor het spel zijn ze vereenvoudigd en krijgen ze andere kleuren kleding.
 - Lettertypen: Overpass, Overpass Mono en Michroma, onder de SIL Open Font License. Voor teksten op de truck ook Alfa Slab One, Anton, Great Vibes, Kaushan Script, Pacifico, Racing Sans One, Rye en UnifrakturCook, onder dezelfde licentie (`public/assets/letters/OFL.txt`)
 - Schilderijen voor de airbrush, vrij van auteursrecht volgens de musea:
   - Cleveland Museum of Art: [Jean-Léon Gérôme](https://www.clevelandart.org/art/1945.25), [Jacob van Ruisdael](https://www.clevelandart.org/art/1967.19) en [Martin Johnson Heade](https://www.clevelandart.org/art/1970.161)

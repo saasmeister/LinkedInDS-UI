@@ -1,5 +1,4 @@
 // Onverwachte dingen onderweg: waar je op moet anticiperen. Elke gebeurtenis heeft een verloop en ruimt zichzelf op.
-import { pairs, laneRange } from './lanes.js';
 import { TRK, TYPE } from './traffic.js';
 const { min, max, abs, hypot, sin, cos, floor, PI, atan2, sign } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v, pick = (r, L) => L[floor(r() * L.length)];
 /** loop over de weg: geeft {e, s, d} op afstand D stroomafwaarts (of -opwaarts) */
@@ -15,7 +14,7 @@ export class Events {
   _free(a) { const T = this.T; for (const p of a.props) { const i = this.props.indexOf(p); if (i >= 0) this.props.splice(i, 1); } for (const f of a.fix) { const i = T.fix.indexOf(f); if (i >= 0) T.fix.splice(i, 1); } for (const v of a.cars) if (!v.dead) T.kill(v); if (a.dicht) for (const [e, c] of a.dicht) { const L = T.dicht.get(e); if (L) { const i = L.indexOf(c); if (i >= 0) L.splice(i, 1); if (!L.length) T.dicht.delete(e); } } if (a.zones) for (const [e, z] of a.zones) { const L = T.zones.get(e); if (L) { const i = L.indexOf(z); if (i >= 0) L.splice(i, 1); if (!L.length) T.zones.delete(e); } } if (a.v) { a.v.hz = null; a.v.vx = undefined; a.v.rem = 0; a.v.knip = 0; a.v.off = 0; a.v.noLC = false; a.v.snel = 1; } if (T.spoed === a.v) T.spoed = null; if (T.spook === a.v) T.spook = null; }
   zone(a, e, d, s, L, v, o = {}) { let q = { e, s, d }, r = L; for (let k = 0; k < 90 && r > 0; k++) { const G = this.G, u = q.d > 0 ? q.s : G.len[q.e] - q.s, m = min(u, r), z = { s0: q.d > 0 ? q.s - m : q.s, s1: q.d > 0 ? q.s : q.s + m, d: q.d, v, ...o }; if (!this.T.zones.has(q.e)) this.T.zones.set(q.e, []); this.T.zones.get(q.e).push(z); (a.zones ||= []).push([q.e, z]); r -= m; if (r <= 0) break; const p = loop(G, q.e, q.s, q.d, -(m + .5)); if (!p) break; q = p; } }
   /** voertuigen op dezelfde weg: afstand vooruit (+) of achteruit (-) en strook */
-  rond(me) { const G = this.G, R = [], P = me.P, c = cos(P.a), s = sin(P.a), b = me.at; for (const v of this.T.V) { if (v.stat || v.hz || v.keep) continue; const dx = v.x - P.x, dy = v.y - P.y, f = dx * c + dy * s, w = -dx * s + dy * c; if (abs(f) > 260 || abs(w) > 14 || cos(v.h - P.a) < .8) continue; R.push({ v, f, w, same: v.e === b.e && v.d === b.d }); } return R; }
+  rond(me) { const R = [], P = me.P, c = cos(P.a), s = sin(P.a), b = me.at; for (const v of this.T.V) { if (v.stat || v.hz || v.keep) continue; const dx = v.x - P.x, dy = v.y - P.y, f = dx * c + dy * s, w = -dx * s + dy * c; if (abs(f) > 260 || abs(w) > 14 || cos(v.h - P.a) < .8) continue; R.push({ v, f, w, same: v.e === b.e && v.d === b.d }); } return R; }
   start(k, me) { const a = { k, t: 0, props: [], fix: [], cars: [], x: me.P.x, y: me.P.y }; const ok = this['_' + k](a, me); if (!ok) { this._free(a); return false; } this.A.push(a); this.last = k; this.n++; return true; }
   /** welke gebeurtenis past hier? */
   kies(me) {

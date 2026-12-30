@@ -1,6 +1,6 @@
 // Schermen van de nieuwe DAF XF: klokkenscherm (12 inch), middenscherm met navigatie en de kleine schermpjes. Eigen tekening in de indeling van de echte truck.
 import { drawMap, arrow, dist, klok, duur } from './mapview.js';
-const { cos, sin, PI, min, max, round, floor, abs, hypot, atan2 } = Math, TAU = PI * 2, M = '"Michroma", "Overpass", sans-serif', F = '"Overpass", "Arial", sans-serif';
+const { sin, PI, min, max, round, floor, abs, hypot } = Math, TAU = PI * 2, M = '"Michroma", "Overpass", sans-serif', F = '"Overpass", "Arial", sans-serif';
 const WIT = '#f4f8fb', GRIJS = '#8b98a6', BLAUW = '#2d9bff', DIEP = '#0b3f92', GROEN = '#3fe07a', GEEL = '#ffb21f', ROOD = '#ff3a30';
 export const KLOK = [1360, 512], SCHERM = [1232, 700], KLEIN = [512, 512];
 const clamp = (v, a, b) => max(a, min(b, v)), mix = (a, b, t) => a + (b - a) * t;

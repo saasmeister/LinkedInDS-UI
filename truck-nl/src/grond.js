@@ -1,7 +1,7 @@
 // Eén vierkante kilometer ondergrond in de wereldbouwer: het net uit vlak.js, de hoogte op elke plek en de kleuren.
 import { parkeren } from './parkeer.js';
 import { K, HARD, ZACHT, VELD, veld, inVeld, Hoogte, net, beeld, normalen, Vloer, vloer } from './vlak.js';
-const { floor, min, max, abs, round, ceil } = Math, KM = 1000;
+const { floor, min, max, ceil } = Math, KM = 1000;
 
 /** asfalt en alles wat er net zo uitziet: daar komt een laag met wielsporen en naden overheen */
 export const ASFALT = new Uint8Array(64); for (const k of ['zoab', 'asfalt', 'busbaan', 'parkeerasfalt', 'inritasfalt', 'drempel', 'vliegveld']) ASFALT[K[k]] = 1;

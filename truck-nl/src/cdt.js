@@ -68,7 +68,7 @@ export class CDT {
   }
   /** soort van elke driehoek: vanaf de vaste randen naar binnen vullen */
   soorten() {
-    const { v, t, k, nt } = this, S = new Uint8Array(nt); let rij = []; for (let q = 0; q < nt; q++) { const h = 3 * q; S[q] = k[h] || k[h + 1] || k[h + 2]; if (S[q]) rij.push(q); }
+    const { t, k, nt } = this, S = new Uint8Array(nt); let rij = []; for (let q = 0; q < nt; q++) { const h = 3 * q; S[q] = k[h] || k[h + 1] || k[h + 2]; if (S[q]) rij.push(q); }
     while (rij.length) { const nw = []; for (const q of rij) for (let i = 0; i < 3; i++) { const h = 3 * q + i, j = t[h]; if (k[h] || j < 0) continue; const u = (j / 3) | 0; if (!S[u]) { S[u] = S[q]; nw.push(u); } } rij = nw; } return S;
   }
 }

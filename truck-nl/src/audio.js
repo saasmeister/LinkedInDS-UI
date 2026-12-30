@@ -51,6 +51,7 @@ export class Geluid {
   /** losse geluiden */
   speel(n, k = 1) {
     const p = o => this._pok(o); switch (n) {
+      case 'bel': for (const na of [0, .11, .34, .45]) { p({ na, f: 2480, d: .30, g: .10 * k }); p({ na, f: 3710, d: .22, g: .05 * k }); p({ na, f: 5320, d: .12, g: .03 * k }); } break;
       case 'start': for (let i = 0; i < 6; i++) p({ b: 260, q: 2, d: .13, g: .22, na: i * .14, bruin: 1 }); p({ b: 180, d: .7, g: .4, na: .82, bruin: 1, ty: 'lowpass' }); break;
       case 'rem': p({ b: 3800, b2: 900, d: .75, g: .20, a: .01 }); p({ b: 160, d: .12, g: .35, bruin: 1, ty: 'lowpass' }); break; case 'los': p({ b: 5200, b2: 2400, d: .5, g: .16, a: .02 }); break; case 'schakel': p({ b: 420, d: .07, g: .05 }); break;
       case 'tik': p({ f: 1500, d: .018, g: .06, ty: 'square' }); break; case 'tak': p({ f: 1050, d: .02, g: .05, ty: 'square' }); break; case 'piep': p({ f: 1250, d: .09, g: .14, ty: 'square' }); break; case 'achter': p({ f: 1000, d: .38, g: .05, a: .01, ty: 'square' }); break;
@@ -69,7 +70,7 @@ export class Geluid {
     g(this.rd.frequency, 160 + v * 21, .05); g(this.rdg.gain, P.ret && v > 2.5 && P.on ? .010 * P.ret * (in_ ? .5 : 1) : 0, .1); g(this.sk.gain, clamp((P.skid || 0) * 1.0, 0, 1) * .22 * (v > 1 ? 1 : 0), .05); g(this.buiten.frequency, in_ ? 750 : 6000, .1); g(this.hg.gain, sim.horn > 0 ? (in_ ? .16 : .26) : 0, .02);
     if (P.press > .25) T.p = 1; else if (T.p && P.press < .06) { T.p = 0; this._pok({ b: 4400, b2: 1600, d: .32, g: .05 }); }
     // schuren langs een rail, een muur of over de weg
-    { const W = sim.W, e = W?.eigen, q = (l, s) => l && W.t - (l.schuur ?? -9) < .06 ? clamp(l.snel / 17, 0, 1) : l?.om && l.snel > 1 ? clamp(l.snel / 14, .15, 1) : 0, x = max(e ? max(q(e.A), q(e.B)) : 0, P.scrape > 0 && v > 2 ? .35 * clamp(v / 20, 0, 1) : 0); g(this.sch.gain, x ** .8 * (in_ ? .34 : .50), .03); g(this.schf.frequency, 700 + v * 46 + 260 * sin(o.ut * 31) * x, .02); }
+    { const W = sim.W, e = W?.eigen, q = l => l && W.t - (l.schuur ?? -9) < .06 ? clamp(l.snel / 17, 0, 1) : l?.om && l.snel > 1 ? clamp(l.snel / 14, .15, 1) : 0, x = max(e ? max(q(e.A), q(e.B)) : 0, P.scrape > 0 && v > 2 ? .35 * clamp(v / 20, 0, 1) : 0); g(this.sch.gain, x ** .8 * (in_ ? .34 : .50), .03); g(this.schf.frequency, 700 + v * 46 + 260 * sin(o.ut * 31) * x, .02); }
     // richtingaanwijzer op hetzelfde ritme als de lampen
     if (sim.ind) { const q = (o.ut * 1.45) % 1 < .52; if (q !== T.i) { T.i = q; if (in_) this.speel(q ? 'tik' : 'tak'); } } if (P.rev && P.on) { if ((T.r = (T.r || 0) - dt) <= 0) { T.r = .95; this.speel('achter'); } } if (sim.piep) { if ((T.w = (T.w || 0) - dt) <= 0) { T.w = sim.piep > 1 ? .13 : .38; this.speel('piep'); } } if (P.bump > .35 && v > 5 && (T.d = (T.d || 0) - dt) <= 0) { T.d = .25; this.speel('plof'); }
     // verkeer om je heen

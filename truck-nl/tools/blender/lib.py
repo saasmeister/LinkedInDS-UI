@@ -228,7 +228,7 @@ def export(path, models):
             lin = np.clip(v[:, 8:11], 0, 1)
             H[mn].append(dict(n=p['name'], c=n, t=len(idx), i32=int(n >= 65536), loc=[round(float(x), 4) for x in (loc[0], loc[2], -loc[1])], p=put(three(P).astype('<f4')), nr=put(np.column_stack([np.round(three(ny) * 127), np.zeros(n)]).astype('i1')),
                 uv=put(np.round(np.clip(v[:, 6:8], -8, 8) * 4095).astype('<i2')), col=put(np.column_stack([np.round(np.sqrt(lin) * 255), np.round(p['ao'] * 255).clip(0, 255)]).astype('u1')),
-                m=put(np.column_stack([v[:, 11], v[:, 15], np.zeros((n, 2))]).astype('u1')), w=put(np.column_stack([-v[:, 13], v[:, 14]]).astype('<f4')) if np.abs(v[:, 12:15]).max() > 0 else -1, ix=put(idx)))
+                m=put(np.column_stack([v[:, 11], v[:, 15], np.where(v[:, 12] > 1.5, v[:, 12], 0), np.zeros(n)]).round().astype('u1')), w=put(np.column_stack([-v[:, 13], v[:, 14]]).astype('<f4')) if np.abs(v[:, 12:15]).max() > 0 else -1, ix=put(idx)))
     os.makedirs(os.path.dirname(path), exist_ok=True); open(path + '.bin', 'wb').write(bytes(B)); json.dump(H, open(path + '.json', 'w'), separators=(',', ':'))
     print('export', os.path.basename(path), {k: sum(q['t'] for q in v) // 3 for k, v in H.items()}, 'driehoeken', round(len(B) / 1e6, 2), 'MB', flush=True)
 

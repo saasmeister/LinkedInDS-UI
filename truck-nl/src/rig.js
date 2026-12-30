@@ -13,7 +13,7 @@ const { PI, sin, cos, min, max, abs, exp } = Math, clamp = (v, a, b) => v < a ? 
 /** stand van de camera achter de truck: draai, hoek, afstand en hoogte van het punt waar hij naar kijkt */
 export const ORB = { y: 0, p: .15, d: 20, k: 3 };
 export const CAMS = ['cabine', 'achter', 'motorkap', 'wiel', 'langs'];
-const _a = new T.Matrix4(), _b = new T.Matrix4(), _v = new T.Vector3(), _q = new T.Quaternion(), _e = new T.Euler(0, 0, 0, 'YXZ'), _1 = new T.Vector3(1, 1, 1), _X = new T.Vector3(1, 0, 0), _wA = new T.Vector3(), _wB = new T.Vector3(), _wC = new T.Vector3(), _wD = new T.Vector3();
+const _a = new T.Matrix4(), _b = new T.Matrix4(), _v = new T.Vector3(), _q = new T.Quaternion(), _e = new T.Euler(0, 0, 0, 'YXZ'), _X = new T.Vector3(1, 0, 0), _wA = new T.Vector3(), _wB = new T.Vector3(), _wC = new T.Vector3(), _wD = new T.Vector3();
 const VS = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
 
 export class Rig {
@@ -25,7 +25,7 @@ export class Rig {
     // wissers
     const k = new Kit(); k.box([.72, .022, .020], [.52, 0, 0], 'BLACK').box([.72, .010, .030], [.52, 0, .012], 'RUBBER').box([.50, .016, .014], [.25, -.028, -.022], 'MATT').cyl(.026, .05, [0, 0, -.01], 'BLACK', { rot: [PI / 2, 0, 0] }); const p = k.part('wisser'); this.wip = [0, 1].map(() => this._add(p, this.mat, null)); for (const m of this.wip) m.visible = false; this.pi = new Pimp(renderer, base); this.acc = [];
   }
-  _add(p, mat, list, idx) { const m = inst(p, mat, 1, idx); m.count = 1; m.iA.array.set([...this.paint, 0]); m.userData.p = p; this.scene.add(m); list?.push(m); return m; }
+  _add(p, mat, list, idx) { const m = inst(p, mat, 1, idx); m.count = 1; m.iA.array.set([...this.paint, 0]); m.zonT = 1; m.userData.p = p; this.scene.add(m); list?.push(m); return m; }
   _clear(l) { for (const m of l) { this.scene.remove(m); m.dispose(); } l.length = 0; }
   /** kiest een truck; laadt model en cockpit */
   async truck(k, paint, pimp) {
@@ -96,7 +96,7 @@ export class Rig {
   glass(post, regen, wis) { const X = post.X, on = this.cam === 'cabine'; post.expK = on ? .60 : 1; post.cabine = on; X.uDrop.value.set(regen, on && (regen > .01 || this.wetG > .02) ? 1 : 0, 2.1, .26); if (!on) return; this.wetG = max(regen, (this.wetG || 0) * .995); X.uDrop.value.x = max(regen, this.wetG * .6); X.uCab.value.copy(this.M).invert().multiply(this._cm); X.uEye.value.copy(this.eye); const [a, b, y] = this.cf.ruit; X.uGl.value.set(a * 2.4 + b, y, this.cf.breed + .06, 0); X.uWip.value.set(wis || 0, 0, 0, 0); }
   /** spiegelbeeld: elke beurt één kant. Bij camera's in plaats van spiegels: bovenin het hoofdbeeld, om de beurt ook de groothoek eronder */
   mirror(sky) {
-    this.n++; if (this.cam !== 'cabine' || (!this.q.spiegel && this.n % 3)) return; const s = this.ms = -(this.ms || 1), W = this.mw, H = this.mh, k = this.cf.spiegelcam;
+    this.n++; if (this.cam !== 'cabine' || (!this.q.spiegel && this.n % 3)) return; const s = this.ms = -(this.ms || 1), H = this.mh, k = this.cf.spiegelcam;
     if (!k) { this._spiegel(sky, s, [1.47, 2.46, -4.45], -.055, .108, 36, 0, H); return; }
     const h = Math.round(H * .58), d = _a.copy(this.M).invert().multiply(this.Mt).elements, kn = this.tg.length ? Math.atan2(-d[8], d[10]) : 0, pan = min(.6, max(0, kn * s)) * .7;   // in een bocht kijkt de camera met de oplegger mee
     this._spiegel(sky, s, k, -.112, .135 + pan, 25, H - h, h); if (this.n % 4 < 2) this._spiegel(sky, s, k, -.40, .42 + pan * .5, 54, 0, H - h);

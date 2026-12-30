@@ -2,7 +2,7 @@
 // en lantaarns in mist en regen. Elke wolk is een doos waar per pixel doorheen gelopen wordt, op halve resolutie en
 // over de gewone mist heen. Achterlichten, koplampen, zon en lucht verlichten de nevel van binnenuit.
 import * as T from 'three';
-const { cos, sin, max, min, hypot, PI } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const { min, hypot } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const SPAT = 0, KOPLAMP = 1, LANTAARN = 2;
 
 // maten van de doos in het eigen assenstelsel van het voertuig: x rechts, y omhoog, z naar achteren

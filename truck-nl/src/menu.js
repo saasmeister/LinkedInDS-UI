@@ -3,7 +3,7 @@ import { h, zet, ikoon, knop, getal, tekst } from './dom.js';
 import { Kaart } from './kaart.js';
 import { SPEC, OPEN } from './drive.js';
 import { KLEUR, eur, kma, NEUTRAAL } from './econ.js';
-import { balk, rij, foto, concept, soort, perWeek } from './deel.js';
+import { rij, foto, concept, soort, perWeek } from './deel.js';
 import { kleurKiezer } from './dialoog.js';
 const { hypot } = Math;
 const START = 60000, STAPPEN = ['Jouw bedrijf', 'Vestiging', 'Truck', 'Verzekering'];

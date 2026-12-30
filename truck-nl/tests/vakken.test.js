@@ -1,0 +1,11 @@
+// vaste objecten in vakken: niets kwijt, elke paal houdt zijn eigen onderdelen
+import test from 'node:test'; import assert from 'node:assert/strict'; import { inVakken } from '../src/vakken.js'; import { Solid } from '../src/build.js';
+const teller = z => () => { z = (z * 1103515245 + 12345) % 2147483648; return z / 2147483648; };
+
+test('vakken bevatten alle driehoeken, met kleine onderdelen achteraan', () => {
+  const r = teller(4), S = new Solid(), pl = []; for (let i = 0; i < 1800; i++) { const druk = i < 1300, x = druk ? 300 + r() * 180 : r() * 1000, z = -(druk ? 620 + r() * 160 : r() * 1000); if (i % 3) { const i0 = S.i.length; S.cyl(x, 0, z, .08, .05, 7, 8, [170, 176, 180], 1); S.box(x + .3, 7, z, .4, .16, .1, .07, [60, 63, 66], 1); S.cyl(x, 1, z, .1, .1, .2, 10, [60, 63, 66], 1); pl.push(x, 0, z, 0, 7, i0, S.i.length); } else S.box(x, 0, z, r() * 3, 2 + r() * 30, .4, 1 + r() * 4, [168, 165, 158], 0); }
+  const o = S.out(), oud = Uint32Array.from(o.idx), Q = Float32Array.from(pl), voor = Q.slice(), sleutel = (I, t) => `${I[t]},${I[t + 1]},${I[t + 2]}`, alle = I => { const a = []; for (let t = 0; t < I.length; t += 3) a.push(sleutel(I, t)); return a.sort(); }, Q2 = inVakken(o, Q);
+  assert.deepEqual(alle(o.idx), alle(oud)); assert.ok(o.vak.length / 7 > 4 && o.vak.length / 7 < 40, `${o.vak.length / 7} vakken`);
+  const stuk = (I, a, b) => { const L = []; for (let t = a; t < b; t += 3) L.push(sleutel(I, t)); return L; }; for (let q = 0; q < Q.length; q += 7) { const nu = [...stuk(o.idx, Q[q + 5], Q[q + 6]), ...stuk(o.idx, Q2[q / 7 * 2], Q2[q / 7 * 2 + 1])].sort(), was = stuk(oud, voor[q + 5], voor[q + 6]).sort(); assert.deepEqual(nu, was, 'paal ' + q / 7); }
+  let eind = 0; for (let i = 0; i < o.vak.length; i += 7) { const [a, g, n, x, y, z, s] = o.vak.slice(i, i + 7); assert.equal(a, eind); eind = a + n; assert.ok(g <= n); for (let t = a; t < a + n; t += 3) { const p = [0, 1, 2].map(k => o.idx[t + k] * 3), d = (i, j) => Math.hypot(o.pos[i] - o.pos[j], o.pos[i + 1] - o.pos[j + 1], o.pos[i + 2] - o.pos[j + 2]), l = Math.max(d(p[0], p[1]), d(p[1], p[2]), d(p[0], p[2])); assert.equal(l < .3, t >= a + g); for (const v of p) assert.ok(Math.hypot(o.pos[v] - x, o.pos[v + 1] - y, o.pos[v + 2] - z) <= s + .01, 'punt buiten het vak'); } } assert.equal(eind, o.idx.length);
+});

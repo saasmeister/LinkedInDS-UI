@@ -1,7 +1,7 @@
 // Hagen langs tuinen en stoepen: een geknipte kern die altijd te zien is, en daaromheen losse takjes blad zolang je dichtbij bent.
 import { verstek } from './huis.js';
 import { GRAS } from './grasdata.js';
-const { hypot, ceil, cos, sin, min, max, floor } = Math, CEL = 125;
+const { hypot, cos, sin, min, max, floor } = Math, CEL = 125;
 const h1 = (a, b) => { let t = Math.imul(a ^ 0x9E3779B9, 0x85EBCA6B) ^ Math.imul(b + 0x7F4A7C15 | 0, 0xC2B2AE35); t ^= t >>> 15; t = Math.imul(t, 0x2C1B3C6D); t ^= t >>> 12; t = Math.imul(t, 0x297A2D39); t ^= t >>> 15; return (t >>> 0) / 4294967296; };
 
 const voet = p => min(.8, p[2] - (p[3] ?? p[2])) + .2;

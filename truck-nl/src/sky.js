@@ -1,7 +1,7 @@
 // Lucht boven Nederland: 360-gradenfoto's van echte luchten, meegedraaid met de zonnestand van het spel.
 // Dezelfde foto is ook de HDRI die alles in de wereld belicht. Zon, maan, sterren en bliksem komen er los bij.
 import * as T from 'three';
-import { SunLight } from 'three/addons/lights/SunLight.js';
+import { Zon } from './zon.js';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { U } from './materials.js';
 
@@ -66,7 +66,7 @@ export class Sky {
     this.su = { uSkyA: { value: leeg }, uSkyB: { value: leeg }, uSkA: V4(0, 1, 0, 0), uSkB: V4(0, 1, 0, 0), uTiA: V3(), uTiB: V3(), uNb: V3(), uStad: V3(), uMixS: { value: 0 }, uZonZ: { value: 1 }, uNw: { value: 0 } }; // gedeeld met de nabewerking
     this.du = { ...this.su, uLodS: { value: 0 }, uDicht: { value: 0 }, uSun: V3(), uSunDisc: V3(), uMoon: this.u.uMoon, uMoonC: this.u.uMoonC, uNight: { value: 0 }, uT: U.uT, uFlash: { value: 0 }, uFlashD: { value: new T.Vector3(1, .1, 0).normalize() } };
     this.dome = new T.Mesh(new T.SphereGeometry(1, 32, 24), new T.ShaderMaterial({ vertexShader: DOME_V, fragmentShader: DOME_F, uniforms: this.du, side: T.BackSide, depthWrite: false, depthFunc: T.LessEqualDepth })); this.dome.frustumCulled = false; this.dome.renderOrder = 900; scene.add(this.dome);
-    this.sun = new SunLight(0xffffff, 0); scene.add(this.sun); this.sunCol = new T.Color(); this.dir = new T.Vector3(0, 1, 0); this.real = new T.Vector3(0, 1, 0);
+    this.sun = new Zon(0xffffff, 0); scene.add(this.sun); this.sunCol = new T.Color(); this.dir = new T.Vector3(0, 1, 0); this.real = new T.Vector3(0, 1, 0);
     // omgevingslicht: eigen, gespreide versie van PMREM (één niveau per beeld)
     this.pm = new T.PMREMGenerator(renderer); this.pm._setSize(256); this.env = this.pm._allocateTarget(); this.envS = new T.Scene(); this.eu = { ...this.su, uGround: V3() }; this.envS.add(new T.Mesh(new T.SphereGeometry(5, 32, 24), new T.ShaderMaterial({ vertexShader: DOME_V, fragmentShader: ENV_F, uniforms: this.eu, side: T.BackSide, depthWrite: false, depthTest: false }))); this.envS.children[0].frustumCulled = false; this.envS.background = null; this.lod = 99; scene.environment = this.env.texture; this.setQuality(q);
   }

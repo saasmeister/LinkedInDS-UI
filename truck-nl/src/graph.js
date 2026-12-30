@@ -11,8 +11,8 @@ export async function gunzip(buf) {
 }
 export async function loadGraph(base) {
   const get = async (f, t = 'arrayBuffer') => { const r = await fetch(base + f); if (!r.ok) throw new Error(`Kaartbestand ${f} ontbreekt (${r.status})`); return r[t](); };
-  const [meta, g, d, vb] = await Promise.all([get('graph.json', 'json'), get('graph.bin'), get('dem.bin'), get('verbod.json', 'json').catch(() => null)]);
-  const G = new Graph(meta, await gunzip(g), await gunzip(d)); if (vb) G.verbod(vb.v); return G;
+  const [meta, g, d, vb, fp] = await Promise.all([get('graph.json', 'json'), get('graph.bin'), get('dem.bin'), get('verbod.json', 'json').catch(() => null), get('fietspad.bin').catch(() => null)]);
+  const G = new Graph(meta, await gunzip(g), await gunzip(d)); if (vb) G.verbod(vb.v); if (fp?.byteLength === Math.ceil(G.E / 8)) G.fp = new Uint8Array(fp); return G;
 }
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, { hypot, abs, min, max, floor, ceil, acos, asin, sqrt } = Math;
 const BAN = 262144;
@@ -76,6 +76,8 @@ export class Graph {
     }
     return best;
   }
+  /** ligt er een fietspad langs? (tools/wegen/fietspad.mjs) */
+  fietspad(e) { return !!this.fp && (this.fp[e >> 3] >> (e & 7) & 1) > 0; }
   /** L: 2 * weg + (1 = van a naar b) voor elke richting waar volgens de borden geen vrachtwagens in mogen, als verschillen met de vorige */
   verbod(L) { const V = this.vb = new Uint8Array(2 * this.E); let k = 0; for (const d of L) V[k += d] = 1; this._du = null; }
   contC(e, end) { const c = this._c ||= new Int32Array(2 * this.E).fill(-9), k = 2 * e + end; return c[k] === -9 ? c[k] = this.cont(e, end) : c[k]; }

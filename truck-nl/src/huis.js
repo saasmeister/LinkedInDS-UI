@@ -75,7 +75,7 @@ function stijlVan(b) {
   st.trim = e < 2 ? (st.kz === 1 || r(87) < .4 ? KOZ[1] : KOZ[0]) : st.kz === 4 ? KOZ[r(87) < .5 ? 4 : 0] : e > 4 ? [KOZ[0], KOZ[3], ZINK][floor(r(87) * 3)] : r(87) < .75 ? KOZ[0] : KOZ[1]; if (s === S.kerk) { st.goot = 'rond'; st.uit = .15; st.zij = .03; st.klos = false; st.trim = [.36, .34, .30]; st.ex = st.ex & ~12 | (laag === BRUIN || laag === GRIJSBRUIN ? 8 : 4); } return st;
 }
 const BORD = [[.66, .66, .64], [.040, .044, .050], [.020, .060, .040], [.020, .040, .110], [.250, .020, .018], [.120, .062, .030], [.015, .015, .015], [.58, .52, .40], [.44, .30, .05], [.030, .130, .150]], SCHERM = [[.028, .075, .045], [.260, .025, .022], [.030, .055, .140], [.46, .41, .31], [.060, .063, .068], [.42, .15, .03]];
-const KOZ = [[.72, .72, .69], [.66, .60, .45], [.022, .055, .038], [.045, .05, .056], [.17, .078, .034], [.34, .35, .35], [.02, .02, .02], [.045, .09, .20], [.45, .46, .47]], ZINK = [.27, .285, .295];
+const KOZ = [[.72, .72, .69], [.66, .60, .45], [.022, .055, .038], [.045, .05, .056], [.17, .078, .034], [.34, .35, .35], [.02, .02, .02], [.045, .09, .20], [.45, .46, .47]], ZINK = [.27, .285, .295], GRAUW = [.125, .132, .140];
 
 // maten per tijdvak: verdiepingshoogte, voordeur (b, h), raam beneden (b, onder, boven), ramen boven (b, onder, h), tuindeuren
 const FH = [3.15, 2.95, 2.75, 2.7, 2.75, 2.8, 2.9], DB = [1, 1.38, 1.28, 1, 1.05, 1.05, 1.3], DH = [2.75, 2.6, 2.42, 2.3, 2.3, 2.36, 2.42], GW = [1.15, 2.2, 2.7, 2.6, 2.3, 2.1, 2.1], GS = [.66, .68, .56, .62, .7, .46, .30], GT = [2.66, 2.56, 2.4, 2.3, 2.3, 2.36, 2.42], VW = [1.02, 1.5, 1.7, 1.5, 1.3, 1.2, 1.1], VS = [.66, .8, .9, .95, .9, .8, .62], VH = [1.75, 1.45, 1.35, 1.2, 1.25, 1.4, 1.6], TD = [1.5, 1.8, 2.1, 2.4, 2.6, 3, 3.4];
@@ -227,7 +227,7 @@ function dakspul(N, D, b, st, F, W, y0, Wu) {
     if (!woon || f.hl > 1.8 || v1 - v0 < 2.4) continue; const n = max(1, round((u1 - u0) / Wu)), w = (u1 - u0) / n; for (let k = 0; k < n; k++) { const q = i => h1(b.zaad * 191 + b.nr * 7 + k, 80 + i), c = u0 + (k + .5) * w; if (zuid > -.3 && q(0) < .36) { const nx = clamp(floor((w - .9) / 1.05), 2, 6), ny = v1 - v0 > 5 && q(1) < .6 ? 2 : 1; for (const [a, h] of [[nx, ny], [nx, 1], [nx - 1, 1], [2, 1]]) if (a > 1 && op(f, c, v0 + (v1 - v0) * (.52 + .1 * q(2)), a * 1.05, h * 1.72, .10, G.PV, sd + k, q(3) < .3 ? 8 : 0, a, h)) break; } else if (q(4) < .28 && b.jaar > 1900) op(f, c + (q(5) - .5) * w * .5, v0 + (v1 - v0) * (.45 + .2 * q(6)), .80, 1.20, .05, G.DAKRAAM, sd + k, 6, 1, 1); } }
   if (!D) return;
   const verf = k => { D.gat(0, 0, 0, 0); D.stijl(STUC, 0, sd, VL.VERF, doel(k), 0); }, schaduw = k => { D.gat(0, 0, 0, 0); D.stijl(STUC, G.ONDER, sd, VL.VERF, doel(k), 0); }, dof = k => { D.gat(0, 0, 0, 0); D.stijl(STUC, 0, sd, 0, doel(k), 0); }, pannen = () => { D.gat(0, 0, 0, 0); D.stijl(st.pan, 0, sd, VL.DAK, st.pank, st.schoon); }, ZW = [.028, .028, .030], LOOD = [.20, .205, .215];
-  const pijp = r(72) < .62 ? ZINK : e < 3 ? [.30, .31, .31] : [.42, .43, .43], T0 = st.trim;
+  const pijp = e > 4 ? (r(72) < .5 ? GRAUW : r(72) < .85 ? [.040, .043, .047] : [.24, .245, .25]) : r(72) < .66 ? GRAUW : e < 3 ? [.21, .21, .20] : [.27, .275, .275], T0 = st.trim;
   // buurmuren van hetzelfde pand: loopt een dakrand om de hoek door?
   const bij = new Map(), na = new Map(); for (const M of W) { bij.set(M.i[0], M); na.set(M.i[M.i.length - 1], M); } const hoek = (M, q) => q && q !== M && q.kl !== BLIND, helt = q => abs(q.H[q.H.length - 1] - q.H[0]) > .3, bol = (A, B) => A.dx * B.dy - A.dy * B.dx > .2;
   for (const M of W) {

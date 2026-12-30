@@ -2,7 +2,7 @@
 // Het nulpunt schuift mee, zodat de grafische kaart nooit met grote getallen hoeft te rekenen.
 import * as T from 'three';
 import { spiegelt } from './omring.js';
-import { solidMat, glasMat, signMat, wireMat, rotorGeo, rotorMat, surface, U } from './materials.js';
+import { solidMat, glasMat, signMat, wireMat, rotorGeo, rotorMat, surface } from './materials.js';
 import { grondMat, landMat, waterMat, roadMat, streepMat, BASIS } from './grondmat.js';
 import { gevelMat } from './gevel.js';
 import { haagGeo, haagKernMat, haagBladMat } from './haagmat.js';
@@ -41,6 +41,7 @@ export class World {
       for (const [k, c] of this.ch) if (dist(c.cx, c.cy, x, y) > R1 + 900) { this._drop(c); this.ch.delete(k); } }
     // goten, pijpen en schoorstenen alleen dichtbij tekenen
     if (this.tick % 10 === 1 || instant) { const X = this.sx(x), Z = this.sz(y); for (const c of this.ch.values()) for (const [L, R] of [[c.klein, this.q.klein], [c.blad, this.q.klein * .4]]) if (L) for (const m of L) { const b = m.geometry.boundingSphere; m.visible = Math.hypot(b.center.x + c.ox - X, b.center.z + c.oz - Z) - b.radius < R; }
+      for (const c of this.ch.values()) for (const m of c.vast || []) { const g = m.geometry, b = g.boundingSphere; g.drawRange.count = m.userData.n[Math.hypot(b.center.x + c.ox - X, b.center.z + c.oz - Z) - b.radius < this.q.klein * .6 ? 1 : 0]; }
       for (const c of this.ch.values()) for (const m of c.gevels || []) { const b = m.geometry.boundingSphere; if (Math.hypot(b.center.x + c.ox - X, b.center.z + c.oz - Z) - b.radius < (c.lod ? 0 : 70)) spiegelt(m); else m.layers.set(0); } let st = 0; for (const c of this.ch.values()) if (!c.lod) for (const m of c.gevels || []) st += m.geometry.index.count; this.stad = Math.min(1, st / 1.8e6); }
     this.trees.update(camS, this._near(), this.dirty); this.bodem.update(camS, this.gras.vx, this.gras.vz, this.dirty); this.dirty = false; if ((this.far.t += 1) > 40 && Math.hypot(x - this.far.x, y - this.far.y) > 2500 || this.far.t > 1e8) this._farUpdate(x, y);
   }
@@ -51,6 +52,8 @@ export class World {
   *_near() { for (const c of this.ch.values()) if (c.lod === 0) yield c; }
   busy() { return this.job.size + this.inbox.length + (this.need || 0); }
   _mesh(c, geo, mat, o = {}) { const m = new T.Mesh(geo, mat); m.matrixAutoUpdate = false; m.receiveShadow = true; const s = this._sph(c); geo.boundingSphere = s; if (!c.lod && o.cast) m.castShadow = true; m.renderOrder = o.ro || 0; if (o.sp) spiegelt(m); if (o.depth) m.customDepthMaterial = o.depth; c.g.add(m); c.geo.push(geo); return m; }
+  /** vaste objecten: alle vakken delen dezelfde punten, en elk vak is een eigen stuk dat buiten beeld kan vallen */
+  _vakken(c, g, V) { c.vast = []; for (let i = 0; i < V.length; i += 7) { const q = new T.BufferGeometry(); for (const k in g.attributes) q.setAttribute(k, g.attributes[k]); q.setIndex(g.index); const m = this._mesh(c, q, this.m.solid, { cast: true }); q.boundingSphere = new T.Sphere(new T.Vector3(V[i + 3], V[i + 4], V[i + 5]), V[i + 6]); q.setDrawRange(V[i], V[i + 2]); m.userData.n = [V[i + 1], V[i + 2]]; c.vast.push(m); } }
   _sph(c) { const a = c.o.y0 - 3, b = c.o.y1 + 3; return new T.Sphere(new T.Vector3(500, (a + b) / 2, -500), Math.hypot(740, (b - a) / 2)); }
   _take(k, f) { const p = this.pool[k]; return p.length ? p.pop() : f(); }
   _tex(img, mip = true) { const t = new T.Texture(img); t.flipY = false; t.generateMipmaps = mip; t.minFilter = mip ? T.LinearMipmapLinearFilter : T.LinearFilter; t.anisotropy = mip ? 4 : 1; t.needsUpdate = true; return t; }
@@ -65,7 +68,7 @@ export class World {
     if (o.streep) { const m = this._mesh(c, net(o.streep, [['o', o.streep.o, 4, true], ['u', o.streep.u, 4], ['d', o.streep.d, 2]]), this.m.streep, { ro: -5 }); m.receiveShadow = true; }
     if (o.vloer) c.vloer = new Vloer(o.vloer);
     const vast = s => { const g = new T.BufferGeometry(); g.setAttribute('position', at(s.pos, 3)); g.setAttribute('normal', at(s.nor, 4, true)); g.setAttribute('col', at(s.col, 4, true)); g.setAttribute('m', at(s.m, 1)); g.setIndex(at(s.idx, 1)); return g; };
-    if (o.solid?.pos?.length) this._mesh(c, vast(o.solid), this.m.solid, { cast: true }); if (o.glas) this._mesh(c, vast(o.glas), this.m.glas, { ro: 9 });
+    if (o.solid?.pos?.length) this._vakken(c, vast(o.solid), o.solid.vak); if (o.glas) this._mesh(c, vast(o.glas), this.m.glas, { ro: 9 });
     const los = (s, geo, mat, k) => { const m = this._mesh(c, geo(s), mat, k); m.geometry.boundingSphere = new T.Sphere(new T.Vector3(s.bol[0], s.bol[1], s.bol[2]), s.bol[3]); return m; };
     if (o.gevel) c.gevels = o.gevel.map(s => los(s, gevelGeo, this.m.gevel, { cast: true, ro: 1 }));
     if (o.gevelklein) c.klein = o.gevelklein.map(s => { const m = los(s, gevelGeo, this.m.gevel, { cast: true, ro: 1 }); m.visible = false; return m; });
